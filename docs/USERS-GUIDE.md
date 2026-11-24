@@ -26,7 +26,7 @@ Chat IA avec LLM local, recherche web et outils MCP.
 
 - **Voix** : transcription audio via Whisper en entrée (modèle `whisper-1` = `Systran/faster-whisper-large-v3`) et synthèse vocale via Kokoro en sortie (voix par défaut `ff_siwis`).
 - **Recherche web** : activée, moteur SearXNG.
-- **RAG** : embeddings `embeddinggemma` via LiteLLM, base vectorielle Qdrant.
+- **RAG** : embeddings `bge-m3` (multilingue, 1024 dims) via LiteLLM, base vectorielle Qdrant, reranker `bge-reranker-v2-m3` (recherche hybride BM25 + vectorielle, puis rescoring).
 - **Outils MCP** : Obscura (navigateur) ; Context7 (documentation technique, uniquement si `CONTEXT7_API_KEY` est renseignée dans `.env`). La configuration et l'utilisation des outils MCP sont détaillées dans `docs/OPEN-WEBUI-OUTILS.md`.
 
 ## ComfyUI
@@ -86,7 +86,7 @@ Passerelle OpenAI-compatible pour les modèles chat et embeddings.
 
 **Authentification** : en-tête `Authorization: Bearer <LITELLM_MASTER_KEY>` (clé définie dans `.env`).
 
-**Modèles exposés** : `chat` (LLM local) et `embeddinggemma` (embeddings).
+**Modèles exposés** : `chat` (LLM local), `embeddinggemma` (embeddings 768d, Ollama) et `bge-m3` (embeddings 1024d, llama.cpp).
 
 Les corps de requête complets ne sont pas listés ici ; voir `docs/API-REFERENCE.md`.
 

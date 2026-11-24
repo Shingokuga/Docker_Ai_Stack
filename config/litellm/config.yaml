@@ -18,6 +18,15 @@ model_list:
       model: ollama/embeddinggemma-2:latest
       api_base: http://ollama:11434
 
+  # Embeddings multilingues BGE-M3 (1024 dims, llama.cpp) — passthrough OpenAI-compatible.
+  # Remplace embeddinggemma pour les nouveaux déploiements (la dimension Qdrant est figée
+  # à la création de la collection : ne pas changer après indexation).
+  - model_name: bge-m3
+    litellm_params:
+      model: openai/bge-m3
+      api_base: http://bge-embed:8080/v1
+      api_key: none
+
   # ---- Exemple COMMENTÉ: provider cloud (décommenter, ajouter la clé dans .env + environment: de litellm) ----
   # - model_name: cloud-chat
   #   litellm_params:

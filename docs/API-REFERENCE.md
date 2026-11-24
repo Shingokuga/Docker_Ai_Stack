@@ -63,10 +63,20 @@ curl -X POST http://litellm:4000/v1/embeddings \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer sk-xxxxxxx" \
   -d '{
-    "model": "text-embedding-3-small",
+    "model": "bge-m3",
     "input": "Texte à encoder"
   }'
 ```
+
+### Modèles d'embeddings disponibles
+
+| Model | Dimension | Backend | Usage |
+|-------|-----------|---------|-------|
+| `bge-m3` | 1024 | llama.cpp (bge-embed) | Multilingue — modèle par défaut du RAG |
+| `embeddinggemma` | 768 | Ollama | Alternative (déploiements existants) |
+
+> La dimension des vecteurs est figée à la création de la collection Qdrant : changer de
+> modèle d'embeddings sur une base déjà indexée provoque une erreur de dimension.
 
 ### Models disponibles
 
@@ -74,6 +84,39 @@ curl -X POST http://litellm:4000/v1/embeddings \
 curl http://litellm:4000/v1/models \
   -H "Authorization: Bearer sk-xxxxxxx"
 ```
+
+---
+
+## RAG — Reranker
+
+**Endpoint:** `http://bge-rerank:8080` (interne, réseau `ai_net`)
+
+Le reranker rescore les documents récupérés par la recherche hybride (BM25 + vectorielle).
+Open WebUI l'appelle directement via `RAG_EXTERNAL_RERANKER_URL` : il n'est pas exposé par Caddy.
+
+### Rerank
+
+```bash
+curl -X POST http://bge-rerank:8080/v1/rerank \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "bge-reranker-v2-m3",
+    "query": "Comment supprimer un fichier sous Linux ?",
+    "documents": [
+      "Pour supprimer un fichier sous Linux, utilisez la commande rm",
+      "La cuisine italienne utilise beaucoup de tomate"
+    ],
+    "top_n": 2
+  }'
+```
+
+Réponse : `results` trié par `relevance_score` décroissant, chaque entrée portant l'index
+du document d'origine.
+
+### Autres endpoints vérifiés
+
+- `GET /health`
+- `POST /rerank` (alias de `/v1/rerank`)
 
 ---
 

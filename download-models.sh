@@ -74,6 +74,9 @@ EXPECTED_HASHES["qwen3vl_8b_bf16.safetensors"]="68bdc82bc1b66851162ae656225e7e20
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors"]="9182abae56fe05459840a86d22abd21f972061c92fce032630af680c8c5178d3"
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot.safetensors"]="32707d01b427e488af252b95c551989aad59f9fec611a694f5db6bde7f0f1f6c"
 EXPECTED_HASHES["qwen_image_2.1_vae_bf16.safetensors"]="bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"
+# RAG : embeddings BGE-M3 (MIT) et reranker BGE-reranker-v2-m3 (Apache-2.0)
+EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
+EXPECTED_HASHES["bge-reranker-v2-m3-Q8_0.gguf"]="a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
 
 # Vérifie l'intégrité SHA-256 d'un fichier. Retourne 0 si OK, 1 sinon.
 # Écrit un fichier <nom>.sha256 pour éviter de recalculer à chaque relance.
@@ -234,6 +237,45 @@ download_gguf() {
 }
 
 # -------------------------------------------------------
+# RAG : BGE-M3 (embeddings 1024 dims) + BGE-reranker-v2-m3 (reranker)
+# -------------------------------------------------------
+download_rag_models() {
+    local data_dir="$1"
+    local missing_count=0
+
+    info "Téléchargement des modèles RAG (embeddings + reranker)..."
+
+    # Embeddings multilingues BGE-M3 (dense, 1024 dims, pooling CLS)
+    if download_file "https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf" \
+        "${data_dir}/models/bge-m3-q8_0.gguf" "Modèle embeddings BGE-M3 (bge-m3-q8_0.gguf)"; then
+        ok "bge-m3-q8_0.gguf"
+    else
+        missing_count=$((missing_count + 1))
+    fi
+
+    # Reranker BGE-reranker-v2-m3 (cross-encoder, endpoint /v1/rerank)
+    if download_file "https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF/resolve/main/bge-reranker-v2-m3-Q8_0.gguf" \
+        "${data_dir}/models/bge-reranker-v2-m3-Q8_0.gguf" "Modèle reranker BGE-reranker-v2-m3 (bge-reranker-v2-m3-Q8_0.gguf)"; then
+        ok "bge-reranker-v2-m3-Q8_0.gguf"
+    else
+        missing_count=$((missing_count + 1))
+    fi
+
+    for f in bge-m3-q8_0.gguf bge-reranker-v2-m3-Q8_0.gguf; do
+        if [ ! -f "${data_dir}/models/${f}" ]; then
+            warn "Fichier GGUF manquant: ${f}"
+            missing_count=$((missing_count + 1))
+        else
+            ok "Fichier GGUF présent: ${f}"
+        fi
+    done
+
+    echo ""
+    echo "📊 Modèles RAG manquants : $missing_count"
+    return $missing_count
+}
+
+# -------------------------------------------------------
 # ComfyUI: modèles Qwen-Image 2.1 (seulement si profil comfyui)
 # -------------------------------------------------------
 download_comfyui_models() {
@@ -373,6 +415,11 @@ main() {
         die "Certains fichiers GGUF manquent."
     fi
 
+    # Télécharger les modèles RAG (embeddings BGE-M3 + reranker)
+    if ! download_rag_models "$data_dir"; then
+        die "Certains fichiers GGUF RAG manquent."
+    fi
+
     # Télécharger les modèles ComfyUI (si profil activé)
     if ! download_comfyui_models "$data_dir" "$compose_profiles"; then
         warn "Certains fichiers ComfyUI manquent."
@@ -382,6 +429,8 @@ main() {
     echo "📋 Modèles disponibles :"
     echo "  Chat: $llm_gguf (via llama-server)"
     echo "  Vision: $llm_mmproj"
+    echo "  Embeddings RAG: bge-m3-q8_0.gguf (1024 dims)"
+    echo "  Reranker RAG: bge-reranker-v2-m3-Q8_0.gguf"
 }
 
 # Run main only if executed directly (not sourced)

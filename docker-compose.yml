@@ -203,6 +203,85 @@ services:
     #   mem_limit: 32g
     #   cpus: 8.0
 
+  # ---------------- bge-embed (llama.cpp, BGE-M3, embeddings denses 1024 dims) ----------------
+  # Pooling "cls" = mode officiel de BAAI/bge-m3 (1_Pooling/config.json). -ngl 0 = CPU (VRAM libre).
+  bge-embed:
+    image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
+    restart: unless-stopped
+    <<: *gpu
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    expose:
+      - "8080"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+    command:
+      - -m
+      - /models/${BGE_EMBED_GGUF:-bge-m3-q8_0.gguf}
+      - --embedding
+      - --pooling
+      - cls
+      - --alias
+      - bge-m3
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -ngl
+      - "${RAG_NGL:-0}"
+      - --ctx-size
+      - "8192"
+      - --batch-size
+      - "512"
+      - --ubatch-size
+      - "512"
+    healthcheck:
+      # curl présent dans l'image (vérifié)
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 120s
+    networks: [ai_net]
+    logging: *default-logging
+
+  # ---------------- bge-rerank (llama.cpp, BGE-reranker-v2-m3, endpoint /v1/rerank) ----------------
+  # --reranking + --pooling rank : active l'endpoint /rerank (format {model, query, documents[], top_n}).
+  bge-rerank:
+    image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
+    restart: unless-stopped
+    <<: *gpu
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    expose:
+      - "8080"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+    command:
+      - -m
+      - /models/${BGE_RERANK_GGUF:-bge-reranker-v2-m3-Q8_0.gguf}
+      - --reranking
+      - --pooling
+      - rank
+      - --alias
+      - bge-reranker-v2-m3
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -ngl
+      - "${RAG_NGL:-0}"
+      - --ctx-size
+      - "4096"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 120s
+    networks: [ai_net]
+    logging: *default-logging
+
   # ---------------- LiteLLM (passerelle OpenAI-compatible) ----------------
   litellm:
     image: ${IMG_LITELLM:?IMG_LITELLM manquant (versions.env)}
@@ -284,7 +363,16 @@ services:
       RAG_EMBEDDING_ENGINE: openai
       RAG_OPENAI_API_BASE_URL: http://litellm:4000/v1
       RAG_OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
-      RAG_EMBEDDING_MODEL: embeddinggemma
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-embeddinggemma}
+      # Reranker : "external" = appel HTTP direct vers bge-rerank (llama.cpp).
+      # ENABLE_RAG_HYBRID_SEARCH=true est requis pour que le reranker soit appliqué (Open WebUI v0.12.5).
+      ENABLE_RAG_HYBRID_SEARCH: ${ENABLE_RAG_HYBRID_SEARCH:-false}
+      RAG_RERANKING_ENGINE: ${RAG_RERANKING_ENGINE:-}
+      RAG_RERANKING_MODEL: ${RAG_RERANKING_MODEL:-}
+      RAG_EXTERNAL_RERANKER_URL: ${RAG_EXTERNAL_RERANKER_URL:-}
+      RAG_EXTERNAL_RERANKER_API_KEY: ${RAG_EXTERNAL_RERANKER_API_KEY:-none}
+      RAG_EXTERNAL_RERANKER_TIMEOUT: ${RAG_EXTERNAL_RERANKER_TIMEOUT:-30}
+      RAG_TOP_K_RERANKER: ${RAG_TOP_K_RERANKER:-3}
       CONTENT_EXTRACTION_ENGINE: docling
       DOCLING_SERVER_URL: http://docling-serve:5001
       # Voix (whisper / kokoro ajoutés au lot A4: pas de depends_on dessus)

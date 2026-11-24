@@ -17,7 +17,7 @@
 | L | 19,4 Go | +41,3 Go | ~20 Go ou ~61 Go |
 | M / S | 7,9 Go | +41,3 Go | ~8 Go ou ~49 Go |
 
-Au premier démarrage, ollama-init télécharge embeddinggemma-2 (1,3 Go) et kev:9b-q4_K_M (5,6 Go), et le service whisper télécharge large-v3 (3,1 Go). Les poids des images Docker n'ont pas été mesurés.
+Au premier démarrage, ollama-init télécharge embeddinggemma-2 (1,3 Go) et kev:9b-q4_K_M (5,6 Go), le service whisper télécharge large-v3 (3,1 Go), et download-models.sh récupère les modèles RAG : bge-m3-q8_0.gguf (0,6 Go) et bge-reranker-v2-m3-Q8_0.gguf (0,6 Go). Les poids des images Docker n'ont pas été mesurés.
 
 ### Paliers GPU
 

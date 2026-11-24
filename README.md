@@ -1,6 +1,6 @@
 # Docker Stack Universelle
 
-Stack auto-hébergée de 24 services Docker Compose (23 sans le profil optionnel comfyui) pour l'IA : chat, API, LLM local, TTS, transcription, conversion de documents, génération d'images, navigateur headless, base vectorielle, stockage, automatisation et suivi des appels LLM. Déployable en un clic sur une machine Ubuntu vierge.
+Stack auto-hébergée de 26 services Docker Compose (25 sans le profil optionnel comfyui) pour l'IA : chat, API, LLM local, RAG avec embeddings multilingues et reranker, TTS, transcription, conversion de documents, génération d'images, navigateur headless, base vectorielle, stockage, automatisation et suivi des appels LLM. Déployable en un clic sur une machine Ubuntu vierge.
 
 ## Services
 
@@ -10,6 +10,8 @@ Stack auto-hébergée de 24 services Docker Compose (23 sans le profil optionnel
 | Open WebUI | Interface chat unifiée |
 | LiteLLM | API et routage des modèles |
 | llama-server | LLM local (llama.cpp) |
+| bge-embed | Embeddings RAG multilingues BGE-M3 (1024 dims, llama.cpp) |
+| bge-rerank | Reranker RAG BGE-reranker-v2-m3 (llama.cpp) |
 | Ollama + Ollama-init | Embeddings et modèle de décision |
 | Whisper | Voix vers texte |
 | Kokoro | Texte vers voix |

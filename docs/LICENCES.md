@@ -60,6 +60,8 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | Qwen/Qwen-Image-2.1 | other / qwen-research | aucun base_model déclaré | [repo](https://huggingface.co/Qwen/Qwen-Image-2.1) |
 | Comfy-Org/Qwen-Image-2.1 | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
 | abenzerps/Qwen-Image-2.1-Uncensored-Quantized | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/abenzerps/Qwen-Image-2.1-Uncensored-Quantized) |
+| ggml-org/bge-m3-Q8_0-GGUF | mit / null | BAAI/bge-m3 (mit / null) | [repo](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF) |
+| gpustack/bge-reranker-v2-m3-GGUF | apache-2.0 / null | BAAI/bge-reranker-v2-m3 (apache-2.0 / null) | [repo](https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF) |
 
 ## Restrictions d'usage commercial
 

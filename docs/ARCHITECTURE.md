@@ -55,6 +55,8 @@ La Stack Universelle AI est une plateforme de production complète qui orchestre
 | qdrant | qdrant/qdrant:v1.20.0 | Base de données vectorielle pour les embeddings |
 | llama-server | ggml-org/llama.cpp:server-cuda-b11206 | Inférence LLM locale GPU (GGUF) |
 | ollama | ollama/ollama:0.40.13 | Serveur Ollama pour les embeddings |
+| bge-embed | ggml-org/llama.cpp:server-cuda-b11206 | Embeddings RAG multilingues BGE-M3 (1024 dims, pooling CLS) |
+| bge-rerank | ggml-org/llama.cpp:server-cuda-b11206 | Reranker RAG BGE-reranker-v2-m3 (endpoint /v1/rerank) |
 
 ### Applications
 
@@ -144,6 +146,8 @@ Utilisateur → Open WebUI → ComfyUI API → Qwen-Image (GPU)
 | redis | 6379 |
 | qdrant | 6333 |
 | llama-server | 8080 |
+| bge-embed | 8080 |
+| bge-rerank | 8080 |
 | litellm | 4000 |
 | open-webui | 8080 |
 | n8n | 5678 |
