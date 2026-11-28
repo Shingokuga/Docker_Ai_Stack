@@ -69,7 +69,7 @@ EXPECTED_HASHES["Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-
 EXPECTED_HASHES["mmproj-qwen38-27b-F16.gguf"]="82e620db8cb83267e9775e5aad3e8d8aa5af7ace825e94c52d3d730eb35af88a"
 EXPECTED_HASHES["Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf"]="d7eb4fac9389d53fa576f64a6ff53e914a00bc7705dc354d1065887565147320"
 EXPECTED_HASHES["mmproj-qwen35-9b-F16.gguf"]="f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"
-EXPECTED_HASHES["qwen-image-2.1-UC-NVFP4.safetensors"]="7cdf87660e84aecf740b5b0f65c848549ba8a74d88ac201976931ca4c780d121"
+EXPECTED_HASHES["qwen_image_2.1_int8_convrot.safetensors"]="cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d"
 EXPECTED_HASHES["qwen3vl_8b_bf16.safetensors"]="68bdc82bc1b66851162ae656225e7e2068166b603db19bd5d5a3b90eb12669a9"
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors"]="9182abae56fe05459840a86d22abd21f972061c92fce032630af680c8c5178d3"
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot.safetensors"]="32707d01b427e488af252b95c551989aad59f9fec611a694f5db6bde7f0f1f6c"
@@ -287,13 +287,10 @@ download_comfyui_models() {
         return 0
     fi
 
-    check_blackwell_for_nvfp4
-
     info "Téléchargement des modèles ComfyUI (Qwen-Image 2.1)..."
 
     local MODELS_DIR="${data_dir}/comfyui/models"
     local HF_COMFY="https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main"
-    local HF_UNC="https://huggingface.co/abenzerps/Qwen-Image-2.1-Uncensored-Quantized/resolve/main"
 
     mkdir -p "${MODELS_DIR}/diffusion_models"
     mkdir -p "${MODELS_DIR}/text_encoders"
@@ -302,8 +299,10 @@ download_comfyui_models() {
     local download_count=0
     local missing_count=0
 
-    # Modèle diffusion NVFP4 (uncensored, quantisé, GPU Blackwell requis)
-    if download_file "${HF_UNC}/qwen-image-2.1-UC-NVFP4.safetensors" "${MODELS_DIR}/diffusion_models/qwen-image-2.1-UC-NVFP4.safetensors" "Diffusion model (qwen-image-2.1-UC-NVFP4)"; then
+    # Modèle diffusion officiel Comfy-Org, int8 convrot (7,3 Go, toute carte NVIDIA).
+    # Remplace qwen-image-2.1-UC-NVFP4 : son dépôt abenzerps/Qwen-Image-2.1-Uncensored-Quantized
+    # a été supprimé de Hugging Face (404 constaté le 2026-11-29), et il exigeait une carte Blackwell.
+    if download_file "${HF_COMFY}/diffusion_models/qwen_image_2.1_int8_convrot.safetensors" "${MODELS_DIR}/diffusion_models/qwen_image_2.1_int8_convrot.safetensors" "Diffusion model (qwen_image_2.1_int8_convrot)"; then
         download_count=$((download_count + 1))
     else
         missing_count=$((missing_count + 1))

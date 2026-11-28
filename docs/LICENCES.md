@@ -2,7 +2,7 @@
 
 Vérifié le 2026-11-02 : licences des dépôts GitHub avec `gh api repos/<propriétaire>/<dépôt>/license -f ref=<ref épinglée>` (champ spdx_id), licences des modèles avec `curl -s https://huggingface.co/api/models/<dépôt>` (champs license, license_name, base_model), tags d'images avec `docker manifest inspect` (linux/amd64, vérifiés le 2026-11-01).
 
-**⚠️ Qwen-Image 2.1 et ses copies Comfy-Org/Qwen-Image-2.1 et abenzerps/Qwen-Image-2.1-Uncensored-Quantized, téléchargées par `download-models.sh`, sont déclarées `other / qwen-research` ; le texte de la licence contient « FOR NON-COMMERCIAL PURPOSES ONLY ». Voir la section « Restrictions d'usage commercial ».**
+**⚠️ Qwen-Image 2.1 et sa copie Comfy-Org/Qwen-Image-2.1, téléchargée par `download-models.sh`, sont déclarées `other / qwen-research` ; le texte de la licence contient « FOR NON-COMMERCIAL PURPOSES ONLY ». Voir la section « Restrictions d'usage commercial ».**
 
 Les licences sont lues à la ref épinglée dans `versions.env`, `docker-compose.yml` ou `Dockerfile.comfyui`. Quand GitHub renvoie NOASSERTION, la cellule Licence donne le nom de la licence personnalisée et le lien pointe vers l'URL brute du texte.
 
@@ -59,7 +59,6 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF | apache-2.0 / null | DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP (apache-2.0 / null, sans base_model déclaré) ; le README nomme Qwen/Qwen3.5-9B (apache-2.0 / null), dont le base_model est Qwen/Qwen3.5-9B-Base (apache-2.0 / null) | [repo](https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF) |
 | Qwen/Qwen-Image-2.1 | other / qwen-research | aucun base_model déclaré | [repo](https://huggingface.co/Qwen/Qwen-Image-2.1) |
 | Comfy-Org/Qwen-Image-2.1 | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
-| abenzerps/Qwen-Image-2.1-Uncensored-Quantized | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/abenzerps/Qwen-Image-2.1-Uncensored-Quantized) |
 | ggml-org/bge-m3-Q8_0-GGUF | mit / null | BAAI/bge-m3 (mit / null) | [repo](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF) |
 | gpustack/bge-reranker-v2-m3-GGUF | apache-2.0 / null | BAAI/bge-reranker-v2-m3 (apache-2.0 / null) | [repo](https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF) |
 
@@ -71,10 +70,9 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 |--------------------|---------|--------------|------------|---------------------------------------------|
 | Qwen-Image 2.1 : Qwen/Qwen-Image-2.1 | other | qwen-research | aucun déclaré | 0 |
 | Comfy-Org/Qwen-Image-2.1 | other | qwen-research | Qwen/Qwen-Image-2.1 | 4 |
-| abenzerps/Qwen-Image-2.1-Uncensored-Quantized | other | qwen-research | Qwen/Qwen-Image-2.1 | 1 |
 
 - Valeurs relevées avec `curl -s https://huggingface.co/api/models/<dépôt> | jq '.cardData | {license, license_name, base_model}'`.
-- `download-models.sh` (fonction `download_comfyui_models`, active quand `COMPOSE_PROFILES` contient `comfyui`) télécharge des fichiers depuis Comfy-Org/Qwen-Image-2.1 (`grep -c 'download_file "${HF_COMFY' download-models.sh` → 4) et abenzerps/Qwen-Image-2.1-Uncensored-Quantized (`grep -c 'download_file "${HF_UNC' download-models.sh` → 1), aucun depuis Qwen/Qwen-Image-2.1 (`grep -c 'huggingface.co/Qwen/' download-models.sh` → 0).
+- `download-models.sh` (fonction `download_comfyui_models`, active quand `COMPOSE_PROFILES` contient `comfyui`) télécharge ses 5 fichiers depuis Comfy-Org/Qwen-Image-2.1 uniquement (l'ancien dépôt abenzerps/Qwen-Image-2.1-Uncensored-Quantized a été supprimé de Hugging Face le 2026-11-29 et n'est plus utilisé), aucun depuis Qwen/Qwen-Image-2.1 (`grep -c 'huggingface.co/Qwen/' download-models.sh` → 0).
 - Texte complet : Qwen RESEARCH LICENSE AGREEMENT, Release Date: September 20, 2026 (https://huggingface.co/Qwen/Qwen-Image-2.1/raw/main/LICENSE). L'article 1.i de ce texte définit Non-Commercial (dernière citation ci-dessous).
 - Autres composants dont la licence pose des conditions d'usage ou de distribution : n8n (Q1), Open WebUI (Q2), Redis (Q3), GPL et AGPL (Q4), ComfyUI-LTXVideo, LiteLLM, Langfuse et ComfyUI-Docker (Obligations détaillées).
 
@@ -191,7 +189,6 @@ Les clauses de n8n, d'Open WebUI, de Redis, de la GPL, de l'AGPL, d'Obscura et d
 
 - DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF : license apache-2.0, license_name null ; base_model DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU (apache-2.0), dont le base_model est Qwen/Qwen3.8-27B (apache-2.0, sans base_model) ; le LICENSE de Qwen/Qwen3.8-27B est le texte Apache License Version 2.0 (première citation).
 - DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF : license apache-2.0, license_name null ; base_model DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP (apache-2.0, sans base_model déclaré) ; son README nomme Qwen/Qwen3.5-9B comme Original model : apache-2.0, base_model Qwen/Qwen3.5-9B-Base (apache-2.0, sans base_model) ; le LICENSE de Qwen/Qwen3.5-9B est le texte Apache License Version 2.0 (seconde citation).
-- abenzerps/Qwen-Image-2.1-Uncensored-Quantized : license other, license_name qwen-research ; base_model Qwen/Qwen-Image-2.1 (other / qwen-research, sans base_model) ; voir Restrictions d'usage commercial (troisième citation).
 - introuvable : fichier LICENSE dans les trois dépôts DavidAU 27B, DavidAU 9B et abenzerps ; commande : `curl -s -o /dev/null -w '%{http_code}' https://huggingface.co/<dépôt>/raw/main/LICENSE` → 404 pour chacun ; les licences déclarées viennent de `cardData` (API).
 
 > "Licensed under the Apache License, Version 2.0" — source: https://huggingface.co/Qwen/Qwen3.8-27B/raw/main/LICENSE
