@@ -662,6 +662,85 @@ create_data_dirs() {
 }
 
 # -------------------------------------------------------
+# h0) PostgreSQL : démarré seul, puis réaligné sur .env (mot de passe + bases)
+# -------------------------------------------------------
+# Une base déjà initialisée (data/postgres copié, ou installation précédente) garde le
+# mot de passe de sa création et ignore POSTGRES_PASSWORD : litellm, n8n, langfuse et
+# open-webui échouent alors à s'y connecter. On teste la connexion réseau avec le mot
+# de passe du .env et, s'il est refusé, on le réaligne via le socket local (trust).
+compose() { docker compose --env-file versions.env --env-file .env "$@"; }
+
+wait_healthy() {
+    local svc="$1" timeout="${2:-180}" waited=0 cid status
+    while [ "$waited" -lt "$timeout" ]; do
+        cid=$(compose ps -q "$svc" 2>/dev/null) || cid=""
+        if [ -n "$cid" ]; then
+            status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null) || status=""
+            case "$status" in healthy|running) return 0 ;; esac
+        fi
+        sleep 3; waited=$((waited + 3))
+    done
+    return 1
+}
+
+prepare_postgres() {
+    info "Démarrage de PostgreSQL et Redis..."
+    compose up -d postgres redis
+    if ! wait_healthy postgres 180; then
+        show_failures
+        err "PostgreSQL ne démarre pas (journaux ci-dessus)."
+        exit 1
+    fi
+    local pw
+    pw=$(get_env POSTGRES_PASSWORD)
+    if compose exec -T -e PGPASSWORD="$pw" postgres sh -c 'psql -h "$(hostname -i | cut -d" " -f1)" -U postgres -d postgres -tAc "select 1"' >/dev/null 2>&1; then
+        ok "PostgreSQL : mot de passe conforme au .env"
+    else
+        warn "PostgreSQL : base existante avec un autre mot de passe (ancienne installation ou data/ copié) — réalignement sur le .env"
+        if ! [[ "$pw" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            err "POSTGRES_PASSWORD contient des caractères spéciaux : utilisez un mot de passe hexadécimal (comme celui généré)."
+            exit 1
+        fi
+        if printf "ALTER USER postgres PASSWORD '%s';\n" "$pw" | compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 >/dev/null; then
+            ok "PostgreSQL : mot de passe réaligné"
+        else
+            err "Impossible de réaligner le mot de passe PostgreSQL."
+            exit 1
+        fi
+    fi
+    # bases applicatives (le script d'init ne tourne qu'à la toute première création)
+    if compose exec -T postgres bash /docker-entrypoint-initdb.d/init-databases.sh >/dev/null; then
+        ok "PostgreSQL : bases n8n, litellm, langfuse, openwebui présentes"
+    else
+        warn "Vérification des bases PostgreSQL impossible"
+    fi
+}
+
+# Affiche l'état et les derniers journaux de chaque conteneur en échec (plus d'erreur sans explication)
+show_failures() {
+    echo "" >&2
+    err "Conteneurs en échec :"
+    local line name state
+    while IFS='|' read -r name state; do
+        [ -z "$name" ] && continue
+        case "$state" in *unhealthy*|*Exited*|*Restarting*|*Dead*|*Created*) ;; *) continue ;; esac
+        echo "" >&2
+        echo "----- $name : $state — 30 dernières lignes -----" >&2
+        docker logs --tail 30 "$name" 2>&1 | sed 's/^/    /' >&2
+    done < <(compose ps -a --format '{{.Name}}|{{.Status}}' 2>/dev/null | /usr/bin/grep -v 'init' || true)
+    echo "" >&2
+}
+
+compose_up_or_explain() {
+    if ! compose up -d "$@"; then
+        show_failures
+        err "Le démarrage a échoué : la cause est dans les journaux ci-dessus."
+        err "Une fois corrigé, relancez : bash install.sh"
+        exit 1
+    fi
+}
+
+# -------------------------------------------------------
 # h) Pull et démarrage de la stack
 # -------------------------------------------------------
 start_stack() {
@@ -674,8 +753,9 @@ start_stack() {
 
         info "Pull des images pour les services sans GPU..."
         ./stack pull $service_list
+        prepare_postgres
         info "Démarrage des services sans GPU..."
-        ./stack up -d $service_list
+        compose_up_or_explain $service_list
         ok "Services sans GPU démarrés !"
         return 0
     fi
@@ -687,8 +767,9 @@ start_stack() {
     fi
     ok "Images téléchargées"
 
+    prepare_postgres
     info "Démarrage de la stack..."
-    docker compose --env-file versions.env --env-file .env up -d
+    compose_up_or_explain
     ok "Stack démarrée !"
 }
 

@@ -322,7 +322,8 @@ services:
       interval: 20s
       timeout: 10s
       retries: 10
-      start_period: 60s
+      # 1er démarrage : migrations Prisma de la base, plusieurs minutes sur une machine chargée
+      start_period: 240s
     networks: [ai_net]
     logging: *default-logging
     #   mem_limit: 4g
