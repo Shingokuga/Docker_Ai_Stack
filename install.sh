@@ -296,8 +296,9 @@ ask_config() {
         fi
     else
         info "Installer ComfyUI ? (~41 Go de modèles supplémentaires)"
-        read -r -e -p "ComfyUI (${comfyui_hint}) : " COMFYUI_ENABLED
-        if [ "$COMFYUI_ENABLED" = "yes" ] || [ "$COMFYUI_ENABLED" = "1" ] || [ "$COMFYUI_ENABLED" = "true" ] || [ "$COMFYUI_ENABLED" = "oui" ]; then
+        read -r -p "ComfyUI (oui/non) [${comfyui_hint}] : " COMFYUI_ENABLED
+        COMFYUI_ENABLED="${COMFYUI_ENABLED:-$comfyui_hint}"
+        if [[ "${COMFYUI_ENABLED,,}" =~ ^(o|oui|y|yes|1|true)$ ]]; then
             COMFYUI_ENABLED=1
         else
             COMFYUI_ENABLED=0
