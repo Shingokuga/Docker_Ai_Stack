@@ -818,6 +818,9 @@ final_summary() {
     # Final advice
     echo "Pour vérifier la stack : ./test-stack.sh"
     echo "Pour voir les logs : ./stack logs -f"
+    if [[ "$(get_env COMPOSE_PROFILES)" == *comfyui* ]]; then
+        echo "Pour changer le modèle d'image (selon la carte) : ./stack modele-image auto|nvfp4|int8"
+    fi
 }
 
 # -------------------------------------------------------

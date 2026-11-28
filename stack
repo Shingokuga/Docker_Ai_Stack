@@ -1041,6 +1041,53 @@ cmd_update() {
     return 0
 }
 
+# Bascule du modèle de diffusion ComfyUI selon la carte : ./stack modele-image [auto|nvfp4|int8]
+cmd_image_model() {
+    local choice="${1:-}"
+    local link="./data/comfyui/models/diffusion_models/qwen_image_2.1.safetensors"
+    local dd
+    dd=$(/usr/bin/grep -m1 '^DATA_DIR=' .env 2>/dev/null | cut -d= -f2-) || dd=""
+    [ -n "$dd" ] && link="$dd/comfyui/models/diffusion_models/qwen_image_2.1.safetensors"
+    case "$choice" in
+        auto|nvfp4|int8) ;;
+        "")
+            echo "Modèle d'image actif : $(readlink "$link" 2>/dev/null || echo 'aucun')"
+            echo "Réglage .env          : COMFYUI_DIFFUSION_VARIANT=$(/usr/bin/grep -m1 '^COMFYUI_DIFFUSION_VARIANT=' .env 2>/dev/null | cut -d= -f2- || true)  (vide = auto)"
+            echo ""
+            echo "Usage : ./stack modele-image auto|nvfp4|int8"
+            echo "  auto  : NVFP4 sur carte Blackwell (RTX 50xx, B200, GB10), int8 sinon"
+            echo "  nvfp4 : 4,2 Go, rapide, carte Blackwell OBLIGATOIRE"
+            echo "  int8  : 7,3 Go, officiel, toute carte NVIDIA"
+            return 0 ;;
+        *) echo "Choix invalide : $choice (attendu : auto, nvfp4 ou int8)" >&2; return 1 ;;
+    esac
+    if ! /usr/bin/grep -q '^COMPOSE_PROFILES=.*comfyui' .env 2>/dev/null; then
+        echo "ComfyUI n'est pas activé sur cette installation (relancez bash install.sh et répondez oui à ComfyUI)." >&2
+        return 1
+    fi
+    local value="$choice"
+    [ "$choice" = "auto" ] && value=""
+    ENV_SET_VALUE="$value" python3 -c '
+import os
+v=os.environ["ENV_SET_VALUE"]; k="COMFYUI_DIFFUSION_VARIANT"
+lines=open(".env").read().splitlines(True); done=False
+for i,l in enumerate(lines):
+    if l.startswith(k+"="): lines[i]=k+"="+v+"\n"; done=True
+if not done: lines.append(k+"="+v+"\n")
+open(".env","w").write("".join(lines))'
+    echo "Réglage enregistré : COMFYUI_DIFFUSION_VARIANT=${value:-<auto>}"
+    if ! COMFYUI_DIFFUSION_VARIANT="$value" bash download-models.sh --comfyui-only; then
+        echo "Téléchargement incomplet : relancez la même commande (le téléchargement reprend)." >&2
+        return 1
+    fi
+    echo "Modèle d'image actif : $(readlink "$link" 2>/dev/null || echo 'aucun')"
+    if docker compose --env-file versions.env --env-file .env ps --status running --services 2>/dev/null | /usr/bin/grep -qx comfyui; then
+        echo "Redémarrage de ComfyUI..."
+        docker compose --env-file versions.env --env-file .env restart comfyui
+    fi
+    echo "✅ Terminé. Les workflows utilisent qwen_image_2.1.safetensors, rien d'autre à changer."
+}
+
 # Routage des sous-commandes propres au script (doctor est traité plus haut).
 case "${1:-}" in
     versions)
@@ -1050,6 +1097,11 @@ case "${1:-}" in
     update)
         shift
         cmd_update "$@"
+        exit $?
+        ;;
+    modele-image|image-model)
+        shift
+        cmd_image_model "$@"
         exit $?
         ;;
 esac

@@ -431,6 +431,12 @@ main() {
         exit 0
     fi
 
+    # Mode --comfyui-only : seulement les modèles ComfyUI (utilisé par « ./stack modele-image »)
+    if [ "${1:-}" = "--comfyui-only" ]; then
+        download_comfyui_models "$data_dir" "$compose_profiles"
+        exit $?
+    fi
+
     # Télécharger les modèles GGUF
     if ! download_gguf "$data_dir" "$repo_gguf" "$llm_gguf" "$llm_mmproj" "$gpu_tier"; then
         die "Certains fichiers GGUF manquent."

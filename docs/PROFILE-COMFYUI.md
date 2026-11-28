@@ -16,17 +16,25 @@ Le profil `comfyui` déploie [ComfyUI](https://github.com/comfyanonymous/ComfyUI
 
 ## Modèles
 
-Les modèles Qwen-Image 2.1 sont téléchargés automatiquement par `download-models.sh` :
+Les modèles Qwen-Image 2.1 sont téléchargés automatiquement par `download-models.sh` (empreintes SHA-256 vérifiées) :
 
-- **Diffusion model (BF16)**: `qwen_image_2.1_bf16.safetensors` → `/models/diffusion_models/`
-- **VAE**: `sdxl_vae.safetensors` → `/models/vae/`
-- **Text encoder**: `qwen2_5_7b_fp16.safetensors` → `/models/text_encoders/`
+- **Modèle de diffusion** → `/models/diffusion_models/`, variante choisie selon la carte :
+  - `qwen_image_2.1_nvfp4.safetensors` (4,2 Go, BennyDaBall/Qwen-Image-2.1-NVFP4) — carte **Blackwell** (RTX 50xx, B200, GB10)
+  - `qwen_image_2.1_int8_convrot.safetensors` (7,3 Go, Comfy-Org officiel) — toute autre carte NVIDIA
+  - `qwen_image_2.1.safetensors` : lien vers la variante active, c'est lui que chargent les workflows
+- **Encodeurs de texte** (Comfy-Org) → `/models/text_encoders/` : `qwen3vl_8b_bf16`, `qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot`, `qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot`
+- **VAE** (Comfy-Org) → `/models/vae/` : `qwen_image_2.1_vae_bf16`
 
-Pour re-télécharger ou vérifier :
+### Changer de modèle selon la carte
 
 ```bash
-./download-models.sh
+./stack modele-image            # affiche le modèle actif et les choix
+./stack modele-image auto       # NVFP4 sur Blackwell, int8 sinon (défaut)
+./stack modele-image nvfp4      # force NVFP4 (carte Blackwell obligatoire)
+./stack modele-image int8       # force int8 officiel (toute carte NVIDIA)
 ```
+
+La commande enregistre le choix dans `.env` (`COMFYUI_DIFFUSION_VARIANT`), télécharge la variante si besoin, met à jour le lien et redémarre ComfyUI. Les workflows n'ont pas à être modifiés.
 
 ## Workflows
 
