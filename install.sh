@@ -41,10 +41,17 @@ verify_prereqs() {
     ok "docker trouvé"
 
     # docker compose v2
+    # ATTENTION : ne PAS ecrire `x=$(cmd)` puis `if [ $? -ne 0 ]`.
+    # Avec `set -euo pipefail` (active dans main), l affectation echouee ARRETE le script
+    # AVANT le test, et `2>&1` avale le message d erreur -> arret muet, exit 1.
+    # La forme `if ! x=$(cmd 2>&1); then` teste le statut de l affectation sans declencher set -e.
     local compose_version
-    compose_version=$(docker compose version 2>&1)
-    if [ $? -ne 0 ]; then
-        err "docker compose v2 non trouvé ou indisponible : $compose_version. Lancez bootstrap.sh d'abord."
+    if ! compose_version=$(docker compose version 2>&1); then
+        err "docker compose v2 non trouvé ou indisponible : $compose_version"
+        err "Sur Ubuntu/Debian, le plugin se pose avec l un de ces paquets :"
+        err "  sudo apt install docker-compose-v2      # depot Ubuntu"
+        err "  sudo apt install docker-compose-plugin  # depot officiel docker.com"
+        err "ou relancez : bash bootstrap.sh (il installe Docker + le plugin compose)."
         exit 1
     fi
     ok "docker compose v2 trouvé : $compose_version"
