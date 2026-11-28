@@ -343,7 +343,7 @@ services:
         condition: service_healthy
     environment:
       TZ: ${TZ:-Europe/Paris}
-      WEBUI_URL: https://chat-ai.${BASE_DOMAIN:-local}
+      WEBUI_URL: https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?WEBUI_SECRET_KEY manquant}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/openwebui
       # Compte admin automatique (créé au 1er démarrage si base vide)
@@ -432,7 +432,7 @@ services:
       OFFLOAD_MANUAL_EXECUTIONS_TO_WORKERS: "true"
       N8N_HOST: automatisation.${BASE_DOMAIN:-local}
       N8N_PROTOCOL: https
-      WEBHOOK_URL: https://automatisation.${BASE_DOMAIN:-local}/
+      WEBHOOK_URL: https://automatisation.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}/
       N8N_PROXY_HOPS: "1"
       # Données binaires sur volume partagé main/worker (voir note de livraison: la doc n8n déconseille filesystem en mode queue)
       N8N_DEFAULT_BINARY_DATA_MODE: filesystem
@@ -829,7 +829,7 @@ services:
         condition: service_completed_successfully
     environment: &langfuse-env
       TZ: ${TZ:-Europe/Paris}
-      NEXTAUTH_URL: https://suivi-ia.${BASE_DOMAIN:-local}
+      NEXTAUTH_URL: https://suivi-ia.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}
       # POSTGRES_PASSWORD doit être URL-safe (hex), il est inséré tel quel dans l'URL
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/langfuse
       SALT: ${LANGFUSE_SALT:?LANGFUSE_SALT manquant}

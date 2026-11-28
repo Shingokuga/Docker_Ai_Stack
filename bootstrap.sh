@@ -53,6 +53,14 @@ git_auth() {
 # -------------------------------------------------------
 STACK_REPO_URL="${STACK_REPO_URL:-https://github.com/Shingokuga/Docker_Ai_Stack.git}"
 STACK_BRANCH="${STACK_BRANCH:-main}"
+# Lancé depuis un dossier de la stack déjà présent (copie, archive, clé USB) : on l'utilise tel quel,
+# sans cloner GitHub (dépôt privé = échec sans jeton).
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+USE_LOCAL_DIR=0
+if [ -z "${STACK_DIR:-}" ] && [ -f "$SCRIPT_DIR/install.sh" ] && [ -f "$SCRIPT_DIR/docker-compose.yml" ]; then
+    STACK_DIR="$SCRIPT_DIR"
+    USE_LOCAL_DIR=1
+fi
 STACK_DIR="${STACK_DIR:-$HOME/Docker_Ai_Stack}"
 
 info "Dépôt : $STACK_REPO_URL (branche : $STACK_BRANCH)"
@@ -211,7 +219,9 @@ ok "git-lfs installé"
 # -------------------------------------------------------
 # Clone / Pull du dépôt (support dépôt privé via variable env)
 # -------------------------------------------------------
-if [ -d "$STACK_DIR" ]; then
+if [ "$USE_LOCAL_DIR" -eq 1 ]; then
+    info "Dossier local détecté ($STACK_DIR) — pas de téléchargement GitHub"
+elif [ -d "$STACK_DIR" ]; then
     info "Répertoire $STACK_DIR existe — mise à jour sur la branche $STACK_BRANCH..."
     cd "$STACK_DIR"
     git_auth fetch origin "$STACK_BRANCH"

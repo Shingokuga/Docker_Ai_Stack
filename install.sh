@@ -16,6 +16,20 @@ YES_MODE=0
 CONFIG_ONLY=0
 NO_GPU=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE:-$0}")" && pwd)"
+ORIG_ARGS=("$@")
+SUDO=""
+[ "$(id -u)" -ne 0 ] && SUDO="sudo"
+GPU_OK="${PREREQ_GPU_OK:-0}"
+
+# Toute erreur non gérée affiche sa ligne et sa commande (plus jamais d'arrêt muet).
+on_error() {
+    local code=$? line="$1" cmd="$2"
+    echo "" >&2
+    err "Installation interrompue (code $code) à la ligne $line de install.sh :"
+    err "  $cmd"
+    err "Relancez simplement : bash install.sh   (l'installation reprend là où elle s'est arrêtée)"
+    exit "$code"
+}
 
 parse_args() {
     for arg in "$@"; do
@@ -146,7 +160,8 @@ get_env() {
     local key="$1"
     local val=""
     if [ -f .env ]; then
-        val=$(/usr/bin/grep -m1 "^${key}=" .env 2>/dev/null | /usr/bin/cut -d'=' -f2-)
+        # `|| val=""` : une clé absente ne doit pas arrêter le script (set -e + pipefail)
+        val=$(/usr/bin/grep -m1 "^${key}=" .env 2>/dev/null | /usr/bin/cut -d'=' -f2-) || val=""
     fi
     echo "$val"
 }
@@ -406,6 +421,135 @@ create_env() {
 }
 
 # -------------------------------------------------------
+# a0) Préparation automatique de la machine (Docker, compose v2, groupe, GPU)
+# -------------------------------------------------------
+run_prereqs() {
+    if [ "${SKIP_PREREQS:-0}" = "1" ]; then
+        info "Préparation machine déjà faite (relance avec le groupe docker actif)"
+    else
+        info "Préparation de la machine (installe ou répare ce qui manque)..."
+        local out
+        out=$(mktemp)
+        if ! YES_MODE=$YES_MODE bash "$REPO_ROOT/scripts/ensure-prereqs.sh" "$out"; then
+            rm -f "$out"
+            err "La préparation de la machine a échoué (voir le message ci-dessus)."
+            exit 1
+        fi
+        local need_reboot=0 need_sg=0
+        GPU_OK=$(/usr/bin/grep -m1 '^GPU_OK=' "$out" | cut -d= -f2) || GPU_OK=0
+        need_reboot=$(/usr/bin/grep -m1 '^NEED_REBOOT=' "$out" | cut -d= -f2) || need_reboot=0
+        need_sg=$(/usr/bin/grep -m1 '^NEED_SG_DOCKER=' "$out" | cut -d= -f2) || need_sg=0
+        rm -f "$out"
+
+        if [ "${need_reboot:-0}" = "1" ]; then
+            echo ""
+            ok "Pilote NVIDIA installé. Redémarrez l'ordinateur, puis relancez : bash install.sh"
+            exit 0
+        fi
+        if [ "${need_sg:-0}" = "1" ] && [ "${INSTALL_REEXEC:-0}" != "1" ]; then
+            info "Relance de l'installation avec le groupe docker actif (pas besoin de se reconnecter)..."
+            local cmd
+            cmd="INSTALL_REEXEC=1 SKIP_PREREQS=1 PREREQ_GPU_OK=${GPU_OK:-0} bash $(printf '%q' "$REPO_ROOT/install.sh")"
+            local a
+            for a in "${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}"; do cmd="$cmd $(printf '%q' "$a")"; done
+            trap - ERR
+            exec sg docker -c "$cmd"
+        fi
+    fi
+
+    if [ "$NO_GPU" -eq 0 ] && [ "${GPU_OK:-0}" != "1" ]; then
+        warn "GPU NVIDIA non utilisable par Docker : installation en mode SANS GPU"
+        warn "(chat, voix, documents et RAG GPU désactivés ; relancez install.sh une fois le GPU prêt)"
+        NO_GPU=1
+    fi
+}
+
+# -------------------------------------------------------
+# d2) Ports HTTP/HTTPS : repli automatique si 80/443 sont déjà pris
+# -------------------------------------------------------
+port_in_use() {
+    ss -Hltn 2>/dev/null | awk '{print $4}' | /usr/bin/grep -Eq "[:.]$1\$"
+}
+port_is_ours() {
+    local proj
+    proj=$(get_env COMPOSE_PROJECT_NAME); proj="${proj:-ustack}"
+    docker ps --filter "label=com.docker.compose.project=$proj" --format '{{.Ports}}' 2>/dev/null \
+        | /usr/bin/grep -Eq ":$1->"
+}
+pick_port() {
+    local p
+    for p in "$@"; do
+        if ! port_in_use "$p" || port_is_ours "$p"; then
+            echo "$p"
+            return 0
+        fi
+    done
+    return 1
+}
+port_owner() {
+    $SUDO ss -Hltnp "sport = :$1" 2>/dev/null | /usr/bin/grep -o 'users:(("[^"]*"' | head -1 | cut -d'"' -f2
+}
+choose_ports() {
+    local want_http want_https http https
+    want_http=$(get_env HTTP_PORT);   want_http="${want_http:-80}"
+    want_https=$(get_env HTTPS_PORT); want_https="${want_https:-443}"
+
+    if ! http=$(pick_port "$want_http" 80 8080 8081 8082 8880 18080); then
+        err "Aucun port HTTP libre trouvé (essayés : 80 8080 8081 8082 8880 18080)."
+        exit 1
+    fi
+    if ! https=$(pick_port "$want_https" 443 8443 8444 8445 9443 18443); then
+        err "Aucun port HTTPS libre trouvé (essayés : 443 8443 8444 8445 9443 18443)."
+        exit 1
+    fi
+    if [ "$http" != "$want_http" ]; then
+        warn "Port $want_http déjà utilisé par « $(port_owner "$want_http" || true) » : la stack utilisera le port $http"
+    fi
+    if [ "$https" != "$want_https" ]; then
+        warn "Port $want_https déjà utilisé par « $(port_owner "$want_https" || true) » : la stack utilisera le port $https"
+    fi
+    set_env HTTP_PORT "$http"
+    set_env HTTPS_PORT "$https"
+    if [ "$https" = "443" ]; then
+        set_env HTTPS_PORT_SUFFIX ""
+    else
+        set_env HTTPS_PORT_SUFFIX ":$https"
+    fi
+    ok "Ports retenus : HTTP $http, HTTPS $https"
+}
+
+# -------------------------------------------------------
+# d3) Noms locaux (*.local) dans /etc/hosts — bloc idempotent
+# -------------------------------------------------------
+setup_local_hosts() {
+    local dom
+    dom=$(get_env BASE_DOMAIN)
+    # vrai domaine (ex. ai.client.fr) : c'est le DNS qui s'en charge
+    if [[ "$dom" == *.* ]] && [[ "$dom" != *.local ]]; then
+        return 0
+    fi
+    [ -f caddy/hostnames.txt ] || return 0
+    local names="" h
+    while IFS= read -r h || [ -n "$h" ]; do
+        [ -z "$h" ] && continue
+        [[ "$h" =~ ^# ]] && continue
+        names="$names $h.$dom"
+    done < caddy/hostnames.txt
+    local line="127.0.0.1$names"
+    if /usr/bin/grep -qxF "$line" /etc/hosts; then
+        ok "Noms locaux déjà présents dans /etc/hosts"
+        return 0
+    fi
+    local tmp
+    tmp=$(mktemp)
+    awk '/^# >>> stack-universelle/{skip=1} !skip{print} /^# <<< stack-universelle/{skip=0}' /etc/hosts > "$tmp"
+    printf '# >>> stack-universelle (géré par install.sh)\n%s\n# <<< stack-universelle\n' "$line" >> "$tmp"
+    cat "$tmp" | $SUDO tee /etc/hosts >/dev/null
+    rm -f "$tmp"
+    ok "Noms locaux ajoutés à /etc/hosts ($dom)"
+}
+
+# -------------------------------------------------------
 # e) Validation de la configuration
 # -------------------------------------------------------
 validate_config() {
@@ -436,6 +580,12 @@ validate_config() {
 # f) Téléchargement des modèles
 # -------------------------------------------------------
 download_models() {
+    # data/ peut avoir été créé par root (bind mount Docker d'un essai précédent) : on le reprend
+    local data_dir
+    data_dir=$(get_env DATA_DIR); data_dir="${data_dir:-./data}"
+    $SUDO mkdir -p "$data_dir/models"
+    $SUDO chown "$(id -u):$(id -g)" "$data_dir" "$data_dir/models"
+
     if [ $NO_GPU -eq 1 ]; then
         info "Mode --no-gpu : aucun téléchargement de modèle GPU"
         return 0
@@ -628,7 +778,15 @@ final_summary() {
                     continue
                 fi
             fi
-            echo "  $label : ${scheme}://${host}.${BASE_DOMAIN}"
+            local port_part=""
+            if [ "$scheme" = "https" ]; then
+                port_part=$(get_env HTTPS_PORT_SUFFIX)
+            else
+                local hp
+                hp=$(get_env HTTP_PORT)
+                [ -n "$hp" ] && [ "$hp" != "80" ] && port_part=":$hp"
+            fi
+            echo "  $label : ${scheme}://${host}.${BASE_DOMAIN}${port_part}"
             hosts="${hosts} ${host}.${BASE_DOMAIN}"
         done < caddy/hostnames.txt
     fi
@@ -636,7 +794,10 @@ final_summary() {
 
     # Browser warning about self-signed cert
     echo "Avertissement du navigateur : installez le certificat racine :"
-    echo "  http://certificat.${BASE_DOMAIN}/root.crt"
+    local cert_port
+    cert_port=$(get_env HTTP_PORT)
+    if [ -n "$cert_port" ] && [ "$cert_port" != "80" ]; then cert_port=":$cert_port"; else cert_port=""; fi
+    echo "  http://certificat.${BASE_DOMAIN}${cert_port}/root.crt"
     echo ""
 
     # Admin account
@@ -645,8 +806,11 @@ final_summary() {
 
     # Local domain /etc/hosts advice
     if [[ "$BASE_DOMAIN" != *.* ]] || [[ "$BASE_DOMAIN" == *.local ]]; then
-        echo "Domaine local détecté — ajoutez à /etc/hosts :"
-        echo "  127.0.0.1${hosts}"
+        local lan_ip
+        lan_ip=$(hostname -I 2>/dev/null | awk '{print $1}') || lan_ip=""
+        echo "Noms locaux : déjà ajoutés automatiquement dans /etc/hosts de CETTE machine."
+        echo "Pour ouvrir la stack depuis un AUTRE poste, ajoutez dans son fichier hosts :"
+        echo "  ${lan_ip:-<IP_de_cette_machine>}${hosts}"
         echo ""
     fi
 
@@ -660,7 +824,8 @@ final_summary() {
 # -------------------------------------------------------
 main() {
     parse_args "$@"
-    set -euo pipefail
+    set -Eeuo pipefail
+    trap 'on_error $LINENO "$BASH_COMMAND"' ERR
     cd "$REPO_ROOT"
 
     echo "=============================================="
@@ -668,9 +833,12 @@ main() {
     echo "=============================================="
     echo ""
 
+    run_prereqs
     verify_prereqs
     ask_config
     create_env
+    choose_ports
+    setup_local_hosts
     validate_config
 
     if [ $CONFIG_ONLY -eq 1 ]; then
