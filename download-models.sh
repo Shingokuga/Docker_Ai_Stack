@@ -7,19 +7,26 @@ ok() { echo "✅ $*"; }
 warn() { echo "⚠️  $*"; }
 die() { echo "❌ $*"; exit 1; }
 
-# Vérifie si la GPU supporte le modèle NVFP4 (Blackwell, compute cap 10+)
-check_blackwell_for_nvfp4() {
-    local cap
-    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1)
-    if [ -z "$cap" ]; then
-        return 0
+# Choisit la variante du modèle de diffusion ComfyUI. Écrit « nvfp4 » ou « int8 » sur stdout.
+#   - COMFYUI_DIFFUSION_VARIANT=nvfp4|int8 (environnement ou .env) force le choix ;
+#   - sinon NVFP4 si la carte est Blackwell (compute capability ≥ 10 : RTX 50xx, B200, GB10…),
+#     car seules ces cartes ont les noyaux FP4 matériels ; int8 officiel pour les autres (RTX 30/40…).
+select_comfyui_variant() {
+    local forced="${COMFYUI_DIFFUSION_VARIANT:-}"
+    [ -z "$forced" ] && forced=$(read_env "COMFYUI_DIFFUSION_VARIANT" "")
+    case "$forced" in
+        nvfp4|int8) echo "ℹ  Variante ComfyUI imposée : $forced" >&2; echo "$forced"; return 0 ;;
+    esac
+    local cap major
+    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ')
+    major="${cap%%.*}"
+    if [ -n "$major" ] && [ "$major" -ge 10 ] 2>/dev/null; then
+        echo "ℹ  Carte Blackwell (compute capability $cap) : modèle de diffusion NVFP4" >&2
+        echo "nvfp4"
+    else
+        echo "ℹ  Carte non Blackwell (compute capability ${cap:-inconnue}) : modèle de diffusion int8 officiel" >&2
+        echo "int8"
     fi
-    # Extraire la partie entière du compute cap
-    local major="${cap%%.*}"
-    if [ "$major" -lt 10 ] 2>/dev/null; then
-        warn "Le modèle qwen-image-2.1-UC-NVFP4 exige une carte NVIDIA Blackwell (compute capability 10 ou plus). Sur cette carte il ne fonctionnera pas : prévoir une variante fp8 ou int8."
-    fi
-    return 0
 }
 
 # -------------------------------------------------------
@@ -70,6 +77,7 @@ EXPECTED_HASHES["mmproj-qwen38-27b-F16.gguf"]="82e620db8cb83267e9775e5aad3e8d8aa
 EXPECTED_HASHES["Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf"]="d7eb4fac9389d53fa576f64a6ff53e914a00bc7705dc354d1065887565147320"
 EXPECTED_HASHES["mmproj-qwen35-9b-F16.gguf"]="f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"
 EXPECTED_HASHES["qwen_image_2.1_int8_convrot.safetensors"]="cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d"
+EXPECTED_HASHES["qwen_image_2.1_nvfp4.safetensors"]="4fdbaec94c19f7b8888f1e1ddbae05354c014492f9b2547b1cd8dca0ce923526"
 EXPECTED_HASHES["qwen3vl_8b_bf16.safetensors"]="68bdc82bc1b66851162ae656225e7e2068166b603db19bd5d5a3b90eb12669a9"
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors"]="9182abae56fe05459840a86d22abd21f972061c92fce032630af680c8c5178d3"
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot.safetensors"]="32707d01b427e488af252b95c551989aad59f9fec611a694f5db6bde7f0f1f6c"
@@ -299,11 +307,25 @@ download_comfyui_models() {
     local download_count=0
     local missing_count=0
 
-    # Modèle diffusion officiel Comfy-Org, int8 convrot (7,3 Go, toute carte NVIDIA).
-    # Remplace qwen-image-2.1-UC-NVFP4 : son dépôt abenzerps/Qwen-Image-2.1-Uncensored-Quantized
-    # a été supprimé de Hugging Face (404 constaté le 2026-11-29), et il exigeait une carte Blackwell.
-    if download_file "${HF_COMFY}/diffusion_models/qwen_image_2.1_int8_convrot.safetensors" "${MODELS_DIR}/diffusion_models/qwen_image_2.1_int8_convrot.safetensors" "Diffusion model (qwen_image_2.1_int8_convrot)"; then
+    # Modèle de diffusion : variante choisie selon la carte (voir select_comfyui_variant).
+    #   nvfp4 : BennyDaBall/Qwen-Image-2.1-NVFP4, conversion NVFP4 native ComfyUI du checkpoint
+    #           officiel Comfy-Org BF16 (4,2 Go). Vrais noyaux FP4 : carte Blackwell requise.
+    #   int8  : Comfy-Org/Qwen-Image-2.1 officiel, int8 convrot (7,3 Go), toute carte NVIDIA.
+    # Les workflows chargent « qwen_image_2.1.safetensors », un lien vers la variante retenue.
+    # (L'ancien qwen-image-2.1-UC-NVFP4 venait d'un dépôt supprimé de Hugging Face le 2026-11-29.)
+    local variant diff_file diff_url
+    variant=$(select_comfyui_variant)
+    if [ "$variant" = "nvfp4" ]; then
+        diff_file="qwen_image_2.1_nvfp4.safetensors"
+        diff_url="https://huggingface.co/BennyDaBall/Qwen-Image-2.1-NVFP4/resolve/main/diffusion_models/${diff_file}"
+    else
+        diff_file="qwen_image_2.1_int8_convrot.safetensors"
+        diff_url="${HF_COMFY}/diffusion_models/${diff_file}"
+    fi
+    if download_file "$diff_url" "${MODELS_DIR}/diffusion_models/${diff_file}" "Diffusion model ($variant : ${diff_file})"; then
         download_count=$((download_count + 1))
+        ln -sfn "$diff_file" "${MODELS_DIR}/diffusion_models/qwen_image_2.1.safetensors"
+        ok "Modèle actif pour les workflows : qwen_image_2.1.safetensors -> ${diff_file}"
     else
         missing_count=$((missing_count + 1))
     fi

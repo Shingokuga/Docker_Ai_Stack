@@ -59,6 +59,7 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF | apache-2.0 / null | DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP (apache-2.0 / null, sans base_model déclaré) ; le README nomme Qwen/Qwen3.5-9B (apache-2.0 / null), dont le base_model est Qwen/Qwen3.5-9B-Base (apache-2.0 / null) | [repo](https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF) |
 | Qwen/Qwen-Image-2.1 | other / qwen-research | aucun base_model déclaré | [repo](https://huggingface.co/Qwen/Qwen-Image-2.1) |
 | Comfy-Org/Qwen-Image-2.1 | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
+| BennyDaBall/Qwen-Image-2.1-NVFP4 | other / qwen-research-license | Comfy-Org/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/BennyDaBall/Qwen-Image-2.1-NVFP4) |
 | ggml-org/bge-m3-Q8_0-GGUF | mit / null | BAAI/bge-m3 (mit / null) | [repo](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF) |
 | gpustack/bge-reranker-v2-m3-GGUF | apache-2.0 / null | BAAI/bge-reranker-v2-m3 (apache-2.0 / null) | [repo](https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF) |
 
@@ -70,6 +71,7 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 |--------------------|---------|--------------|------------|---------------------------------------------|
 | Qwen-Image 2.1 : Qwen/Qwen-Image-2.1 | other | qwen-research | aucun déclaré | 0 |
 | Comfy-Org/Qwen-Image-2.1 | other | qwen-research | Qwen/Qwen-Image-2.1 | 4 |
+| BennyDaBall/Qwen-Image-2.1-NVFP4 | other | qwen-research-license | Comfy-Org/Qwen-Image-2.1 | 1 (cartes Blackwell uniquement) |
 
 - Valeurs relevées avec `curl -s https://huggingface.co/api/models/<dépôt> | jq '.cardData | {license, license_name, base_model}'`.
 - `download-models.sh` (fonction `download_comfyui_models`, active quand `COMPOSE_PROFILES` contient `comfyui`) télécharge ses 5 fichiers depuis Comfy-Org/Qwen-Image-2.1 uniquement (l'ancien dépôt abenzerps/Qwen-Image-2.1-Uncensored-Quantized a été supprimé de Hugging Face le 2026-11-29 et n'est plus utilisé), aucun depuis Qwen/Qwen-Image-2.1 (`grep -c 'huggingface.co/Qwen/' download-models.sh` → 0).
