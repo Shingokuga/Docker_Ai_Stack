@@ -26,13 +26,29 @@ CASES = [
     (16384, True, 'Qwen3.5-4B-AWQ-4bit'),      # RTX 5080, 16 Go
     (32768, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 5090, 32 Go
     (59599, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 60 Go
+    (85651, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 90 Go (carte du proprietaire)
     (98304, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX PRO 6000, 96 Go
     (98304, False, 'Qwen3.8-Flash-Next-FP4-Local'),  # RTX PRO 6000 sans ComfyUI : Flash-Next
 ]
 
 
+def test_virgule_decimale():
+    """mawk en locale fr ecrit 89,8116 : --vram-gb doit l'accepter (sinon repli silencieux sur llama.cpp)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        'dvm', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'download-vllm-model.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for texte, attendu in (('89,8116', 89.8116), ('89.8116', 89.8116), (' 60 ', 60.0)):
+        if abs(mod.nombre(texte) - attendu) > 1e-9:
+            print('ECHEC nombre(%r) = %r, %r attendu' % (texte, mod.nombre(texte), attendu))
+            return 1
+    print('OK  --vram-gb accepte la virgule decimale')
+    return 0
+
+
 def main():
-    echecs = 0
+    echecs = test_virgule_decimale()
     for repo, attendu in KV_ATTENDU.items():
         reel = MODELS[repo]['kv_ko']
         if reel != attendu:

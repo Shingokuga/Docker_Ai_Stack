@@ -432,7 +432,7 @@ main() {
         local backend
         backend=$(read_env "LLM_BACKEND" "llamacpp")
         local vram_gb
-        vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
+        vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | LC_ALL=C awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
         # --select : le script choisit le modele et ecrit le .env (aucun telechargement ici).
         local vllm_opts=""
         # if et non [ ] && : sous set -e, un test vide termine le script

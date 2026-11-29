@@ -89,6 +89,11 @@ def ecrire_env(cle, valeur):
         f.write(chr(10).join(lignes) + chr(10))
 
 
+def nombre(texte):
+    """Accepte la virgule decimale (locale fr : mawk ecrit 89,8116)."""
+    return float(str(texte).strip().replace(",", "."))
+
+
 def vram_go(fallback_tier="L"):
     # VRAM de la carte en Go DECIMAUX (nvidia-smi donne des Mio : x 1,048576).
     # Fallback : estimer d'après le palier GPU_TIER si nvidia-smi échoue (pilote non chargé).
@@ -178,7 +183,7 @@ def appliquer_profil(famille):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vram-gb", type=float, help="VRAM de la carte en Go decimaux (detectee sinon)")
+    ap.add_argument("--vram-gb", type=nombre, help="VRAM de la carte en Go decimaux (detectee sinon)")
     ap.add_argument("--ctx", type=int, default=CTX_PAR_DEFAUT, help="longueur de contexte visee")
     ap.add_argument("--seqs", type=int, default=REQUETES_PAR_DEFAUT, help="requetes concurrentes")
     ap.add_argument("--no-comfyui", action="store_true", help="suppose ComfyUI absent")

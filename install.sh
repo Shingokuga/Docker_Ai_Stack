@@ -532,7 +532,7 @@ create_env() {
         # Guillemets DOUBLES : avec des guillemets simples, $vllm_opts et $vram_gb seraient
         # passes en litteral a python3, qui rejette alors l argument inconnu (recapitulatif vide).
         local vram_gb vllm_opts="--dry-run"
-        vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
+        vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | LC_ALL=C awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
         # if et non [ ] && : sous set -e, un test vide termine le script
         if [ -n "$vram_gb" ]; then vllm_opts="$vllm_opts --vram-gb $vram_gb"; fi
         if [ "$COMFYUI_ENABLED" -eq 1 ]; then vllm_opts="$vllm_opts --comfyui"; else vllm_opts="$vllm_opts --no-comfyui"; fi
