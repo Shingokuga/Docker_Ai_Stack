@@ -1,7 +1,7 @@
 """
 title: Synthese vocale (Kokoro)
 author: Stack Universelle AI
-version: 1.0.0
+version: 1.0.1
 description: Transforme un texte en voix avec Kokoro (local, GPU) et affiche un lecteur audio dans le chat.
 requirements: httpx, pydantic
 """
@@ -36,7 +36,9 @@ class Tools:
                 voix = r.json().get("voices", [])
         except (httpx.HTTPError, ValueError) as e:
             return "Erreur Kokoro : " + str(e)
-        return ", ".join(voix) or "Aucune voix."
+        # Kokoro renvoie des dictionnaires ({"id": "af_alloy", ...}) ; d'anciennes versions, des chaines.
+        noms = [v.get("id") or v.get("name") or "" if isinstance(v, dict) else str(v) for v in voix]
+        return ", ".join(n for n in noms if n) or "Aucune voix."
 
     async def lire_a_voix_haute(self, texte: str, voix: str = "", __event_emitter__=None):
         """

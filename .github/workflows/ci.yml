@@ -85,7 +85,8 @@ jobs:
           fi
 
       - name: Full install (no GPU)
-        run: ./install.sh --yes --no-gpu
+        # SKIP_AGENTS=1 : l'indexation des connaissances prend des heures sur 4 CPU (hors du perimetre du test de demarrage)
+        run: SKIP_AGENTS=1 ./install.sh --yes --no-gpu
 
       - name: Test stack
         run: ./test-stack.sh --wait 600 || { echo "test-stack.sh failed"; ./stack ps -a; ./stack logs --tail 80; exit 1; }

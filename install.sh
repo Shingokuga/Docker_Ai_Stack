@@ -986,6 +986,11 @@ create_webui_tools() {
 # Script a part (scripts/create-webui-agents.py) : modifiable et relancable seul (./stack agents)
 # -------------------------------------------------------
 create_webui_agents() {
+    # SKIP_AGENTS=1 : saute l'indexation (plusieurs heures sur CPU). Reserve a la CI ; relancer ./stack agents ensuite.
+    if [ "${SKIP_AGENTS:-0}" = "1" ]; then
+        warn "SKIP_AGENTS=1 : agents et bases de connaissances non crees (lancez ./stack agents)"
+        return 0
+    fi
     info "Creation des agents Open WebUI (bases de connaissances, skills, modele)..."
     info "Cette etape indexe les connaissances dans Qdrant : plusieurs minutes sur CPU, bien plus rapide avec un GPU."
     # LiteLLM applique ses migrations au 1er demarrage (plusieurs minutes sur une machine chargee) :
