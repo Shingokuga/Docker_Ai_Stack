@@ -1123,8 +1123,9 @@ case "${1:-}" in
     test-outils|test-tools)
         exec python3 scripts/test-webui-tools.py "${@:2}"
         ;;
-    versions|controle-versions)
-        # controle rapide et en lecture seule des versions d images (registres interroges en parallele)
+    check-versions|controle-versions|maj)
+        # controle rapide et en lecture seule des versions d images (registres interroges en parallele).
+        # « versions » reste la commande existante qui liste les images declarees et les conteneurs.
         exec python3 scripts/check-versions-fast.py "${@:2}"
         ;;
     agents)

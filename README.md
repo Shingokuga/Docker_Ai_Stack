@@ -57,7 +57,7 @@ Détails et architecture : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 ./stack test-agents       # test d'acceptation des agents
 ./stack outils             # crée ou met à jour les outils (un par service actif)
 ./stack test-outils        # test de fumée des outils
-./stack versions           # contrôle des versions d'images (lecture seule, ~2 s)
+./stack check-versions    # contrôle des versions d'images dans les registres (lecture seule, ~2 s)
 ./stack identifiants       # affiche les accès et mots de passe
 ```
 

@@ -239,7 +239,7 @@ def main():
         print("Appliquer : sur une machine de test, ./stack update --dry-run puis ./stack update")
     else:
         print("Aucune version plus recente detectee.")
-        print("(registres injoignables ignores ; detail : ./stack versions --json)")
+        print("(registres injoignables ignores ; detail : ./stack check-versions --json)")
     return 0
 
 

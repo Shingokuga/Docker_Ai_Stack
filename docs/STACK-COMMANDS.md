@@ -121,6 +121,39 @@ Si l'un d'eux manque, le contrôle concerné affiche un ℹ️ ou un ⚠️ « n
 
 Le diagnostic n'exécute que `docker --version`, `docker compose version`, `config`, `ps` et la lecture du certificat dans le conteneur caddy. Il ne télécharge rien, ne démarre, n'arrête et ne supprime aucun conteneur, n'écrit aucun fichier et n'utilise pas `sudo` : il peut être lancé à tout moment, y compris sur une stack en service.
 
+## ./stack check-versions
+
+### But
+
+Interroger les registres (Docker Hub, ghcr.io) et dire quelles images declarées dans `versions.env` ont une
+version plus recente. **Lecture seule** : ni `versions.env`, ni les conteneurs, ni les images ne sont
+modifies. Duree : une a deux secondes (registres interroges en parallele).
+
+### Usage
+
+```bash
+./stack check-versions
+./stack check-versions --json      # sortie machine
+./stack check-versions --timeout 20
+```
+
+### Sortie
+
+- les images avec une version plus recente, au format `actuel -> propose` ;
+- separement, les **majeurs disponibles**, signales mais **jamais proposes** : la stack reste dans sa
+  ligne majeure (PostgreSQL 17, Redis 7.4, n8n 2.x, ClickHouse 25.12) ;
+- les images dont le registre est injoignable.
+
+La comparaison se fait par **forme du tag** : pas de changement de variante CUDA, pas de `nightly` a la
+place d une release, pas de rebuild a date identique (hash different).
+
+### Application
+
+```bash
+./stack update --dry-run    # simulation complete (plus longue)
+./stack update              # sauvegarde versions.env, pull, recreation, test, rollback
+```
+
 ## ./stack versions
 
 ### But
