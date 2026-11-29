@@ -33,14 +33,20 @@ def check(condition, ok_msg, ko_msg):
 
 def main():
     only = [a for a in sys.argv[1:] if not a.startswith("-")]
+    ens_arg = next((a for a in sys.argv[1:] if a.startswith("--sets=")), None)
     manifest = cwa.load_json(os.path.join(cwa.AGENTS_DIR, "manifest.json"))
     kb_defs = {k["id"]: k for k in manifest["knowledge"]}
     api, active = connect(read_env())
     code, rep = api.call("GET", "/api/v1/tools/")
     outils = {t["id"] for t in items(rep)} if code == 200 else set()
 
+    env = read_env()
+    sets = [s.strip() for s in ((ens_arg.split("=", 1)[1]) if ens_arg else env.get("AGENT_SET", "clients")).split(",") if s.strip()]
     for agent in manifest["agents"]:
         if only and agent["id"] not in only:
+            continue
+        if agent.get("sets") and not (set(agent["sets"]) & set(sets)):
+            print("ℹ  agent « " + agent["name"] + " » ignore (ensemble " + ", ".join(agent["sets"]) + ")")
             continue
         if any(s not in active for s in agent.get("requires", [])):
             print("ℹ  agent « " + agent["name"] + " » ignore (service inactif)")

@@ -1,5 +1,5 @@
 {
-  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur).",
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous).",
   "knowledge": [
     {
       "id": "video-remotion",
@@ -35,6 +35,45 @@
         "query": "Target loudness in LUFS and true peak for the final mix",
         "expect": [
           "LUFS"
+        ]
+      }
+    },
+    {
+      "id": "da-image",
+      "kb": "direction-artistique",
+      "name": "Direction artistique & images",
+      "description": "Direction artistique et generation d'images : structure des prompts (sujet, lumiere, style, caracteristiques techniques), coherence de marque, representation.",
+      "probe": {
+        "query": "How do I craft a detailed image generation prompt with lighting and camera settings",
+        "expect": [
+          "prompt",
+          "lighting"
+        ]
+      }
+    },
+    {
+      "id": "automatisation",
+      "kb": "automatisation",
+      "name": "Automatisation n8n",
+      "description": "Construction et exploitation de workflows n8n : noeuds, connexions, gestion d'erreur, idempotence, diagnostic des executions en echec.",
+      "probe": {
+        "query": "How do I build an n8n workflow with HTTP Request nodes and error handling",
+        "expect": [
+          "http request",
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "reunion",
+      "kb": "reunion",
+      "name": "Comptes rendus de reunion",
+      "description": "Methode de structuration d'un compte rendu : date et participants, decisions, actions avec responsable et echeance, questions ouvertes.",
+      "probe": {
+        "query": "Extract decisions and action items with owners from meeting notes",
+        "expect": [
+          "action item",
+          "decision"
         ]
       }
     }
@@ -89,6 +128,159 @@
             "50 vidéos personnalisées"
           ],
           "content": "Je dois générer 50 vidéos personnalisées à partir d'un fichier JSON de clients. Quel framework me conseilles-tu, pourquoi, et quelle architecture de projet ?"
+        }
+      ],
+      "sets": [
+        "owner",
+        "clients"
+      ]
+    },
+    {
+      "id": "directeur-artistique",
+      "name": "Directeur Artistique",
+      "dir": "directeur-artistique",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "owner"
+      ],
+      "description": "Conçoit et produit les images d'un projet : prompts d'image structures, coherence de marque, generation locale, livraison image + prompt.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "da-image"
+      ],
+      "tools": [
+        "comfyui_images",
+        "searxng_search",
+        "rustfs_storage"
+      ],
+      "tags": [
+        "image",
+        "design"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Pack visuel",
+            "réseaux sociaux"
+          ],
+          "content": "Je veux 4 visuels pour annoncer la sortie de mon produit sur LinkedIn. Propose-moi d'abord le brief et les prompts, puis génère les images."
+        },
+        {
+          "title": [
+            "Prompt d'image",
+            "produit sur fond blanc"
+          ],
+          "content": "Écris un prompt d'image détaillé pour une photo de produit (réverbère en studio, fond neutre, angle trois-quarts) et génère-la."
+        },
+        {
+          "title": [
+            "Charte graphique",
+            "couleurs et ton"
+          ],
+          "content": "J'ai une charte avec 3 couleurs, 2 typographies et un ton sobre. Propose-moi une série de visuels cohérents avec elle et signale les écarts."
+        }
+      ]
+    },
+    {
+      "id": "automatisation-n8n",
+      "name": "Automatisation n8n",
+      "dir": "automatisation-n8n",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "clients"
+      ],
+      "description": "Construit, teste et exploite les workflows n8n : JSON complet, gestion d'erreur, idempotence, diagnostic des executions en echec.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "automatisation"
+      ],
+      "tools": [
+        "n8n_automation",
+        "searxng_search",
+        "rustfs_storage"
+      ],
+      "tags": [
+        "automatisation"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Workflow",
+            "formulaire vers e-mail"
+          ],
+          "content": "Je reçois des demandes de contact sur mon site et je veux être prévenu par e-mail avec les informations usefules. Construis-moi le workflow n8n complet."
+        },
+        {
+          "title": [
+            "Diagnostic",
+            "exécution en échec"
+          ],
+          "content": "Mon workflow d'intégration échoue par intermittence. Montre-moi les exécutions en échec et donne-moi la cause puis la correction."
+        },
+        {
+          "title": [
+            "Automatisation",
+            "factures en e-mail"
+          ],
+          "content": "Chaque fin de mois je veux recevoir par e-mail les factures impayées de mon outil de facturation. Construis le workflow et explique ce qu'il faut configurer côté identifiants."
+        }
+      ]
+    },
+    {
+      "id": "compte-rendu-reunion",
+      "name": "Compte rendu de réunion",
+      "dir": "compte-rendu-reunion",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "clients"
+      ],
+      "description": "Transcrit un enregistrement et produit un compte rendu structure : date et participants, decisions, actions avec responsable et echeance, questions ouvertes.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "reunion"
+      ],
+      "tools": [
+        "whisper_transcription",
+        "docling_documents",
+        "rustfs_storage",
+        "n8n_automation"
+      ],
+      "tags": [
+        "reunion"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Compte rendu",
+            "enregistrement d'équipe"
+          ],
+          "content": "Voici l'enregistrement de notre réunion d'équipe. Transcris-le et produis le compte rendu : décisions, actions avec responsable et échéance, questions ouvertes."
+        },
+        {
+          "title": [
+            "Notes en vrac",
+            "compte rendu"
+          ],
+          "content": "Voici mes notes brutes de la réunion client. Transforme-les en compte rendu structuré, sans rien inventer."
+        },
+        {
+          "title": [
+            "Diffusion",
+            "compte rendu par e-mail"
+          ],
+          "content": "Voici le compte rendu de la réunion. Prépare le flux n8n qui l'envoie aux participants, et dis-moi qui ajouter à la liste."
         }
       ]
     }

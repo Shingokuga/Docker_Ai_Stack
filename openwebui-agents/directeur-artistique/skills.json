@@ -1,0 +1,39 @@
+{
+  "skills": [
+    {
+      "id": "design-image-prompt-engineer",
+      "name": "design-image-prompt-engineer",
+      "description": "Expert photography prompt engineer specializing in crafting detailed, evocative prompts for AI image generation. Masters the art of translating visual concepts into precise language that produces stunning, professional-quality photography through generative AI tools.",
+      "kb": "direction-artistique",
+      "origin": "openclaw"
+    },
+    {
+      "id": "design-brand-guardian",
+      "name": "design-brand-guardian",
+      "description": "Expert brand strategist and guardian specializing in brand identity development, consistency maintenance, and strategic brand positioning",
+      "kb": "direction-artistique",
+      "origin": "openclaw"
+    },
+    {
+      "id": "design-visual-storyteller",
+      "name": "design-visual-storyteller",
+      "description": "Expert visual communication specialist focused on creating compelling visual narratives, multimedia content, and brand storytelling through design. Specializes in transforming complex information into engaging visual stories that connect with audiences and drive emotional engagement.",
+      "kb": "direction-artistique",
+      "origin": "openclaw"
+    },
+    {
+      "id": "design-inclusive-visuals-specialist",
+      "name": "design-inclusive-visuals-specialist",
+      "description": "Representation expert who defeats systemic AI biases to generate culturally accurate, affirming, and non-stereotypical images and video.",
+      "kb": "direction-artistique",
+      "origin": "openclaw"
+    },
+    {
+      "id": "qwen-image-2-1-prompting",
+      "name": "qwen-image-2.1-prompting",
+      "description": "Write effective prompts for Qwen-Image 2.1 in ComfyUI. Use when (1) a Qwen-Image 2.1 generation ignores details or renders wrong text/UI, (2) deciding between Chinese and English for the scene description, (3) the image must show specific inscriptions/numbers in a specific language, (4) tuning `denoise` for a Qwen-Image 2.1 i2i...",
+      "kb": "direction-artistique",
+      "origin": "openclaw"
+    }
+  ]
+}

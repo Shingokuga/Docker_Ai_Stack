@@ -1,0 +1,60 @@
+{
+  "_doc": "Skills a importer dans les agents, depuis les skills OpenClaw de cette machine. imports.json -> scripts/import-agent-skills.py (outil mainteneur) : copie les .md, nettoie (telemetrie, chemins personnels, frontmatter), ecrit les skills/<id>/ et met a jour skills.json. Les skills deja presents dans le depot (origin=own) ne sont jamais touches. Pour ajouter un skill a un agent : ajouter une ligne ici puis lancer le script.",
+  "sources": {
+    "main": "~/.openclaw/workspace/main/skills",
+    "workshop": "~/.openclaw/agents/main/agent/workshop-skills",
+    "video": "~/.openclaw/agents/remotion-director/workspace/skills",
+    "division-design": "~/.openclaw/agents/division-design/skills",
+    "division-pm": "~/.openclaw/agents/division-project-management/skills",
+    "division-marketing": "~/.openclaw/agents/division-marketing/skills",
+    "division-sales": "~/.openclaw/agents/division-sales/skills",
+    "division-support": "~/.openclaw/agents/division-support/skills",
+    "division-finance": "~/.openclaw/agents/division-finance/skills",
+    "division-research": "~/.openclaw/agents/division-research/skills"
+  },
+  "agents": {
+    "directeur-artistique": {
+      "kb": "direction-artistique",
+      "skills": [
+        {
+          "id": "design-image-prompt-engineer",
+          "source": "division-design"
+        },
+        {
+          "id": "design-brand-guardian",
+          "source": "division-design"
+        },
+        {
+          "id": "design-visual-storyteller",
+          "source": "division-design"
+        },
+        {
+          "id": "design-inclusive-visuals-specialist",
+          "source": "division-design"
+        },
+        {
+          "id": "qwen-image-2.1-prompting",
+          "source": "workshop"
+        }
+      ]
+    },
+    "automatisation-n8n": {
+      "kb": "automatisation",
+      "skills": [
+        {
+          "id": "n8n",
+          "source": "main"
+        }
+      ]
+    },
+    "compte-rendu-reunion": {
+      "kb": "reunion",
+      "skills": [
+        {
+          "id": "project-management-meeting-notes-specialist",
+          "source": "division-pm"
+        }
+      ]
+    }
+  }
+}

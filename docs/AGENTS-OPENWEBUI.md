@@ -1,6 +1,17 @@
-# Agents Open WebUI — « Video Director »
+# Agents Open WebUI
 
-À la fin de `install.sh`, la stack crée dans Open WebUI un **modèle prêt à l'emploi**, branché à ses connaissances, ses méthodes et ses outils. Le premier est **Video Director**, qui conçoit des vidéos programmatiques (HyperFrames ou Remotion).
+À la fin de `install.sh`, la stack crée dans Open WebUI des **modèles prêts à l'emploi**, branchés à leurs connaissances, leurs méthodes et leurs outils.
+
+| Agent | Ensemble | Ce qu'il fait |
+|---|---|---|
+| **Video Director** | owner, clients | Vidéos programmatiques (HyperFrames / Remotion) : brief, storyboard, composition, plan sonore, contrôle, livraison |
+| **Directeur Artistique** | owner | Images : prompts structurés, cohérence de marque, génération locale, livraison image + prompt |
+| **Automatisation n8n** | clients | Workflows n8n : JSON complet, gestion d'erreur, idempotence, diagnostic des exécutions en échec |
+| **Compte rendu de réunion** | clients | Transcription puis compte rendu structuré : date et participants, décisions, actions, questions ouvertes |
+
+Tous reposent sur le **modèle de chat de la stack** (`chat`), avec leur prompt système, **3 suggestions**, leurs bases de connaissances, leurs skills et leurs outils.
+
+> **Quatre agents** sont conçoit des vidéos programmatiques (HyperFrames ou Remotion).
 
 Tout vit dans un script à part, relançable et modifiable sans réinstaller : **`./stack agents`**.
 
@@ -8,10 +19,10 @@ Tout vit dans un script à part, relançable et modifiable sans réinstaller : *
 
 | Brique | Contenu | Où c'est stocké |
 |---|---|---|
-| **3 bases de connaissances** | « Vidéo · Remotion » (101 documents), « Vidéo · HyperFrames » (100), « Vidéo · Son, montage et livraison » (3) | **Qdrant** (embeddings BGE-M3, via LiteLLM) |
-| **30 skills** | 28 méthodes reprises du Video Director + 2 écrites pour la stack (`plan-sonore`, `livraison-qa`) | Open WebUI (Skills) |
+| **6 bases de connaissances** | Vidéo · Remotion (101 doc.), Vidéo · HyperFrames (100), Vidéo · Son, montage et livraison (3), Direction artistique & images (5), Automatisation n8n (3), Comptes rendus de réunion (1) | **Qdrant** (embeddings BGE-M3, via LiteLLM) |
+| **37 skills** | 28 méthodes du Video Director + 2 écrites pour la stack (`plan-sonore`, `livraison-qa`) + 5 de direction artistique + 1 n8n + 1 compte rendu | Open WebUI (Skills) |
 | **1 outil** | `video_preflight` : contrôle statique d'une composition HyperFrames et d'un storyboard | Open WebUI (Tools) |
-| **1 modèle** | « Video Director », fondé sur le modèle de chat de la stack, avec son prompt, **3 suggestions**, ses bases, ses skills et ses outils | Open WebUI (Models) |
+| **4 modèles** | « Video Director », « Directeur Artistique », « Automatisation n8n », « Compte rendu de réunion » | Open WebUI (Models) |
 
 Le modèle reçoit aussi, **s'ils tournent**, les outils de la stack : recherche web, génération d'images (ComfyUI), voix (Kokoro), transcription (Whisper), lecture de documents (Docling), stockage de fichiers.
 
@@ -29,6 +40,22 @@ Le modèle reçoit aussi, **s'ils tournent**, les outils de la stack : recherche
 ./stack test-agents                  # test d'acceptation : voir plus bas
 ```
 
+### Quel agent est créé ? (`AGENT_SET`)
+
+Chaque agent appartient à un ou plusieurs **ensembles**, déclarés dans `manifest.json` :
+
+- `owner` : l'instance du propriétaire (celle de ce serveur), enrichie de ses propres skills ;
+- `clients` : l'installation 1-click livrée au client.
+
+La variable `AGENT_SET` dans le `.env` choisit. **Défaut : `clients`** (l'install 1-click). Sur ton instance : `AGENT_SET=owner,clients` pour tout avoir, ou `AGENT_SET=owner` pour la tienne seule.
+
+```bash
+AGENT_SET=owner,clients ./stack agents
+./stack test-agents --sets=owner,clients
+```
+
+Pour ajouter un agent à l'install client, une ligne dans `manifest.json` suffit (`"sets": ["clients"]`).
+
 **Incrémental** : chaque fichier de connaissance est comparé par son SHA-256 ; seuls les fichiers **nouveaux, modifiés ou supprimés** sont renvoyés. Sans changement dans le dépôt, `./stack agents` ne fait rien (quelques secondes). Un skill n'est mis à jour que si son contenu a changé.
 
 **Le dépôt fait foi** : un agent modifié à la main dans l'interface est écrasé au prochain `./stack agents`. Pour un changement durable, modifie le dépôt.
@@ -37,7 +64,8 @@ Le modèle reçoit aussi, **s'ils tournent**, les outils de la stack : recherche
 
 ```
 openwebui-agents/
-  manifest.json                  # bases + agents (modèle de base, outils, suggestions, sondes de test)
+  manifest.json                  # bases + agents (modèle de base, outils, suggestions, sondes de test, ensembles)
+  imports.json                   # skills OpenClaw à importer, par agent (outil mainteneur)
   video-director/
     prompt.md                    # prompt système (tiré de l'AGENTS.md du Video Director, adapté au chat)
     skills.json                  # index : id, description, base (kb), origine (openclaw | own)
@@ -51,15 +79,40 @@ scripts/webui_common.py          # connexion et appels Open WebUI partagés
 
 ## Mettre à jour le savoir-faire (côté mainteneur)
 
+Deux scripts, tous deux **hors du périmètre client** (ils tournent sur ta machine, pas chez le client) :
+
 ```bash
-python3 scripts/sync-video-knowledge.py     # recopie + nettoie depuis ~/.openclaw/agents/remotion-director/workspace/skills
+# 1. les skills du Video Director -> openwebui-agents/video-director/
+python3 scripts/sync-video-knowledge.py     # depuis ~/.openclaw/agents/remotion-director/workspace/skills
+
+# 2. n'importe quel skill OpenClaw -> l'agent de ton choix (imports.json fait foi)
+python3 scripts/import-agent-skills.py      # tous les agents
+python3 scripts/import-agent-skills.py --agent directeur-artistique
+
 git diff --stat openwebui-agents            # vérifier ce qui a changé
 ./stack agents                              # sur chaque machine : ne renvoie que la différence
 ```
 
+**`imports.json`** déclare, pour chaque agent, les skills à importer et d'où ils viennent :
+
+```json
+"directeur-artistique": {
+  "kb": "direction-artistische",
+  "skills": [
+    {"id": "design-image-prompt-engineer", "source": "division-design"},
+    {"id": "qwen-image-2.1-prompting", "source": "workshop"}
+  ]
+}
+```
+
+Les sources sont des racines de skills OpenClaw (`main`, `workshop`, `video`, `division-design`, `division-pm`, …). Tu peux y ajouter n'importe quelle racine : il suffit de pointer `source` vers un dossier de skills.
+
 La synchronisation **nettoie** les skills avant de les copier :
 - balises de télémétrie (`hyperframes events`, `hyperframes usage`) supprimées ;
 - section de promotion de l'application de bureau supprimée ;
+- chemins personnels, adresses IP locales, `omnivoice`, `DGX`/`GB10`/`NVFP4`, `~/.config/openclaw` supprimés ;
+- commandes CLI d'un outil local **remplacées par l'équivalent outil Open WebUI** (ex. `python3 scripts/n8n_api.py list-workflows` → `# equivalent lister_workflows()`) ;
+- **id de skill normalisés** : Open WebUI n'accepte que `[a-z0-9_-]` (un point est refusé) ;
 - descriptions raccourcies (et réécrites pour les 13 skills Remotion, trop laconiques à l'origine).
 
 **Exclus volontairement** (ils dépendent de CLI ou d'un environnement que le client n'a pas) : `media-use` (centré sur un compte HeyGen), `ajout-sonore`, `earshot`, `real-sound`. Les deux skills maison `plan-sonore` et `livraison-qa` reprennent leur doctrine utile (niveaux sonores, licences, Definition of Done) sans rien exécuter. Ils reviendront avec un conteneur de rendu.
@@ -89,9 +142,21 @@ Deux fonctions, en Python standard, sans dépendance :
 
 Validé sur les **exemples HTML réels des skills** : 0 faux positif. Le contrôle est **partiel** et le dit : il ne remplace pas `npx hyperframes check --json` sur la machine de l'utilisateur.
 
+## Provenance des skills
+
+Les skills importes depuis OpenClaw ont deux origines distinctes :
+
+- **Les skills maison** (`origin: "own"`) : ecrits pour la stack (`plan-sonore`, `livraison-qa`) ou repris du Video Director. Ils ne sont jamais ecrases par un import.
+- **Les skills importes** (`origin: "openclaw"`) : copies depuis les workspaces OpenClaw, dont les **skills de divisions metier**, tous issus du depot GitHub **agency agents** (series division-design, division-sales, division-marketing, division-project-management...). Ils restent **en anglais**, volontairement : c est la langue des skills d origine et celle qui donne le meilleur resultat sur un modele anglophone.
+
+Les skills importes sont **ecrases a chaque import** : le depot fait foi. Une retouche faite dans l interface Open WebUI est perdue au prochain `./stack agents`.
+
 ## Limites à connaître
 
 - **Le chat n'a ni terminal ni rendu.** Le Video Director écrit les fichiers complets, les fait contrôler, donne les commandes exactes de rendu et raisonne sur ce que l'utilisateur lui rapporte. Il ne prétend jamais avoir rendu, vu ou écouté quoi que ce soit. Un conteneur de rendu optionnel (profil `video`) permettrait de fermer la boucle ; il reste à décider (licence Remotion, GPU).
 - **Mode natif des outils requis** : les skills et les bases sont lus par le modèle via des outils intégrés d'Open WebUI. Le modèle de chat doit donc savoir appeler des outils (c'est le cas de Qwen 3.x servi avec `--jinja`).
 - **Non testé en réel ici** : la qualité des réponses du modèle (pas de modèle de chat GPU en VM). Ce qui est vérifié : indexation, recherche sémantique, skills, modèle et outil.
 - **Ne change pas le modèle d'embeddings après déploiement** : toutes les bases (et celles des clients) sont indexées avec BGE-M3.
+- **Recherche hybride desactivee sans reranker.** Open WebUI 0.13.5 renvoie 400 sur toute requete de connaissance quand la recherche hybride est active et que le reranker externe est injoignable (bug `TypeError: NoneType vs float`). Comme le reranker est un service **GPU**, le RAG aurait ete casse chez un client sans GPU. `create-webui-agents.py` desactive donc la recherche hybride quand le reranker ne repond pas, et la reactive quand il repond.
+- **Le skill n8n importe** decrit une procedure CLI qui n existe pas chez le client : l importeur la convertit en appels d outil (`lister_workflows()`, `changer_etat_workflow()`, `dernieres_executions()`, `declencher_webhook()`).
+- **Diarisation vocale** : l outil de transcription de la stack ne fait pas encore de diarisation (locuteurs). Le modele de diarisation repere sur Hugging Face n est pas encore branche ; l agent Compte rendu de reunion le signale et demande la transcription au client en attendant.

@@ -130,6 +130,11 @@ def sync_kb(api, kid, name, docs):
         ids.append(rep["id"])
         if n % 40 == 0:
             info("  " + str(n) + "/" + str(len(a_envoyer)) + " fichiers envoyes")
+    # Nettoyage AVANT l'ajout : Open WebUI refuse un document dont le contenu existe deja dans la
+    # collection (meme contenu, nom different = renommage). Sans cet ordre, un skill renomme est
+    # rejete comme doublon alors que son ancien nom n'est pas encore supprime.
+    if perimes:
+        api.call("POST", "/api/v1/knowledge/" + kid + "/sync/cleanup", {"file_ids": perimes, "dir_ids": []}, timeout=300)
     # indexation (calcul des embeddings) par lots : un echec n'arrete pas les autres lots
     for i in range(0, len(ids), 10):
         lot = ids[i:i + 10]
@@ -146,8 +151,6 @@ def sync_kb(api, kid, name, docs):
                 echecs.append(str(len(ids_rejetes)) + " fichier(s) du lot " + str(i // 10 + 1) + " non indexe(s)")
         if (i // 10 + 1) % 5 == 0:
             info("  " + str(min(i + 10, len(ids))) + "/" + str(len(ids)) + " fichiers indexes")
-    if perimes:
-        api.call("POST", "/api/v1/knowledge/" + kid + "/sync/cleanup", {"file_ids": perimes, "dir_ids": []}, timeout=300)
     code, rep = api.call("GET", "/api/v1/knowledge/" + kid + "/files?page=1")
     total = rep.get("total") if isinstance(rep, dict) and "total" in rep else None
     if total != len(docs):
@@ -267,6 +270,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("agents", nargs="*")
     ap.add_argument("--no-knowledge", action="store_true", help="ne touche pas aux bases (rapide)")
+    ap.add_argument("--sets", help="ensembles d'agents a creer (defaut : AGENT_SET du .env, sinon 'clients')")
     args = ap.parse_args()
 
     manifest = load_json(os.path.join(AGENTS_DIR, "manifest.json"))
@@ -276,9 +280,14 @@ def main():
     code, rep = api.call("GET", "/api/v1/tools/")
     outils_dispo = {t["id"] for t in items(rep)} if code == 200 else set()
 
+    sets = [s.strip() for s in (args.sets or env.get("AGENT_SET", "clients")).split(",") if s.strip()]
+    info("Ensembles d'agents : " + ", ".join(sets))
     resultat = 0
     for agent in manifest["agents"]:
         if args.agents and agent["id"] not in args.agents:
+            continue
+        if agent.get("sets") and not (set(agent["sets"]) & set(sets)):
+            info("Agent « " + agent["name"] + " » ignore (ensemble " + ", ".join(agent["sets"]) + ")")
             continue
         manque = [s for s in agent.get("requires", []) if s not in active]
         if manque:
