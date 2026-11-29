@@ -1,20 +1,31 @@
 #!/usr/bin/env python3
 """
-Modeles vLLM (serveur NVIDIA) par palier de carte, avec SHA-256 de chaque fichier.
+Modeles vLLM (serveur NVIDIA) : poids safetensors + empreinte SHA-256 de chaque fichier.
 
-Chaque modele est un depot Hugging Face de safetensors (vLLM ne lit pas le GGUF).
-La revision est figee : le telechargement est reproductible.
+vLLM ne lit pas le GGUF : chaque modele est un depot Hugging Face de safetensors.
+Une revision est figee par modele : le telechargement est reproductible.
 
-Paliers (memoire du modele, hors cache KV) :
-  L  >= 24 Go de VRAM  -> 35B-A3B-NVFP4 (23,4 Go, MoE, tetes MTP)
-  M  >= 16 Go de VRAM  -> 27B-FP8 (16,4 Go)
-  S  <  16 Go de VRAM  -> 9B-AWQ-4bit (5,8 Go)
+Le choix du modele depend du BUDGET vLLM (part de la carte reservee a vLLM),
+pas de la VRAM brute : poids + cache KV (ctx x requetes) + activations.
 """
 
+# Ko de cache KV par token et par sequence (2 * kv_heads * head_dim * couches, KV en FP8).
+# ESTIMATION PRUDENTE : ces modeles sont hybrides (1 couche sur 4 en attention complete), le cache
+# reel est environ 4 fois plus petit ; on compte toutes les couches pour ne jamais surdimensionner.
+KV_KO_PAR_TOKEN = {
+    "nvidia/Qwen3.6-35B-A3B-NVFP4": 40,
+    "Qwen/Qwen3.6-27B-FP8": 128,
+    "cyankiwi/Qwen3.5-9B-AWQ-4bit": 64,
+    "cyankiwi/Qwen3.5-4B-AWQ-4bit": 64,
+}
+
+# Memoire d activations reservee (evite que vLLM s ecrase au demarrage)
+ACTIVATIONS_GO = 1.5
+
 MODELS = {
-    "L": {
-        "repo": "nvidia/Qwen3.6-35B-A3B-NVFP4",
+    "nvidia/Qwen3.6-35B-A3B-NVFP4": {
         "dir": "Qwen3.6-35B-A3B-NVFP4",
+        "poids_go": 23.42,
         "files": {
             "chat_template.jinja": ("e84f32a23fdda27689f868aa4a1a5621f41133e51a48d7f3efcbea2839574259", 7764),
             "config.json": ("58aefa1c9eff7989f431d748f2ddec39446cb1fd2a69acc46e285c6a37b0cecc", 58110),
@@ -32,9 +43,9 @@ MODELS = {
             "vocab.json": ("ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003", 6722759),
         },
     },
-    "M": {
-        "repo": "Qwen/Qwen3.6-27B-FP8",
+    "Qwen/Qwen3.6-27B-FP8": {
         "dir": "Qwen3.6-27B-FP8",
+        "poids_go": 16.38,
         "files": {
             "chat_template.jinja": ("1b8361565cc35d47551d342214cff341c0f1a9685ce529c7ce31de0ed3616248", 7816),
             "config.json": ("885e6830f8d6883fefd63e3608c267452da2e6ce353a3494f42a7aa3d70c8434", 51346),
@@ -85,9 +96,9 @@ MODELS = {
             "layers-47.safetensors": ("6a8e0ddb389485965cd30bd0a90d1be5e1acb65cb6311ce337199f268c3120f6", 372313760),
         },
     },
-    "S": {
-        "repo": "cyankiwi/Qwen3.5-9B-AWQ-4bit",
+    "cyankiwi/Qwen3.5-9B-AWQ-4bit": {
         "dir": "Qwen3.5-9B-AWQ-4bit",
+        "poids_go": 9.07,
         "files": {
             "chat_template.jinja": ("a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715", 7756),
             "config.json": ("253e45b0c2b5716f70601423ed2b47cba6ec196ca036bf1a8d7bfe29e5901279", 12385),
@@ -103,5 +114,53 @@ MODELS = {
             "vocab.json": ("ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003", 6722759),
         },
     },
+    "cyankiwi/Qwen3.5-4B-AWQ-4bit": {
+        "dir": "Qwen3.5-4B-AWQ-4bit",
+        "poids_go": 4.04,
+        "files": {
+            "chat_template.jinja": ("a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715", 7756),
+            "config.json": ("6ab1e4f1d1695f687accde679fee33835b848b1825f1948a3d558c1a399bb7dc", 11865),
+            "generation_config.json": ("a33e6e9d6ec02519266a2b1d6eb573cb2bd83e46a021a6d59ab605f86aecaf3a", 120),
+            "model-00001-of-00001.safetensors": ("902477edf53bc6768bd1f212dd1866856fd5a0627def06887780c95900ffb013", 4040461440),
+            "model.safetensors.index.json": ("bb34e4b964f43d96d97866f7f438019315359784721a44886d7d2e7737317114", 111479),
+            "preprocessor_config.json": ("27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516", 390),
+            "tokenizer.json": ("5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42", 12807982),
+            "tokenizer_config.json": ("316230d6a809701f4db5ea8f8fc862bc3a6f3229c937c174e674ff3ca0a64ac8", 16710),
+            "video_preprocessor_config.json": ("7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13", 385),
+            "vocab.json": ("ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003", 6722759),
+        },
+    },
 }
+
+
+def kv_go(repo, ctx, seqs):
+    # Cache KV occupe en Go pour une longueur de contexte et un nombre de requetes.
+    ko = KV_KO_PAR_TOKEN[repo]
+    return ko * 1024.0 * ctx * seqs / (1024.0 ** 3)
+
+
+def vram_requise_go(repo, ctx, seqs):
+    # VRAM totale necessaire : poids + cache KV + activations.
+    return MODELS[repo]["poids_go"] + kv_go(repo, ctx, seqs) + ACTIVATIONS_GO
+
+
+def choisir(vram_go, ctx, seqs, fraction):
+    # Choisit le plus gros modele qui tient dans le budget vLLM (fraction de la carte).
+    # Renvoie (repo, ctx_effectif) ou (None, 0) si rien ne tient.
+    ordre = (
+        "nvidia/Qwen3.6-35B-A3B-NVFP4",
+        "Qwen/Qwen3.6-27B-FP8",
+        "cyankiwi/Qwen3.5-9B-AWQ-4bit",
+        "cyankiwi/Qwen3.5-4B-AWQ-4bit",
+    )
+    budget = vram_go * fraction
+    for repo in ordre:
+        if vram_requise_go(repo, ctx, seqs) <= budget:
+            return repo, ctx
+    # Aucun modele ne tient avec le contexte demande : on reduit le contexte.
+    for repo in ordre:
+        for c in (16384, 8192, 4096, 2048):
+            if vram_requise_go(repo, c, seqs) <= budget:
+                return repo, c
+    return None, 0
 

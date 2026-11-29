@@ -146,10 +146,15 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       * **Repartition VRAM : 0,6 pour vLLM / 0,4 pour ComfyUI**, quel que soit la nombre de VRAM.
         vLLM : `--gpu-memory-utilization 0.6`. ComfyUI : `--reserve-vram` calcule au demarrage sur la
         VRAM reelle de la carte (le flag n est ajoute que s il existe dans la version installee).
-      * Modeles par palier de carte, en safetensors (vLLM ne lit pas le GGUF) :
-        L (>= 24 Go) 35B-A3B-NVFP4 (23,4 Go, MoE, tetes MTP) ; M (>= 16 Go) 27B-FP8 (16,4 Go) ;
-        S (< 16 Go) 9B-AWQ-4bit (5,8 Go). SHA-256 de chaque fichier figes dans `scripts/vllm_models.py`,
-        telecharge par `scripts/download-vllm-model.py`.
+      * Modele choisi sur le **budget vLLM** (60 % de la carte), pas sur la VRAM brute :
+        calcul poids + cache KV (ctx x requetes) + 1,5 Go d activations.
+        5080 (16 Go, budget 9,6) -> 4B-AWQ (4,0 Go, ctx 16384) ;
+        5090 (32 Go, budget 19,2) -> 9B-AWQ (9,1 Go, ctx 32768) ;
+        RTX PRO 6000 (96 Go, budget 57,6) -> 35B-A3B-NVFP4 (23,4 Go, ctx 32768, MoE, tetes MTP).
+        Tous ont des tetes MTP. SHA-256 par fichier dans `scripts/vllm_models.py`, telecharge par
+        `scripts/download-vllm-model.py` (detecte la carte, refuse si rien ne tient).
+        **Correction d un defaut de dimensionnement** : les seuils initiaux etaient cales sur la VRAM
+        brute, mais vLLM ne recoit que 60 % -> le modele L (23,4 Go) ne rentrait pas sur une 5090.
       * Bascule de backend par `.env` (`LLM_BACKEND`, `LLM_API_BASE`) : LiteLLM lit `os.environ/LLM_API_BASE`
         (**verifie** : `chat -> http://vllm:8000/v1`), donc aucun `docker-compose.yml` a modifier.
       * `llama-server` passe en profil `llamacpp` (repli CPU, `LLAMA_NGL=0` quand vLLM est actif).

@@ -484,7 +484,8 @@ main() {
         # Backend vLLM : les poids sont des safetensors (vLLM ne lit pas le GGUF).
         # Le palier du modele suit le GPU_TIER ; le reste de la stack est identique.
         info "Backend vLLM : telechargement du modele safetensors (palier $gpu_tier)"
-        if ! python3 scripts/download-vllm-model.py --tier "$gpu_tier"; then
+        # Le modele est choisi sur le BUDGET vLLM (60 % de la carte), pas sur le palier.
+        if ! python3 scripts/download-vllm-model.py; then
             die "Modele vLLM incomplet : le service vllm ne pourra pas demarrer."
         fi
     else

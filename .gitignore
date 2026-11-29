@@ -4,3 +4,7 @@
 !.env.dev.example
 data/
 *.log
+
+# Artefacts de compilation Python (ne jamais livrer aux clients)
+__pycache__/
+*.pyc

@@ -22,16 +22,23 @@ conservé). La répartition est donc identique sur une RTX 5080 (16 Go) et sur u
 **Deux services GPU seulement** : `vllm` (modèle principal) et `comfyui` (images).
 `llama-server` est un repli **CPU** : il ne réserve pas la carte.
 
-Le modèle téléchargé dépend du palier de la carte :
+Le modèle vLLM est choisi sur le **budget vLLM** (60 % de la carte), pas sur la VRAM brute :
+le calcul compte les poids, le cache KV (longueur de contexte × requêtes concurrentes) et
+~1,5 Go d'activations. Sur une 5080, 9,6 Go de budget ne suffisent pas pour le 9B :
+le modèle est donc réduit automatiquement.
 
-| Palier | VRAM | Modèle vLLM | Poids |
-|---|---|---|---|
-| L | ≥ 24 Go | Qwen3.6-35B-A3B-NVFP4 (MoE, têtes MTP) | 23,4 Go |
-| M | ≥ 16 Go | Qwen3.6-27B-FP8 | 16,4 Go |
-| S | < 16 Go | Qwen3.5-9B-AWQ-4bit | 5,8 Go |
+| Carte | Budget vLLM | Modèle retenu | Poids | Contexte |
+|---|---|---|---|---|
+| RTX 5080 (16 Go) | 9,6 Go | Qwen3.5-4B-AWQ-4bit | 4,0 Go | 16 384 |
+| RTX 5090 (32 Go) | 19,2 Go | Qwen3.5-9B-AWQ-4bit | 9,1 Go | 32 768 |
+| RTX PRO 6000 (96 Go) | 57,6 Go | Qwen3.6-35B-A3B-NVFP4 (MoE, NVFP4 natif, têtes MTP) | 23,4 Go | 32 768 |
 
-Tous les fichiers sont vérifiés par SHA-256 (`scripts/vllm_models.py`). Un modèle déjà
-téléchargé et valide n'est pas retéléchargé.
+Tous ont des têtes MTP. Tous les fichiers sont vérifiés par SHA-256 (`scripts/vllm_models.py`).
+Un modèle déjà téléchargé et valide n'est pas retéléchargé. La révision du dépôt HF est figée
+par modèle : le téléchargement est reproductible.
+
+Si aucune carte ne convient (moins de ~7 Go de VRAM), le script refuse et l'installation
+oriente vers `llama.cpp`.
 
 Changer de backend après coup : éditer `LLM_BACKEND` et `LLM_API_BASE` dans `.env`, puis
 `./stack up -d`. `docker-compose.yml` n'est jamais à modifier (il bloque `./stack upgrade`).
