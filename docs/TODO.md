@@ -59,3 +59,50 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       **linux/amd64 uniquement** (le DGX est arm64) → à tester sur une machine client x86_64
       avec carte Blackwell. `BennyDaBall/Qwen-Image-2.1-NVFP4` (4,2 Go) est le modèle retenu ;
       `./stack modele-image int8` reste le repli universel.
+
+## 8. Agents Open WebUI (1er deploiement client) — FAIT
+- [x] **4 agents prets a l'emploi** dans le selecteur de modeles d'Open WebUI, tous sur le modele de chat
+      de la stack, avec prompt systeme, 3 suggestions, bases de connaissances, skills et outils :
+      *Video Director* (owner+clients), *Directeur Artistique* (owner), *Automatisation n8n* (clients),
+      *Compte rendu de reunion* (clients).
+- [x] **Bases de connaissances dans Qdrant** (embeddings BGE-M3 via LiteLLM) : 6 bases, 213 documents.
+      Une par groupe de skills. Synchronisation **incrementale** (SHA-256) : seul le different est renvoye.
+- [x] **37 skills** : 28 methodes du Video Director + 2 ecrites pour la stack (plan-sonore, livraison-qa)
+      + 5 de direction artistique + 1 n8n + 1 compte rendu. Nettoyage automatique a l'import
+      (telemetrie, chemins personnels, IP locales, CLI d'un outil local -> appels d'outil OI).
+- [x] `AGENT_SET` dans le `.env` : `owner` (instance du proprietaire) / `clients` (install 1-click).
+- [x] Test d'acceptation (`./stack test-agents`) : recherche semantique reelle sur chaque base, skills,
+      modeles, prompt identique au depot, suggestions, outils. Verifie y compris apres redemarrage.
+
+## 9. Corrections issues des tests — FAIT
+- [x] **RAG casse sans GPU** : Open WebUI 0.13.5 renvoie 400 sur toute requete de connaissance quand la
+      recherche hybride est active et que le reranker est injoignable (`TypeError: NoneType vs float`).
+      Le reranker est un service GPU -> le RAG etait mort chez un client sans GPU. La recherche hybride
+      se desactive maintenant d'elle-meme quand le reranker ne repond pas.
+- [x] **Ramage silencieux** : sans service d embeddings, l'indexation echouait fichier par fichier
+      (chaque echec attendait le timeout). Une sonde interroge la vraie chaine avant d'indexer.
+- [x] **Skill renomme rejete comme doublon** : le nettoyage des fichiers perimes doit avoir lieu AVANT
+      l'ajout, pas apres.
+- [x] **Ajout par lot trompeur** : `files/batch/add` repond 200 meme en retirant des fichiers non
+      indexes -> la liste des fichiers reellement rattaches est desormais comparee.
+- [x] **Commande morte** : `./stack versions` existait deja (images + conteneurs) ; le controle des
+      registres est donc `./stack check-versions`.
+
+## 10. Controle mensuel des versions — FAIT
+- [x] `scripts/check-versions-fast.py` : **lecture seule**, registres interroges en parallele,
+      **21 images en 1,4 s** (l'ancien `./stack update --dry-run` depassait 3 min).
+- [x] Comparaison par FORME du tag : pas de changement de variante CUDA, pas de `nightly` a la place
+      d'une release, pas de rebuild a date identique. La stack reste dans sa **ligne majeure** :
+      les majeurs (ClickHouse 26, PostgreSQL 18/19, Redis 8) sont signales, jamais proposes.
+- [x] Job mensuel : automation OpenClaw `64e5b7b9-335e-40f9-88ac-d07cd95e777b` (cron `17 9 1 * *`)
+      qui appelle `scripts/monthly-version-check.sh`, desormais adosse au controleur rapide ;
+      + `.github/workflows/versions.yml` (cron le 1er du mois, ouvre une issue).
+
+## 11. Restes — a faire
+- [ ] **Modele de diarisation** : le nouveau modele HF n'est pas encore branche. La plomberie est prete
+      (l'outil de transcription renvoie des segments horodates et le champ `speaker` quand le service
+      le fournit) ; il reste a declarer le service et le modele.
+- [ ] **Directeur Artistique chez les clients** : il est en ensemble `owner` (sa generation d'images
+      suppose ComfyUI, donc une carte graphique). A basculer si les clients doivent l'avoir.
+- [ ] **Modele principal Inkling-2-Mini** : toujours bloque (voir section 6).
+- [ ] **Generation d'image NVFP4** : a tester sur une machine x86_64 avec carte Blackwell.
