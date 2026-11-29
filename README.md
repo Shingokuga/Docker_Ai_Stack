@@ -50,6 +50,22 @@ cd Docker_stack_universelle
 
 Détails et architecture : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
+## Commandes utiles
+
+```bash
+./stack agents            # crée ou met à jour les agents Open WebUI (bases, skills, modèles)
+./stack test-agents       # test d'acceptation des agents
+./stack outils             # crée ou met à jour les outils (un par service actif)
+./stack test-outils        # test de fumée des outils
+./stack versions           # contrôle des versions d'images (lecture seule, ~2 s)
+./stack identifiants       # affiche les accès et mots de passe
+```
+
+**Agents prêts à l'emploi** dans le sélecteur de modèles d'Open WebUI : *Video Director*,
+*Directeur Artistique*, *Automatisation n8n*, *Compte rendu de réunion*. Chacun avec ses
+bases de connaissances (Qdrant), ses skills, ses outils et 3 suggestions de prompts.
+Détail : [docs/AGENTS-OPENWEBUI.md](docs/AGENTS-OPENWEBUI.md).
+
 ## Adresses
 
 En supposant `<hôte>.<BASE_DOMAIN>` :
