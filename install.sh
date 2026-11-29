@@ -896,9 +896,8 @@ final_summary() {
     echo "  http://certificat.${BASE_DOMAIN}${cert_port}/root.crt"
     echo ""
 
-    # Admin account
-    echo "Compte administrateur : voir WEBUI_ADMIN_EMAIL et WEBUI_ADMIN_PASSWORD dans le fichier .env"
-    echo ""
+    # Adresses + identifiants de chaque service
+    bash scripts/show-credentials.sh || warn "Affichage des identifiants impossible : ils sont dans le fichier .env"
 
     # Local domain /etc/hosts advice
     if [[ "$BASE_DOMAIN" != *.* ]] || [[ "$BASE_DOMAIN" == *.local ]]; then

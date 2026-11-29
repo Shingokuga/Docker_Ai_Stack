@@ -1107,6 +1107,9 @@ case "${1:-}" in
     certificat|trust-cert)
         exec bash scripts/trust-ca.sh
         ;;
+    identifiants|credentials)
+        exec bash scripts/show-credentials.sh
+        ;;
 esac
 
 # Default: pass through to docker compose
