@@ -82,8 +82,9 @@ def ecrire_env(cle, valeur):
         f.write(chr(10).join(lignes) + chr(10))
 
 
-def vram_go():
+def vram_go(fallback_tier="L"):
     # VRAM de la carte en Go DECIMAUX (nvidia-smi donne des Mio : x 1,048576).
+    # Fallback : estimer d'après le palier GPU_TIER si nvidia-smi échoue (pilote non chargé).
     r = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
                        capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip():
@@ -91,7 +92,8 @@ def vram_go():
             return int(r.stdout.strip().splitlines()[0]) * 1048576 / 1e9
         except ValueError:
             pass
-    return 0.0
+    # Fallback par palier (Go décimaux approximatifs)
+    return {"S": 8.0, "M": 16.0, "L": 60.0}.get(fallback_tier.upper(), 16.0)
 
 
 def comfyui_actif():
@@ -189,11 +191,11 @@ def main():
             rc = rc or telecharger_modele(repo, data_dir)
         return rc
 
-    vram = args.vram_gb if args.vram_gb else vram_go()
+    vram = args.vram_gb if args.vram_gb else vram_go(fallback_tier=lire_env("GPU_TIER", "L"))
     if not vram:
         warn("VRAM de la carte inconnue : estimation d apres le palier GPU_TIER du .env")
-        palier = lire_env("GPU_TIER", "M").upper()
-        vram = {"S": 8.0, "M": 16.0, "L": 48.0}.get(palier, 16.0)
+        palier = lire_env("GPU_TIER", "L").upper()
+        vram = {"S": 8.0, "M": 16.0, "L": 60.0}.get(palier, 16.0)
     comfyui = True if args.comfyui else (False if args.no_comfyui else comfyui_actif())
 
     info("VRAM : %.1f Go, ComfyUI %s" % (vram, "actif" if comfyui else "absent"))
