@@ -1,0 +1,13 @@
+# vLLM — options pour Qwen3.8-27B-NVFP4-QAD (recette officielle NVIDIA)
+# https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4-QAD
+#
+# Le checkpoint est quantifie ModelOpt (NVFP4, groupe 16) : vLLM doit le savoir explicitement.
+quantization: modelopt
+# Raisonnement Qwen3 et appels d'outils au format XML (famille Qwen3.5/Qwen3.8).
+reasoning-parser: qwen3
+tool-call-parser: qwen3_xml
+enable-auto-tool-choice: true
+# Cache KV en FP8 : moitie de memoire du cache qu'en FP16.
+kv-cache-dtype: fp8
+# Decodage speculatif MTP : le checkpoint embarque ses propres tetes MTP.
+speculative-config: '{"method":"mtp","num_speculative_tokens":3}'

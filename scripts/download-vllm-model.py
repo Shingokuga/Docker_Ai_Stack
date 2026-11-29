@@ -177,7 +177,8 @@ def main():
     ap.add_argument("--no-comfyui", action="store_true", help="suppose ComfyUI absent")
     ap.add_argument("--comfyui", action="store_true", help="suppose ComfyUI actif")
     ap.add_argument("--all", action="store_true", help="telecharge tous les modeles (tests)")
-    ap.add_argument("--dry-run", action="store_true", help="indique le modele retenu sans rien telecharger")
+    ap.add_argument("--dry-run", action="store_true", help="indique le modele retenu, sans telecharger ni ecrire")
+    ap.add_argument("--select", action="store_true", help="choisit le modele et ecrit le .env, sans telecharger")
     args = ap.parse_args()
 
     data_dir = lire_env("DATA_DIR", "./data")
@@ -210,7 +211,10 @@ def main():
     info("VRAM requise : %.1f Go / budget %.1f Go (%.1f %% de la carte)" % (vram_requise_go(repo, ctx, args.seqs), vram * part, part * 100))
     if args.dry_run:
         return 0
-    rc = telecharger_modele(repo, data_dir)
+    # --select : on ecrit la configuration sans telecharger les poids.
+    rc = 0
+    if not args.select:
+        rc = telecharger_modele(repo, data_dir)
     if rc == 0:
         ecrire_env("VLLM_MODEL_DIR", spec["dir"])
         ecrire_env("VLLM_FAMILY", spec["family"])

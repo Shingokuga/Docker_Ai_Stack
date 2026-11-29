@@ -458,21 +458,31 @@ main() {
         backend=$(read_env "LLM_BACKEND" "llamacpp")
         local vram_gb
         vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
-        local vllm_opts="--dry-run"
+        # --select : le script choisit le modele et ecrit le .env (aucun telechargement ici).
+        local vllm_opts=""
         if [ -n "$vram_gb" ]; then vllm_opts="$vllm_opts --vram-gb $vram_gb"; fi
         if echo "$compose_profiles" | /usr/bin/grep -q "comfyui"; then vllm_opts="$vllm_opts --comfyui"; else vllm_opts="$vllm_opts --no-comfyui"; fi
         if [ "$backend" = "vllm" ]; then
-            if ! python3 scripts/download-vllm-model.py $vllm_opts > /dev/null 2>&1; then
+            # --select : choisit le modele et ecrit le .env (sans telecharger les poids).
+            # La sortie Python reste visible : une erreur doit etre lisible, jamais masquee.
+            local vllm_log
+            vllm_log=$(mktemp)
+            if ! python3 scripts/download-vllm-model.py $vllm_opts --select > "$vllm_log" 2>&1; then
+                warn "Selection du modele vLLM impossible :"
+                while IFS= read -r ligne; do
+                    [ -n "$ligne" ] && warn "  $ligne"
+                done < "$vllm_log"
+                rm -f "$vllm_log"
                 die "Echec de la selection du modele vLLM."
             fi
-            info "Mode --select-only: aucun telechargement"
-            local vllm_dir vllm_family max_model_len
-            vllm_dir=$(read_env "VLLM_MODEL_DIR" "")
-            vllm_family=$(read_env "VLLM_FAMILY" "")
-            max_model_len=$(read_env "VLLM_MAX_MODEL_LEN" "")
-            [ -n "$vllm_dir" ] && ok "VLLM_MODEL_DIR=$vllm_dir"
-            [ -n "$vllm_family" ] && ok "VLLM_FAMILY=$vllm_family"
-            [ -n "$max_model_len" ] && ok "VLLM_MAX_MODEL_LEN=$max_model_len"
+            while IFS= read -r ligne; do
+                case "$ligne" in
+                    "OK  "*) ok "${ligne#OK  }" ;;
+                    "i  "*) info "${ligne#i  }" ;;
+                    "!!  "*) warn "${ligne#!!  }" ;;
+                esac
+            done < "$vllm_log"
+            rm -f "$vllm_log"
         fi
         if [ -z "$llm_gguf" ]; then
             if [ "$gpu_tier" = "L" ]; then
