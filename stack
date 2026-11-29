@@ -1089,6 +1089,155 @@ open(".env","w").write("".join(lines))'
     echo "✅ Terminé. Les workflows utilisent qwen_image_2.1.safetensors, rien d'autre à changer."
 }
 
+# ./stack upgrade — met a jour UNE installation (cliente ou la tienne) vers la derniere version du depot.
+# Un seul geste : code (git) + images (pull) + conteneurs + outils/agents Open WebUI + test de sante.
+# Idempotent. Rollback automatique (code, versions.env, .env) si le test de sante echoue.
+upgrade_usage() {
+    cat <<'USAGE'
+Usage: ./stack upgrade [--check] [--no-agents]
+
+Met cette installation a jour vers la derniere version publiee du depot :
+  1. git fetch + fast-forward (refuse s'il y a des modifications locales ou une divergence)
+  2. ajoute au .env les nouvelles variables de .env.example (les valeurs existantes ne bougent pas)
+  3. pull des images figees dans versions.env, telechargement des modeles manquants
+  4. recreation des conteneurs, redemarrage si la configuration a change
+  5. test de sante ; en cas d'echec : retour automatique a la version precedente
+  6. mise a jour des outils et des agents Open WebUI (les bases de connaissances sont synchronisees
+     de maniere incrementale : seul ce qui a change est reindexe)
+
+  --check       affiche ce qui serait applique, sans rien modifier
+  --no-agents   saute l'etape 6
+  -h, --help    cette aide
+USAGE
+}
+
+cmd_upgrade() {
+    local check_only=0 no_agents=0
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --check) check_only=1; shift ;;
+            --no-agents) no_agents=1; shift ;;
+            -h|--help) upgrade_usage; return 0 ;;
+            *) echo "❌ option inconnue : $1" >&2; upgrade_usage >&2; return 2 ;;
+        esac
+    done
+    local dc=(docker compose --env-file versions.env --env-file .env)
+
+    command -v git >/dev/null 2>&1 || { echo "❌ git absent du PATH" >&2; return 2; }
+    command -v docker >/dev/null 2>&1 || { echo "❌ docker absent du PATH" >&2; return 2; }
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "❌ ce dossier n'est pas un depot git : mise a jour impossible" >&2; return 2; }
+    [ -f .env ] && [ -f versions.env ] || { echo "❌ .env ou versions.env introuvable : installation incomplete (lancez bash install.sh)" >&2; return 2; }
+    local upstream
+    upstream=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) || { echo "❌ la branche courante ne suit aucune branche distante" >&2; return 2; }
+
+    echo "🔄 Mise a jour de l'installation"
+    echo "================================"
+    echo "1/6 — recuperation de la derniere version ($upstream)"
+    git fetch --quiet "${upstream%%/*}" || { echo "❌ git fetch impossible (reseau ?) : rien n'a ete modifie" >&2; return 1; }
+    local old_head new_head
+    old_head=$(git rev-parse HEAD)
+    new_head=$(git rev-parse "$upstream")
+    local dirty
+    dirty=$(git status --porcelain --untracked-files=no)
+    if [ -n "$dirty" ]; then
+        echo "❌ modifications locales detectees (la mise a jour ne les ecrase jamais) :" >&2
+        printf '%s\n' "$dirty" | sed 's/^/     /' >&2
+        echo "   annulez-les (git checkout -- <fichier>) ou rangez-les (git stash), puis relancez." >&2
+        return 1
+    fi
+    if [ "$old_head" != "$new_head" ] && ! git merge-base --is-ancestor "$old_head" "$new_head"; then
+        echo "❌ l'historique local a diverge de $upstream : mise a jour automatique impossible" >&2
+        return 1
+    fi
+    if [ "$old_head" = "$new_head" ]; then
+        echo "    ✅ code deja a jour ($(git rev-parse --short HEAD))"
+    else
+        echo "    $(git rev-parse --short "$old_head") → $(git rev-parse --short "$new_head") :"
+        git log --format='      • %s' "$old_head..$new_head" | head -20
+    fi
+    if [ "$check_only" -eq 1 ]; then
+        if [ "$old_head" != "$new_head" ]; then
+            echo "    fichiers modifies :"
+            git diff --name-only "$old_head" "$new_head" | sed 's/^/      /' | head -40
+            git diff "$old_head" "$new_head" -- versions.env | /usr/bin/grep -E '^[+-]IMG_' | sed 's/^/      /' || true
+        fi
+        echo "(simulation : rien n'a ete modifie)"
+        return 0
+    fi
+
+    local backup_dir
+    backup_dir=$(mktemp -d "${TMPDIR:-/tmp}/stack-upgrade-XXXXXX") || { echo "❌ repertoire de sauvegarde impossible" >&2; return 1; }
+    cp .env "$backup_dir/env.snapshot" && cp versions.env "$backup_dir/versions.env.snapshot" || { echo "❌ sauvegarde impossible" >&2; return 1; }
+    echo "    💾 $backup_dir (conservee jusqu'au test de sante reussi)"
+
+    upgrade_rollback() {
+        echo "↩️  retour a la version precedente ($(git rev-parse --short "$old_head"))"
+        git reset --hard --quiet "$old_head"
+        cp "$backup_dir/env.snapshot" .env
+        "${dc[@]}" up -d --remove-orphans >/dev/null 2>&1 || true
+        echo "❌ mise a jour annulee. Sauvegarde conservee : $backup_dir"
+        return 1
+    }
+
+    echo "2/6 — application du code et des nouvelles variables .env"
+    if [ "$old_head" != "$new_head" ]; then
+        git merge --ff-only --quiet "$upstream" || { echo "❌ fast-forward impossible" >&2; return 1; }
+    fi
+    local added=0 line k
+    while IFS= read -r line; do
+        case "$line" in ''|'#'*) continue ;; esac
+        case "$line" in *=*) ;; *) continue ;; esac
+        k="${line%%=*}"
+        if ! /usr/bin/grep -qE "^${k}=" .env; then
+            printf '%s\n' "$line" >> .env
+            added=$((added + 1))
+        fi
+    done < .env.example
+    echo "    ✅ $added variable(s) ajoutee(s) au .env"
+    local changed
+    changed=$(git diff --name-only "$old_head" HEAD)
+
+    echo "3/6 — images (versions figees dans versions.env) et modeles"
+    if ! "${dc[@]}" pull --quiet --ignore-buildable; then
+        echo "❌ pull des images impossible" >&2
+        upgrade_rollback; return 1
+    fi
+    if [ -f download-models.sh ]; then
+        bash download-models.sh >/dev/null 2>&1 \
+            && echo "    ✅ modeles a jour" \
+            || echo "    ⚠️  telechargement de modeles incomplet : relancez ./stack upgrade (il reprend)"
+    fi
+
+    echo "4/6 — recreation des conteneurs"
+    local -a existing=()
+    if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
+        # installation sans GPU : on ne (re)demarre que ce qui existe deja
+        while IFS= read -r line; do [ -n "$line" ] && existing+=("$line"); done < <("${dc[@]}" ps --services -a 2>/dev/null)
+    fi
+    "${dc[@]}" up -d --remove-orphans "${existing[@]}" || { upgrade_rollback; return 1; }
+    if printf '%s\n' "$changed" | /usr/bin/grep -qE '^(config|caddy)/'; then
+        echo "    configuration modifiee : redemarrage des services pour la prendre en compte"
+        "${dc[@]}" restart >/dev/null 2>&1 || true
+    fi
+
+    echo "5/6 — test de sante (test-stack.sh)"
+    if ! ./test-stack.sh --wait "${STACK_UPDATE_WAIT:-180}"; then
+        upgrade_rollback; return 1
+    fi
+    rm -rf "$backup_dir"
+
+    if [ "$no_agents" -eq 1 ]; then
+        echo "6/6 — outils et agents : saute (--no-agents). Pour les mettre a jour : ./stack outils && ./stack agents"
+    else
+        echo "6/6 — outils et agents Open WebUI"
+        python3 scripts/init-api-keys.py >/dev/null 2>&1 || true
+        python3 scripts/create-webui-tools.py || echo "    ⚠️  outils non mis a jour : relancez ./stack outils"
+        python3 scripts/create-webui-agents.py || echo "    ⚠️  agents non mis a jour : relancez ./stack agents"
+    fi
+    echo "✅ Mise a jour terminee : $(git rev-parse --short "$old_head") → $(git rev-parse --short HEAD)"
+    return 0
+}
+
 # Routage des sous-commandes propres au script (doctor est traité plus haut).
 case "${1:-}" in
     versions)
@@ -1098,6 +1247,11 @@ case "${1:-}" in
     update)
         shift
         cmd_update "$@"
+        exit $?
+        ;;
+    upgrade|mise-a-jour)
+        shift
+        cmd_upgrade "$@"
         exit $?
         ;;
     modele-image|image-model)
