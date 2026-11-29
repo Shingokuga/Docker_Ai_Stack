@@ -32,6 +32,20 @@ CASES = [
 ]
 
 
+# (Mio, ComfyUI, modele attendu, contexte) : contextes longs choisis par l'utilisateur (VLLM_MAX_MODEL_LEN)
+CASES_CTX = [
+    (85651, True, 'Qwen3.8-27B-NVFP4-QAD', 256000),   # RTX 6000D, 90 Go, contexte 256k
+    (85651, True, 'Qwen3.8-27B-NVFP4-QAD', 131072),
+]
+
+# (Mio, ComfyUI, contexte demande, contexte retenu) : le contexte est reduit par paliers, pas d'un coup a 16k
+CASES_REDUIT = [
+    (59599, True, 256000, 131072),   # RTX 6000D 60 Go : 256k ne tient pas, 128k oui
+    (32768, True, 256000, 32768),    # RTX 5090 32 Go : le 27B laisse peu de place au cache KV
+    (16384, True, 256000, 65536),    # RTX 5080 16 Go : le 4B a un cache plus leger
+]
+
+
 def test_virgule_decimale():
     """mawk en locale fr ecrit 89,8116 : --vram-gb doit l'accepter (sinon repli silencieux sur llama.cpp)."""
     import importlib.util
@@ -64,6 +78,23 @@ def main():
         else:
             print('OK  %6d Mio -> %-28s ctx %-6d part %.3f (%.1f Go requis)' % (
                 mio, obtenu, ctx, part, vram_requise_go(repo, ctx, 3)))
+    for mio, comfyui, attendu, ctx_voulu in CASES_CTX:
+        vram = mio * 1048576 / 1e9
+        repo, ctx, part = choisir(vram, ctx_voulu, 3, comfyui, arch='amd64')
+        obtenu = MODELS[repo]['dir'] if repo else None
+        if obtenu != attendu or ctx != ctx_voulu:
+            print('ECHEC contexte %d sur %d Mio : %s/%s obtenu, %s attendu' % (ctx_voulu, mio, obtenu, ctx, attendu))
+            echecs += 1
+        else:
+            print('OK  %6d Mio contexte %-6d -> %-24s part %.3f (%.1f Go requis)' % (
+                mio, ctx, obtenu, part, vram_requise_go(repo, ctx, 3)))
+    for mio, comfyui, ctx_voulu, ctx_attendu in CASES_REDUIT:
+        repo, ctx, part = choisir(mio * 1048576 / 1e9, ctx_voulu, 3, comfyui, arch='amd64')
+        if ctx != ctx_attendu:
+            print('ECHEC reduction %d Mio : %s retenu, %s attendu (demande %d)' % (mio, ctx, ctx_attendu, ctx_voulu))
+            echecs += 1
+        else:
+            print('OK  %6d Mio contexte demande %d -> retenu %d' % (mio, ctx_voulu, ctx))
     if echecs:
         print('%d verification(s) en echec' % echecs)
         return 1

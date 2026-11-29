@@ -90,6 +90,8 @@ Au premier démarrage, ollama-init télécharge kev:9b-q4_K_M (5,6 Go ; rien san
 
 **Diarisation (pyannote)** : au premier install, `install.sh` demande le token Hugging Face (saisie masquée, écrit dans `.env` en droits 600, jamais affiché). Acceptez les conditions de `pyannote/speaker-diarization-3.1` et `pyannote/segmentation-3.0` avec le compte du token ; le service `diarization` télécharge ses modèles au premier démarrage. Sans token, la stack tourne et la diarisation reste désactivée.
 
+**Contexte du modèle (par client)** : `VLLM_MAX_MODEL_LEN` dans `.env` (défaut 32768). Plus il est long, plus le cache KV prend de VRAM ; la sélection du modèle en tient compte. Si la valeur demandée est trop grande pour la carte, `install.sh` retient le plus long palier qui tient (256k, 128k, 64k, 32k, 16k) et l'indique par un avertissement. À l'installation : `VLLM_MAX_MODEL_LEN=131072 bash install.sh`. Après installation : modifier `.env`, puis `./stack up -d vllm`. Ne pas modifier `docker-compose.yml` : cela bloque `./stack upgrade`.
+
 ### Paliers GPU
 
 Le palier détermine le modèle GGUF chargé. Détection automatique basée sur la mémoire GPU (`nvidia-smi`) :

@@ -299,6 +299,23 @@ ask_hf_token() {
     if [ -f .env ]; then chmod 600 .env; fi
 }
 
+# Reglages passes par l'environnement (ex. VLLM_MAX_MODEL_LEN=131072 bash install.sh) : ecrits dans .env
+# pour que chaque client ait son contexte sans modifier un fichier suivi par git.
+apply_env_overrides() {
+    local v
+    if [ -n "${VLLM_MAX_MODEL_LEN:-}" ]; then
+        if [[ "$VLLM_MAX_MODEL_LEN" =~ ^[0-9]+$ ]] && [ "$VLLM_MAX_MODEL_LEN" -ge 2048 ]; then
+            set_env VLLM_MAX_MODEL_LEN "$VLLM_MAX_MODEL_LEN"
+            ok "Contexte vLLM fixe a $VLLM_MAX_MODEL_LEN tokens (VLLM_MAX_MODEL_LEN)"
+        else
+            warn "VLLM_MAX_MODEL_LEN invalide ($VLLM_MAX_MODEL_LEN) : valeur du .env conservee"
+        fi
+    fi
+    for v in VLLM_MAX_NUM_SEQS; do
+        if [ -n "${!v:-}" ] && [[ "${!v}" =~ ^[0-9]+$ ]]; then set_env "$v" "${!v}"; fi
+    done
+}
+
 ask_config() {
     info "Configuration de la stack..."
 
@@ -1161,6 +1178,7 @@ main() {
     verify_prereqs
     ask_config
     create_env
+    apply_env_overrides
     ask_hf_token
     choose_ports
     setup_local_hosts

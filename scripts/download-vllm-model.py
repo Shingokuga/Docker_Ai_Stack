@@ -184,7 +184,12 @@ def appliquer_profil(famille):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vram-gb", type=nombre, help="VRAM de la carte en Go decimaux (detectee sinon)")
-    ap.add_argument("--ctx", type=int, default=CTX_PAR_DEFAUT, help="longueur de contexte visee")
+    # Le contexte vient de VLLM_MAX_MODEL_LEN (.env) : une valeur choisie par l'utilisateur n'est plus ecrasee.
+    try:
+        ctx_env = int(lire_env("VLLM_MAX_MODEL_LEN", str(CTX_PAR_DEFAUT)))
+    except ValueError:
+        ctx_env = CTX_PAR_DEFAUT
+    ap.add_argument("--ctx", type=int, default=ctx_env, help="longueur de contexte visee (defaut : VLLM_MAX_MODEL_LEN du .env, sinon %d)" % CTX_PAR_DEFAUT)
     ap.add_argument("--seqs", type=int, default=REQUETES_PAR_DEFAUT, help="requetes concurrentes")
     ap.add_argument("--no-comfyui", action="store_true", help="suppose ComfyUI absent")
     ap.add_argument("--comfyui", action="store_true", help="suppose ComfyUI actif")
@@ -232,6 +237,9 @@ def main():
     if rc == 0:
         ecrire_env("VLLM_MODEL_DIR", spec["dir"])
         ecrire_env("VLLM_FAMILY", spec["family"])
+        if ctx != args.ctx:
+            warn("Contexte demande %d tokens trop grand pour cette carte : %d retenu (modele %s). "
+                 "Pour un autre compromis, ajustez VLLM_MAX_MODEL_LEN dans .env." % (args.ctx, ctx, spec["dir"]))
         ecrire_env("VLLM_MAX_MODEL_LEN", str(ctx))
         ecrire_env("VLLM_GPU_MEMORY_UTIL", "%.3f" % part if part > 0.6 else "0.6")
         service = appliquer_profil(spec["family"])

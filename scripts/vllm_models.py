@@ -239,7 +239,9 @@ def choisir(vram_go, ctx, seqs, comfyui=True, fraction=None, arch=None):
             part = max(part, fraction)
         if budget is None:
             budget = vram_go * part
-        for c in sorted({ctx, 16384}, reverse=True):
+        # Le contexte demande, puis des paliers decroissants : on garde le plus long qui tient.
+        paliers = sorted({ctx, 16384} | {c for c in (262144, 131072, 65536, 32768) if c < ctx}, reverse=True)
+        for c in paliers:
             if c <= ctx and vram_requise_go(repo, c, seqs) <= budget:
                 return repo, c, part
     for repo in ORDRE:

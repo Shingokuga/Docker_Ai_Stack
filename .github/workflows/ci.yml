@@ -52,7 +52,12 @@ jobs:
         run: ./install.sh --config-only --yes
 
       - name: Validate compose config
-        run: ./stack config -q
+        run: |
+          ./stack config -q
+          # chaque profil doit rendre un compose valide (le profil vllm-b12x etait invalide sans que la CI le voie)
+          for p in llamacpp vllm vllm-b12x comfyui; do
+            ./stack --profile "$p" config -q && echo "compose OK : profil $p"
+          done
 
       - name: Validate Caddyfile
         run: |
