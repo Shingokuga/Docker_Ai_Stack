@@ -1239,6 +1239,10 @@ cmd_upgrade() {
 
     upgrade_rollback() {
         echo "↩️  retour a la version precedente ($(git rev-parse --short "$old_head"))"
+        # un pull interrompu par un disque plein laisse des couches orphelines : on les libere d abord,
+        # sinon le git reset ci-dessous echoue lui aussi (pas de place pour index.lock)
+        docker image prune -f >/dev/null 2>&1 || true
+        docker builder prune -f >/dev/null 2>&1 || true
         git reset --hard --quiet "$old_head" \
             || echo "❌ retour arriere du code impossible (disque plein ?) : liberez de la place puis lancez : git reset --hard $old_head" >&2
         cp "$backup_dir/env.snapshot" .env \
