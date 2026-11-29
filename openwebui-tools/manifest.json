@@ -245,6 +245,20 @@
       "smoke": null
     },
     {
+      "id": "whisper_diarization",
+      "file": "whisper_diarization.py",
+      "name": "Diarisation (Pyannote)",
+      "description": "Separe et identifie les locuteurs dans un fichier audio via pyannote (token HF requis).",
+      "requires": [
+        "whisper"
+      ],
+      "valves": {
+        "BASE_URL": "http://whisper:8000",
+        "MODELE": "env:WHISPER_MODEL"
+      },
+      "smoke": null
+    },
+    {
       "id": "video_preflight",
       "file": "video_preflight.py",
       "name": "Contrôle vidéo (HyperFrames / storyboard)",
