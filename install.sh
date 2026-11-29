@@ -447,6 +447,11 @@ create_env() {
         exit 1
     fi
 
+    # Le backend peut avoir changé pendant la sélection (repli llama.cpp si aucun modèle
+    # vLLM ne tient sur la carte) : on relit ce qui a été réellement écrit.
+    LLM_BACKEND=$(get_env LLM_BACKEND "$LLM_BACKEND")
+    COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES "$COMPOSE_PROFILES")
+
     # Lire les modèles sélectionnés dans .env
     LLM_GGUF=$(/usr/bin/grep -m1 '^LLM_GGUF=' .env | /usr/bin/cut -d'=' -f2-)
     LLM_MMPROJ=$(/usr/bin/grep -m1 '^LLM_MMPROJ=' .env | /usr/bin/cut -d'=' -f2-)
@@ -471,11 +476,13 @@ create_env() {
     echo "Backend du chat : $LLM_BACKEND"
     if [ "$LLM_BACKEND" = "vllm" ]; then
         # vLLM : modèle safetensors choisi selon la carte (budget = 60 % de la VRAM), pas un GGUF.
-        local vram_gb vllm_opts='--dry-run'
+        # Guillemets DOUBLES : avec des guillemets simples, $vllm_opts et $vram_gb seraient
+        # passes en litteral a python3, qui rejette alors l argument inconnu (recapitulatif vide).
+        local vram_gb vllm_opts="--dry-run"
         vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
         # if et non [ ] && : sous set -e, un test vide termine le script
-        if [ -n "$vram_gb" ]; then vllm_opts='$vllm_opts --vram-gb $vram_gb'; fi
-        if [ "$COMFYUI_ENABLED" -eq 1 ]; then vllm_opts='$vllm_opts --comfyui'; else vllm_opts='$vllm_opts --no-comfyui'; fi
+        if [ -n "$vram_gb" ]; then vllm_opts="$vllm_opts --vram-gb $vram_gb"; fi
+        if [ "$COMFYUI_ENABLED" -eq 1 ]; then vllm_opts="$vllm_opts --comfyui"; else vllm_opts="$vllm_opts --no-comfyui"; fi
         echo "Modèle LLM : $(python3 scripts/download-vllm-model.py $vllm_opts 2>/dev/null | /usr/bin/grep 'Modele retenu' | /usr/bin/sed 's/^i  Modele retenu : //' || true)"
         echo "(le GGUF $LLM_GGUF ne sert qu'au repli llama.cpp)"
     else

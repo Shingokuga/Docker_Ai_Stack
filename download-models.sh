@@ -478,16 +478,27 @@ main() {
                     if [ -n "$ligne" ]; then warn "  $ligne"; fi
                 done < "$vllm_log"
                 rm -f "$vllm_log"
-                die "Echec de la selection du modele vLLM."
+                # Repli sur llama.cpp : il fonctionne sur toute carte, et meme sans GPU.
+                # L installation ne doit pas echouer ici : le reste de la stack est valide.
+                warn "Repli sur le backend llama.cpp (modele GGUF)."
+                write_env "LLM_BACKEND" "llamacpp"
+                write_env "LLM_API_BASE" "http://llama-server:8080/v1"
+                write_env "LLAMA_NGL" "99"
+                # Remplace le profil vllm (ou vllm-b12x) par llamacpp, sans toucher aux autres.
+                local profils_corriges
+                profils_corriges=$(read_env "COMPOSE_PROFILES" "")
+                profils_corriges=$(echo "$profils_corriges" | sed -e 's/\bvllm-b12x\b/llamacpp/g' -e 's/\bvllm\b/llamacpp/g')
+                write_env "COMPOSE_PROFILES" "$profils_corriges"
+            else
+                while IFS= read -r ligne; do
+                    case "$ligne" in
+                        "OK  "*) ok "${ligne#OK  }" ;;
+                        "i  "*) info "${ligne#i  }" ;;
+                        "!!  "*) warn "${ligne#!!  }" ;;
+                    esac
+                done < "$vllm_log"
+                rm -f "$vllm_log"
             fi
-            while IFS= read -r ligne; do
-                case "$ligne" in
-                    "OK  "*) ok "${ligne#OK  }" ;;
-                    "i  "*) info "${ligne#i  }" ;;
-                    "!!  "*) warn "${ligne#!!  }" ;;
-                esac
-            done < "$vllm_log"
-            rm -f "$vllm_log"
         fi
         if [ -z "$llm_gguf" ]; then
             if [ "$gpu_tier" = "L" ]; then
