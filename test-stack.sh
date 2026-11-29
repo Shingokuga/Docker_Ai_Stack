@@ -216,6 +216,7 @@ info "Vérification des points d'accès HTTP (ports ${HTTP_PORT}/${HTTPS_PORT}).
 # Extract site names from Caddyfile (only those ending with .{$BASE_DOMAIN})
 SITE_NAMES=$(/usr/bin/grep -oP '^[a-z][a-z0-9-]*\.\{\$BASE_DOMAIN\}' caddy/Caddyfile 2>/dev/null | sed 's/\.{$BASE_DOMAIN}//' | sort -u)
 
+HTTP_DEADLINE=$(( $(date +%s) + (WAIT_SECONDS < 120 ? WAIT_SECONDS : 120) ))
 if command -v curl >/dev/null 2>&1; then
     check_http() {
         local name="$1"
@@ -223,10 +224,17 @@ if command -v curl >/dev/null 2>&1; then
         TOTAL=$((TOTAL + 1))
 
         local http_code
-        http_code=$(curl -sk -L --max-time "$timeout" \
-            --resolve "${name}.${BASE_DOMAIN}:${HTTPS_PORT}:127.0.0.1" \
-            -o /dev/null -w "%{http_code}" \
-            "https://${name}.${BASE_DOMAIN}/" 2>/dev/null) || http_code="000"
+        # Reprises : juste apres un demarrage ou un redemarrage, une application met parfois plusieurs
+        # dizaines de secondes a repondre (502/503/000). Fenetre partagee par tous les sites (HTTP_DEADLINE).
+        while :; do
+            http_code=$(curl -sk -L --max-time "$timeout" \
+                --resolve "${name}.${BASE_DOMAIN}:${HTTPS_PORT}:127.0.0.1" \
+                -o /dev/null -w "%{http_code}" \
+                "https://${name}.${BASE_DOMAIN}/" 2>/dev/null) || http_code="000"
+            if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 400 ]; then break; fi
+            [ "$(date +%s)" -ge "$HTTP_DEADLINE" ] && break
+            sleep 5
+        done
 
         if [ "$http_code" -ge 200 ] && [ "$http_code" -lt 400 ]; then
             ok "HTTP $name : code $http_code"
