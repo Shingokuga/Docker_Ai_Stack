@@ -48,16 +48,23 @@ fill_secret() {
     local generator="$2"
     local value
 
-    # Vérifie si la clé est déjà remplie
-    value=$(grep -E "^${key}=" "$ENV_FILE" | cut -d'=' -f2-)
+    # Vérifie si la clé est déjà remplie.
+    # `|| true` : sans cela, une clé ABSENTE du .env fait échouer le grep et,
+    # avec `set -euo pipefail`, tue le script en silence.
+    value=$(grep -E "^${key}=" "$ENV_FILE" 2>/dev/null | cut -d'=' -f2- || true)
     if [ -n "$value" ]; then
         return 0  # Déjà rempli, ne pas toucher
     fi
 
     local new_value
     new_value=$($generator)
-    # Remplace la ligne vide par la valeur générée
-    sed -i "s|^${key}=|${key}=${new_value}|" "$ENV_FILE"
+    if grep -qE "^${key}=" "$ENV_FILE"; then
+        # La ligne existe mais est vide : on la remplit
+        sed -i "s|^${key}=|${key}=${new_value}|" "$ENV_FILE"
+    else
+        # La clé n existe pas encore (.env créé avant cette variable) : on l ajoute
+        printf '%s=%s\n' "$key" "$new_value" >> "$ENV_FILE"
+    fi
 }
 
 # Secrets critiques (hex, utilisés dans les URLs)
@@ -94,6 +101,14 @@ gen_pass24() {
 }
 fill_secret "WEBUI_ADMIN_EMAIL" "echo admin@stack.local"
 fill_secret "WEBUI_ADMIN_PASSWORD" gen_pass24
+
+# Portainer : compte admin créé automatiquement (scripts/init-accounts.sh)
+fill_secret "PORTAINER_ADMIN_USERNAME" "echo admin"
+fill_secret "PORTAINER_ADMIN_PASSWORD" gen_pass24
+
+# n8n : compte propriétaire créé automatiquement (scripts/init-accounts.sh)
+fill_secret "N8N_ADMIN_EMAIL" "echo admin@stack.local"
+fill_secret "N8N_ADMIN_PASSWORD" gen_pass24
 
 # Langfuse init headless
 fill_secret "LANGFUSE_INIT_ORG_ID" "echo org-default"

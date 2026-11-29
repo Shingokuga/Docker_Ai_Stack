@@ -1110,6 +1110,9 @@ case "${1:-}" in
     identifiants|credentials)
         exec bash scripts/show-credentials.sh
         ;;
+    comptes|accounts)
+        exec bash scripts/init-accounts.sh
+        ;;
 esac
 
 # Default: pass through to docker compose

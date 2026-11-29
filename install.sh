@@ -350,6 +350,20 @@ ask_config() {
 create_env() {
     if [ -f .env ]; then
         info ".env existe déjà — mise à jour de la configuration..."
+        # Ajoute les clés apparues dans .env.example depuis la création du .env
+        # (ex. RAG_*, PORTAINER_ADMIN_*, HTTPS_PORT_SUFFIX) : sans cela un .env
+        # d une installation antérieure resterait incomplet.
+        local added=0 line k
+        while IFS= read -r line; do
+            case "$line" in ''|'#'*) continue ;; esac
+            case "$line" in *=*) ;; *) continue ;; esac
+            k="${line%%=*}"
+            if ! grep -qE "^${k}=" .env; then
+                printf '%s\n' "$line" >> .env
+                added=$((added + 1))
+            fi
+        done < .env.example
+        [ "$added" -gt 0 ] && ok "$added variable(s) ajoutée(s) au .env (nouvelles dans .env.example)"
     else
         info "Copie de .env.example vers .env"
         cp .env.example .env
@@ -786,6 +800,18 @@ trust_local_ca() {
 }
 
 # -------------------------------------------------------
+# h3) Comptes administrateur Portainer et n8n (créés sans intervention)
+# -------------------------------------------------------
+init_accounts() {
+    info "Création des comptes administrateur (Portainer, n8n)..."
+    if bash scripts/init-accounts.sh; then
+        return 0
+    fi
+    warn "Comptes non créés automatiquement —crefaire à la main : ./stack comptes"
+    return 0
+}
+
+# -------------------------------------------------------
 # i) Configuration de Open WebUI
 # -------------------------------------------------------
 wait_webui() {
@@ -948,6 +974,7 @@ main() {
     create_data_dirs
     start_stack
     trust_local_ca
+    init_accounts
     configure_webui
     final_summary
 }
