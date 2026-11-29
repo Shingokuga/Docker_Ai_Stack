@@ -33,8 +33,10 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
 - [x] **Pas de `latest`** : tout reste figé dans `versions.env`, avec le tag exact de chaque image.
 - [x] Montée de version outillée : `./stack update` (sauvegarde de `versions.env`, pull, recréation,
       `test-stack.sh`, **rollback automatique** si le test de santé échoue) et `--dry-run` pour simuler.
-- [ ] Contrôle mensuel automatique : un job qui joue `./stack update --dry-run` et signale les
-      images plus récentes sans rien appliquer. À mettre en place côté DGX.
+- [x] Contrôle mensuel automatique posé (job OpenClaw `64e5b7b9-335e-40f9-88ac-d07cd95e777b`,
+      cron `17 9 1 * *` Europe/Paris) : `scripts/monthly-version-check.sh` — lecture seule,
+      compare chaque image de `versions.env` aux tags des registres et signale les versions
+      plus récentes. Aucun changement appliqué, aucun conteneur touché.
 
 ## 6. Reste de la session
 - [x] Archive de transfert régénérée (`~/Docker_stack_universelle-transfer.tar.gz`, sans `data/` ni `.env`).
