@@ -454,7 +454,6 @@ SERVICE_IMG_MAP=(
     "kokoro=IMG_KOKORO"
     "whisper=IMG_WHISPER"
     "vllm=IMG_VLLM"
-    "diarization=IMG_DIARIZATION"
     "clickhouse=IMG_CLICKHOUSE"
     "s3=IMG_S3"
     "s3-init=IMG_S3_INIT"
@@ -477,7 +476,6 @@ IMG_N8N
 IMG_DOCLING
 IMG_KOKORO
 IMG_WHISPER
-IMG_DIARIZATION
 IMG_VLLM
 IMG_CLICKHOUSE
 IMG_S3
@@ -1293,6 +1291,11 @@ cmd_upgrade() {
         upgrade_rollback; return 1
     fi
     rm -f "$pull_log"
+    # diarization : image construite localement (pas de pull) ; le cache Docker rend le rebuild rapide
+    if ! "${dc[@]}" build diarization >/dev/null 2>&1; then
+        echo "❌ construction de l'image diarization impossible (voir ./stack logs diarization)" >&2
+        upgrade_rollback; return 1
+    fi
     if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
         bash download-models.sh --rag-only >/dev/null 2>&1 \
             && echo "    ✅ modeles RAG a jour (mode sans GPU : pas de modele de chat)" \
@@ -1355,6 +1358,10 @@ stop_inactive_backend() {
 # llamacpp (defaut) ou vllm. Les installs anterieurs ont COMPOSE_PROFILES vide,
 # ce qui laisserait le modele de chat eteint.
 ensure_chat_profile() {
+    # Sans GPU : aucun backend de chat (llama-server exige la carte) : ne rien reajouter.
+    if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
+        return 0
+    fi
     local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
     if [[ ",${profils}," == *,llamacpp,* || ",${profils}," == *,vllm,* ]]; then
         return 0

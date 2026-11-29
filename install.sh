@@ -223,7 +223,13 @@ except json.JSONDecodeError as e:
 
 services = config.get("services", {})
 
+# Profils reserves aux services GPU (chat GPU, ComfyUI) : sans carte ils ne demarrent pas.
+# llama-server n a pas de reservation GPU explicite : sans cette regle il serait classe sans GPU.
+GPU_PROFILES = {"llamacpp", "vllm", "vllm-b12x", "comfyui"}
+
 def has_gpu(svc):
+    if GPU_PROFILES & set(svc.get("profiles") or []):
+        return True
     try:
         devices = svc["deploy"]["resources"]["reservations"]["devices"]
     except (KeyError, TypeError):
@@ -264,6 +270,35 @@ for s in result:
 # -------------------------------------------------------
 # c) Questions interactives ou mode --yes
 # -------------------------------------------------------
+# Token Hugging Face (diarisation pyannote) : saisie MASQUEE, jamais affichee ni journalisee.
+# Ecrit dans .env (droits 600). Deja renseigne : aucune nouvelle question.
+ask_hf_token() {
+    local existant
+    existant=$(get_env HUGGING_FACE_TOKEN)
+    if [ -n "${HUGGING_FACE_TOKEN:-}" ]; then
+        set_env HUGGING_FACE_TOKEN "$HUGGING_FACE_TOKEN"
+    elif [ -z "$existant" ] && [ $YES_MODE -eq 0 ]; then
+        echo ""
+        info "Diarisation des locuteurs (pyannote) : token Hugging Face requis."
+        info "  1. Creez un token (droit lecture) : https://huggingface.co/settings/tokens"
+        info "  2. Acceptez les conditions de pyannote/speaker-diarization-3.1 et de pyannote/segmentation-3.0"
+        info "  Entree sans rien saisir = passer (la diarisation restera desactivee)."
+        local saisie=""
+        read -r -s -p "Token Hugging Face (saisie masquee) : " saisie || true
+        echo ""
+        if [ -n "$saisie" ]; then
+            if [[ "$saisie" =~ ^hf_[A-Za-z0-9]{20,}$ ]]; then
+                set_env HUGGING_FACE_TOKEN "$saisie"
+                ok "Token enregistre dans .env (droits 600, non affiche)"
+            else
+                warn "Format inattendu (un token commence par hf_) : token non enregistre."
+            fi
+        fi
+        saisie=""
+    fi
+    if [ -f .env ]; then chmod 600 .env; fi
+}
+
 ask_config() {
     info "Configuration de la stack..."
 
@@ -432,10 +467,16 @@ create_env() {
         set_env LLM_API_BASE "http://llama-server:8080/v1"
         set_env LLAMA_NGL "99"
     fi
-    # Profils compose : un seul backend de chat actif, plus ComfyUI si demande.
-    local profiles="$LLM_BACKEND"
+    # Profils compose : un seul backend de chat actif (aucun sans GPU), plus ComfyUI si demande (GPU).
+    if [ $NO_GPU -eq 1 ]; then
+        COMFYUI_ENABLED=0
+    fi
+    local profiles=""
+    if [ $NO_GPU -eq 0 ]; then
+        profiles="$LLM_BACKEND"
+    fi
     if [ "$COMFYUI_ENABLED" -eq 1 ]; then
-        profiles="$profiles,comfyui"
+        profiles="${profiles:+$profiles,}comfyui"
     fi
     set_env COMPOSE_PROFILES "$profiles"
     COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES)
@@ -473,8 +514,14 @@ create_env() {
     echo "Domaine : $BASE_DOMAIN"
     echo "Email admin : $ADMIN_EMAIL"
     echo "Palier GPU : $GPU_TIER"
-    echo "Backend du chat : $LLM_BACKEND"
-    if [ "$LLM_BACKEND" = "vllm" ]; then
+    if [ $NO_GPU -eq 1 ]; then
+        echo "Chat : aucun (pas de GPU)"
+    else
+        echo "Backend du chat : $LLM_BACKEND"
+    fi
+    if [ $NO_GPU -eq 1 ]; then
+        :
+    elif [ "$LLM_BACKEND" = "vllm" ]; then
         # vLLM : modèle safetensors choisi selon la carte (budget = 60 % de la VRAM), pas un GGUF.
         # Guillemets DOUBLES : avec des guillemets simples, $vllm_opts et $vram_gb seraient
         # passes en litteral a python3, qui rejette alors l argument inconnu (recapitulatif vide).
@@ -860,8 +907,13 @@ start_stack() {
         local service_list
         service_list=$(echo "$services" | tr '\n' ' ' | xargs)
 
+        # diarization est construit localement (pas d image distante) : il sort de la liste du pull
+        local pull_list
+        pull_list=$(echo "$service_list" | tr ' ' '\n' | /usr/bin/grep -v '^diarization$' | xargs)
         info "Pull des images pour les services sans GPU..."
-        ./stack pull $service_list
+        ./stack pull $pull_list
+        info "Construction de l'image de diarisation (pyannote, premiere fois : plusieurs minutes)..."
+        compose build diarization
         prepare_postgres
         info "Démarrage des services sans GPU..."
         compose_up_or_explain $service_list
@@ -870,11 +922,13 @@ start_stack() {
     fi
 
     info "Pull des images (peut prendre quelques minutes)..."
-    if ! docker compose --env-file versions.env --env-file .env pull; then
+    if ! docker compose --env-file versions.env --env-file .env pull --ignore-buildable; then
         err "Échec du pull d'au moins une image. Vérifiez les tags dans versions.env."
         exit 1
     fi
     ok "Images téléchargées"
+    info "Construction de l'image de diarisation (pyannote, premiere fois : plusieurs minutes)..."
+    compose build diarization
 
     prepare_postgres
     info "Démarrage de la stack..."
@@ -1090,6 +1144,7 @@ main() {
     verify_prereqs
     ask_config
     create_env
+    ask_hf_token
     choose_ports
     setup_local_hosts
     validate_config

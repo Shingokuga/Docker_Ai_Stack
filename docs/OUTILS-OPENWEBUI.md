@@ -21,7 +21,7 @@ principal (« Mon agent principal ») peut alors interroger et piloter la stack 
 | Génération d'images | comfyui | Générer une image (Qwen-Image 2.1) et l'afficher dans le chat |
 | Synthèse vocale | kokoro | Lire un texte à voix haute (lecteur audio intégré) |
 | Transcription audio | whisper | Transcrire un fichier audio/vidéo accessible par adresse |
-| Transcription + diarisation | whisper + diarization | Transcrire et distinguer les locuteurs (qui parle quand), sans token Hugging Face |
+| Transcription + diarisation | whisper + diarization | Transcrire et distinguer les locuteurs (qui parle quand) ; token Hugging Face requis (pyannote) |
 
 Un outil n'est créé que si **tous** ses services tournent. Après avoir activé un service (ex. ComfyUI),
 relancer `./stack outils` crée l'outil manquant.
@@ -62,9 +62,9 @@ relancer `./stack outils` crée l'outil manquant.
   open-webui) ; l'écriture S3 écrase un fichier existant ; le téléchargement de modèle Ollama est volumineux.
   Les docstrings demandent au modèle de n'agir que sur demande explicite.
 - **Non testés en réel** (services GPU amd64 uniquement) : Ollama, llama.cpp, Docling, ComfyUI, Kokoro, Whisper.
-- **Diarisation** : le service `diarization` (audio.cpp + Nemotron-3-Diarization GGUF) et l'outil
-  `whisper_diarization` ont été validés en VM **sur CPU**, sans token : deux voix distinctes sont bien
-  détectées (`speaker_0`, `speaker_1`) avec des confidences de 0,985 à 0,994.
+- **Diarisation** : le service `diarization` (pyannote/speaker-diarization-3.1, CPU) et l'outil
+  `whisper_diarization` : sans token, le service reste sain et la diarisation est désactivée ; la validation réelle avec token reste à faire.
+  Les mesures antérieures (Nemotron) ne valent plus : ce modèle est retiré.
   Leur contrat d'API a été vérifié sur la documentation / le code amont ; `./stack test-outils` le confirme
   sur une machine équipée.
 - Open WebUI limite les connexions (HTTP 429) : les scripts patientent et réessayent.

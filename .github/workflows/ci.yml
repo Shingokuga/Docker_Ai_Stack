@@ -32,6 +32,10 @@ jobs:
           done
           [ -f "stack" ] && bash -n "stack" && echo "bash -n OK: stack"
 
+      - name: Syntax check Python (service diarization)
+        run: |
+          python3 -m py_compile diarization/server.py && echo "py_compile OK: diarization/server.py"
+
       - name: Shellcheck scripts
         run: |
           for f in $(git ls-files '*.sh'); do

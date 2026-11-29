@@ -140,10 +140,16 @@ services:
       OLLAMA_HOST: http://ollama:11434
       EMBED_MODEL: ${EMBED_MODEL:-}
       DECISION_MODEL: ${DECISION_MODEL:?DECISION_MODEL manquant}
+      NO_GPU: ${NO_GPU:-0}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         set -e
+        # Sans GPU : aucun LLM local (ni chat, ni modele de decision n8n) : rien a tirer.
+        if [ "$$NO_GPU" = "1" ]; then
+          echo "Mode sans GPU : pas de modele de decision (aucun LLM local)"
+          exit 0
+        fi
         # EMBED_MODEL est vide par defaut : le RAG utilise bge-m3 (service bge-embed),
         # pas Ollama. Renseigner une valeur uniquement pour un deploiement existant
         # dont la collection Qdrant a ete indexee en 768d (embeddinggemma).
@@ -296,35 +302,29 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
-  # ---------------- diarization (audio.cpp + Nemotron-3-Diarization GGUF, CPU) ----------------
-  # Qui parle quand : le modele ne transcrit pas, il decoupe les tours de parole.
-  # Le texte vient de Whisper ; l'outil fusionne les deux. Aucun token HF requis.
+  # ---------------- diarization (pyannote/speaker-diarization-3.1, CPU) ----------------
+  # Qui parle quand : le texte vient de Whisper, ce service decoupe les tours de parole.
+  # Image construite localement (diarization/Dockerfile). Le token HF (HUGGING_FACE_TOKEN, .env)
+  # ne sert qu'au premier telechargement des modeles gated ; ensuite le cache data/diarization suffit.
+  # Sans token : service sain, diarisation desactivee (aucune erreur).
   diarization:
-    image: ${IMG_DIARIZATION:?IMG_DIARIZATION manquant (versions.env)}
+    build:
+      context: ./diarization
+    image: ustack-diarization:1
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : DIAR_MEM_LIMIT=6g, DIAR_CPUS=4
+    mem_limit: ${DIAR_MEM_LIMIT:-0}
+    cpus: ${DIAR_CPUS:-0}
     environment:
       TZ: ${TZ:-Europe/Paris}
+      HF_TOKEN: ${HUGGING_FACE_TOKEN:-}
+      DIAR_THREADS: ${DIAR_THREADS:-4}
     expose:
       - "8010"
     volumes:
-      - ${DATA_DIR:-./data}/models:/models:ro
-    command:
-      - server
-      - --model
-      - /models/${DIARIZATION_GGUF:-nemotron-3-diarization-q8_0.gguf}
-      - --family
-      - nemotron_3_diar
-      - --task
-      - diar
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8010"
-      - --backend
-      - cpu
-      - --no-ui
+      - ${DATA_DIR:-./data}/diarization:/cache
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:8010/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8010/health', timeout=5)"]
       interval: 20s
       timeout: 10s
       retries: 15

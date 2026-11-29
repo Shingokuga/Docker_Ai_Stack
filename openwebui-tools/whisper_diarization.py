@@ -1,8 +1,8 @@
 """
 title: Transcription + diarisation des locuteurs
 author: Stack Universelle AI
-version: 2.0.0
-description: Transcrit un fichier audio ou video et identifie les locuteurs (qui parle quand). Combine Whisper (texte) et la diarisation Nemotron (tours de parole), les deux en local, sans token Hugging Face.
+version: 2.1.0
+description: Transcrit un fichier audio ou video et identifie les locuteurs (qui parle quand). Combine Whisper (texte) et la diarisation pyannote (tours de parole), en local ; le service de diarisation a besoin d'un token Hugging Face dans .env.
 requirements: httpx, pydantic
 """
 
@@ -16,8 +16,8 @@ class Tools:
     class Valves(BaseModel):
         BASE_URL: str = Field(default="http://whisper:8000", description="URL interne de speaches (Whisper)")
         MODELE: str = Field(default="Systran/faster-whisper-large-v3", description="Modele Whisper (WHISPER_MODEL)")
-        DIAR_URL: str = Field(default="http://diarization:8010", description="URL interne du service de diarisation (audio.cpp)")
-        DIAR_MODELE: str = Field(default="nemotron_3_diar", description="Modele de diarisation")
+        DIAR_URL: str = Field(default="http://diarization:8010", description="URL interne du service de diarisation (pyannote)")
+        DIAR_MODELE: str = Field(default="pyannote_3_1", description="Modele de diarisation (champ ignore par le service pyannote)")
         MAX_MO: int = Field(default=50, description="Taille maximale du fichier telecharge (Mo)")
         TIMEOUT: float = Field(default=600.0, description="Delai maximal d'une transcription (secondes)")
         SEGMENTS: bool = Field(default=True, description="Retourner les segments horodates (et les locuteurs si le service les fournit)")

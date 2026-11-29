@@ -115,15 +115,12 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
 - [x] **Mode `--no-gpu`** : plus de limite de ce cote. Seuls `llama-server` (LLM principal) et `comfyui`
       reservent le GPU ; embeddings, reranker, Whisper, Kokoro, Docling et Ollama tournent sur CPU.
       Sans GPU il manque seulement le modele de chat local (a voir : voie CPU pour le chat).
-- [x] **Diarisation : BRANCHEE, SANS TOKEN Hugging Face.** Nouveau service `diarization` (CPU) :
-      serveur `audio.cpp` (image `ghcr.io/0xshug0/audio.cpp`, epinglee par empreinte) + modele
-      `audio-cpp/Nemotron-3-Diarization-GGUF` (Q8_0, 101,7 Mo, licence openmdw-1.1, **non gated**).
-      L outil `whisper_diarization` fusionne le texte de Whisper et les tours de parole par horodatage
-      (ffmpeg, present dans l image Open WebUI, fait la conversion 16 kHz mono).
-      **Mesures en VM (arm64, 4 vCPU, CPU pur) :** deux voix distinctes -> `speaker_0` (0,00-3,25 s) et
-      `speaker_1` (3,59-9,16 s), confiance 0,985-0,994, 0,56 s de calcul pour 9,5 s d audio.
-      `pyannote/speaker-diarization-3.1` reste possible (il est gated : token HF + acceptation des
-      conditions) mais n est plus necessaire. `HUGGING_FACE_TOKEN` reste dans le `.env` comme option.
+- [x] **Diarisation : pyannote/speaker-diarization-3.1 sur CPU, token Hugging Face saisi a l install.**
+      Service `diarization` construit localement (`diarization/` : base python epinglee par empreinte,
+      torch CPU). Nemotron / audio.cpp retire. Le token est saisi masque par `install.sh` et ecrit dans
+      `.env` (droits 600). Sans token : service sain, diarisation desactivee. Validation reelle
+      (telechargement des modeles gated + diarisation d'un audio) a faire avec le token et les conditions
+      acceptees sur les pages pyannote/speaker-diarization-3.1 et pyannote/segmentation-3.0.
 - [x] **Directeur Artistique chez les clients** : passe en ensembles `owner` + `clients` (decision Kevin,
       les clients sont livres avec du materiel GPU ; seule la generation d'image passe par ComfyUI/GPU,
       le reste - HyperFrames, ffmpeg - tourne sur CPU).
