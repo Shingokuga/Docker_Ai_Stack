@@ -243,6 +243,22 @@
         "MODELE": "env:WHISPER_MODEL"
       },
       "smoke": null
+    },
+    {
+      "id": "video_preflight",
+      "file": "video_preflight.py",
+      "name": "Contrôle vidéo (HyperFrames / storyboard)",
+      "description": "Controle statique d'une composition HyperFrames et d'un storyboard chronometre, avant le rendu.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {},
+      "smoke": {
+        "method": "verifier_storyboard",
+        "args": {
+          "texte": "---\nformat: 1920x1080\nduration: 4s\n---\n## Frame 1 - Test\n- duration: 4s\n"
+        }
+      }
     }
   ],
   "health_services": {

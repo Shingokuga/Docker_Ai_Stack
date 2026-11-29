@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""create-webui-agents.py — Cree dans Open WebUI les agents declares dans openwebui-agents/manifest.json.
+
+Enchaine apres create-webui-tools.py (install.sh) et se relance a la demande : ./stack agents [id].
+Pour chaque agent :
+  1. BASES DE CONNAISSANCES (stockees dans Qdrant) : une base par groupe de skills, synchronisee de
+     facon INCREMENTALE (seuls les fichiers nouveaux / modifies / supprimes sont envoyes) ;
+  2. SKILLS : un skill Open WebUI par skill du depot (SKILL.md + fichiers joints), mis a jour seulement
+     si leur contenu a change ;
+  3. MODELE : « Video Director », fonde sur le modele de chat de la stack, avec son prompt systeme
+     (<dossier>/prompt.md), ses 3 suggestions, ses bases, ses skills et ses outils.
+
+Idempotent : sans changement dans le depot, rien n'est renvoye. Un agent modifie a la main dans
+l'interface est ECRASE par la version du depot (le depot fait foi) ; les outils/valves ne sont pas touches.
+
+Usage : create-webui-agents.py [id-agent ...] [--no-knowledge]
+"""
+import argparse
+import base64
+import hashlib
+import json
+import os
+import sys
+import time
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from webui_common import (GRANT_ALL_READ, ROOT, connect, err, info, items, ok, probe, read_env, warn)  # noqa: E402
+
+AGENTS_DIR = os.path.join(ROOT, "openwebui-agents")
+ICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#1f2937"/>'
+    '<rect x="11" y="27" width="42" height="25" rx="3" fill="#f59e0b"/>'
+    '<path d="M11 24 L16 13 L26 13 L21 24 Z M27 24 L32 13 L42 13 L37 24 Z M43 24 L48 13 L53 13 L53 24 Z" fill="#f9fafb"/>'
+    '<circle cx="32" cy="40" r="6" fill="#1f2937"/></svg>'
+)
+ICON = "data:image/svg+xml;base64," + base64.b64encode(ICON_SVG.encode()).decode()
+
+
+def load_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+# ------------------------------------------------------------------ fichiers du depot
+def skill_files(skill_dir):
+    """{chemin relatif: texte} pour tous les fichiers d'un skill (SKILL.md inclus)."""
+    out = {}
+    for d, dn, fn in os.walk(skill_dir):
+        dn.sort()
+        for f in sorted(fn):
+            p = os.path.join(d, f)
+            with open(p, encoding="utf-8") as fh:
+                out[os.path.relpath(p, skill_dir).replace(os.sep, "/")] = fh.read()
+    return out
+
+
+def kb_documents(skills_dir, skills):
+    """Documents d'une base : tous les fichiers des skills du groupe, dedoublonnes par contenu.
+
+    Un meme fichier existe souvent dans plusieurs skills (le routeur remotion-best-practices embarque une
+    copie des autres). On garde l'exemplaire le moins profond (sa skill d'origine) : une recherche ne doit
+    pas renvoyer trois fois le meme texte. Nom du document = <skill>--<chemin avec -->."""
+    candidats = []
+    for ordre, s in enumerate(skills):
+        for rel, texte in skill_files(os.path.join(skills_dir, s["id"])).items():
+            data = texte.encode("utf-8")
+            candidats.append((rel.count("/"), ordre, s["id"], rel, hashlib.sha256(data).hexdigest(), data))
+    candidats.sort(key=lambda c: (c[0], c[1], c[3]))
+    vus, docs = set(), {}
+    for _, _, sid, rel, sha, data in candidats:
+        if sha in vus or not data.strip():
+            continue
+        vus.add(sha)
+        docs[sid + "--" + rel.replace("/", "--")] = (data, sha)
+    return docs
+
+
+# ------------------------------------------------------------------ bases de connaissances
+def find_kb(api, name):
+    for chemin in ("/api/v1/knowledge/search?query=" + urllib.parse.quote(name), "/api/v1/knowledge/"):
+        code, rep = api.call("GET", chemin)
+        if code == 200:
+            for k in items(rep):
+                if k.get("name") == name:
+                    return k["id"]
+    return None
+
+
+def ensure_kb(api, kb):
+    kid = find_kb(api, kb["name"])
+    if kid:
+        return kid
+    code, rep = api.call("POST", "/api/v1/knowledge/create",
+                         {"name": kb["name"], "description": kb["description"], "access_grants": GRANT_ALL_READ})
+    if code == 200 and isinstance(rep, dict) and rep.get("id"):
+        return rep["id"]
+    err("Base « " + kb["name"] + " » non creee (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:200]
+        + ". Verifie que le service d'embeddings (bge-embed) tourne.")
+    return None
+
+
+def sync_kb(api, kid, name, docs):
+    manifest = [{"filename": fn, "path": "", "checksum": sha, "size": len(data)} for fn, (data, sha) in docs.items()]
+    code, diff = api.call("POST", "/api/v1/knowledge/" + kid + "/sync/diff", {"manifest": manifest}, timeout=120)
+    if code != 200 or not isinstance(diff, dict):
+        err("« " + name + " » : comparaison impossible (" + str(code) + ") : " + str((diff or {}).get("detail", diff))[:200])
+        return False
+    ajout, modif, suppr = diff.get("added", []), diff.get("modified", []), diff.get("deleted", [])
+    a_envoyer = [x["filename"] for x in ajout + modif]
+    perimes = [x["stale_file_id"] for x in modif] + [x["file_id"] for x in suppr]
+    if not a_envoyer and not perimes:
+        ok("« " + name + " » a jour (" + str(diff.get("unmodified_count", len(docs))) + " documents)")
+        return True
+    info("« " + name + " » : " + str(len(ajout)) + " nouveau(x), " + str(len(modif)) + " modifie(s), "
+         + str(len(suppr)) + " supprime(s) — indexation dans Qdrant...")
+
+    ids, echecs, t0 = [], [], time.time()
+    for n, fn in enumerate(a_envoyer, 1):
+        rep = None
+        for essai in range(3):
+            # extraction synchrone : l'ajout par lot reutilise le contenu extrait a l'upload
+            code, rep = api.upload(fn, docs[fn][0], "?process=true&process_in_background=false")
+            if code == 200 and isinstance(rep, dict) and rep.get("id"):
+                break
+            time.sleep(2 * (essai + 1))
+        else:
+            echecs.append(fn + " : envoi refuse (" + str((rep or {}).get("detail", rep))[:120] + ")")
+            continue
+        ids.append(rep["id"])
+        if n % 40 == 0:
+            info("  " + str(n) + "/" + str(len(a_envoyer)) + " fichiers envoyes")
+    # indexation (calcul des embeddings) par lots : un echec n'arrete pas les autres lots
+    for i in range(0, len(ids), 10):
+        lot = ids[i:i + 10]
+        code, rep = api.call("POST", "/api/v1/knowledge/" + kid + "/files/batch/add",
+                             [{"file_id": f} for f in lot], timeout=1800)
+        if code != 200:
+            echecs.append("lot " + str(i // 10 + 1) + " : " + str((rep or {}).get("detail", rep))[:160])
+        else:
+            # Open WebUI repond 200 meme quand il retire des fichiers qu'il n'a pas pu indexer :
+            # la seule preuve est la liste des fichiers effectivement rattaches a la base.
+            acceptes = {f.get("id") for f in ((rep or {}).get("files") or [])}
+            ids_rejetes = [f for f in lot if f not in acceptes]
+            if ids_rejetes:
+                echecs.append(str(len(ids_rejetes)) + " fichier(s) du lot " + str(i // 10 + 1) + " non indexe(s)")
+        if (i // 10 + 1) % 5 == 0:
+            info("  " + str(min(i + 10, len(ids))) + "/" + str(len(ids)) + " fichiers indexes")
+    if perimes:
+        api.call("POST", "/api/v1/knowledge/" + kid + "/sync/cleanup", {"file_ids": perimes, "dir_ids": []}, timeout=300)
+    code, rep = api.call("GET", "/api/v1/knowledge/" + kid + "/files?page=1")
+    total = rep.get("total") if isinstance(rep, dict) and "total" in rep else None
+    if total != len(docs):
+        echecs.append("la base contient " + str(total) + " document(s) pour " + str(len(docs)) + " attendus")
+    for e in echecs[:5]:
+        warn("« " + name + " » : " + e)
+    if echecs:
+        warn("« " + name + " » : " + str(len(echecs)) + " echec(s) ; relance ./stack agents pour reessayer.")
+        return False
+    ok("« " + name + " » : " + str(len(a_envoyer)) + " document(s) indexe(s) en " + str(int(time.time() - t0)) + " s")
+    return True
+
+
+# ------------------------------------------------------------------ skills
+def sync_skills(api, skills_dir, skills):
+    """Cree / met a jour les skills ; retourne les ids disponibles dans Open WebUI."""
+    dispo, echecs, crees, majs, inchanges = [], [], 0, 0, 0
+    for s in skills:
+        fichiers = skill_files(os.path.join(skills_dir, s["id"]))
+        # Open WebUI exige SKILL.md a la racine de la liste des fichiers (le contenu en derive)
+        joints = [{"path": p, "content": t} for p, t in sorted(fichiers.items())]
+        empreinte = hashlib.sha256(json.dumps([s["name"], s["description"], joints], ensure_ascii=False,
+                                               sort_keys=True).encode()).hexdigest()[:12]
+        etiquette = "sha:" + empreinte
+        corps = {"id": s["id"], "name": s["name"], "description": s["description"],
+                 "files": joints, "meta": {"tags": [s["kb"], etiquette]}, "is_active": True}
+        code, actuel = api.call("GET", "/api/v1/skills/id/" + s["id"])
+        if code == 200 and isinstance(actuel, dict) and actuel.get("id") == s["id"]:
+            if etiquette in ((actuel.get("meta") or {}).get("tags") or []) and actuel.get("is_active", True):
+                inchanges += 1
+                dispo.append(s["id"])
+                continue
+            code, rep = api.call("POST", "/api/v1/skills/id/" + s["id"] + "/update", corps, timeout=300)
+            verbe = "maj"
+        else:
+            corps["access_grants"] = GRANT_ALL_READ
+            code, rep = api.call("POST", "/api/v1/skills/create", corps, timeout=300)
+            verbe = "cree"
+        if code == 200 and isinstance(rep, dict) and rep.get("id"):
+            dispo.append(s["id"])
+            if verbe == "cree":
+                crees += 1
+            else:
+                majs += 1
+        else:
+            echecs.append(s["id"] + " (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+    for e in echecs:
+        warn("skill " + e)
+    (warn if echecs else ok)("Skills : " + str(crees) + " cree(s), " + str(majs) + " mis a jour, " + str(inchanges)
+                             + " inchange(s)" + (", " + str(len(echecs)) + " EN ECHEC" if echecs else ""))
+    return dispo
+
+
+# ------------------------------------------------------------------ modele
+def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
+    with open(os.path.join(agent_dir, agent["prompt"]), encoding="utf-8") as f:
+        prompt = f.read().strip()
+    outils = [t for t in agent.get("tools", []) if t in outils_dispo]
+    for t in agent.get("tools", []):
+        if t not in outils_dispo:
+            info("outil absent, non attache : " + t + " (service inactif ?). ./stack outils puis ./stack agents l'ajoutera.")
+    savoirs = [{"id": kb_ids[k], "name": kb_defs[k]["name"], "description": kb_defs[k]["description"], "type": "collection"}
+               for k in agent.get("knowledge", []) if k in kb_ids]
+    corps = {
+        "id": agent["id"], "name": agent["name"], "base_model_id": agent["base_model"], "is_active": True,
+        "params": {"system": prompt},
+        "meta": {
+            "description": agent["description"], "profile_image_url": ICON,
+            "suggestion_prompts": [{"title": s["title"], "content": s["content"]} for s in agent.get("suggestions", [])],
+            "tags": [{"name": t} for t in agent.get("tags", [])],
+            "knowledge": savoirs, "toolIds": outils, "skillIds": skill_ids,
+        },
+        "access_grants": GRANT_ALL_READ,
+    }
+    code, actuel = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(agent["id"]))
+    if code == 200 and isinstance(actuel, dict) and actuel.get("id") == agent["id"]:
+        code, rep = api.call("POST", "/api/v1/models/model/update", corps)
+        verbe = "mis a jour"
+    else:
+        code, rep = api.call("POST", "/api/v1/models/create", corps)
+        verbe = "cree"
+        if code != 200:  # existe peut-etre sans etre visible via GET : on retente en mise a jour
+            code, rep = api.call("POST", "/api/v1/models/model/update", corps)
+            verbe = "mis a jour"
+    if code == 200:
+        ok("Modele « " + agent["name"] + " » " + verbe + " : " + str(len(savoirs)) + " base(s), " + str(len(skill_ids))
+           + " skill(s), " + str(len(outils)) + " outil(s), " + str(len(corps["meta"]["suggestion_prompts"])) + " suggestions")
+        return True
+    err("Modele « " + agent["name"] + " » refuse (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:240])
+    return False
+
+
+def ensure_rag_usable(api, env):
+    """Open WebUI 0.13.5 : si la recherche hybride est active mais que le reranker externe est
+    injoignable, la requete echoue en 400 (TypeError NoneType vs float dans le tri des scores).
+    Le reranker est un service GPU : chez un client sans GPU (palier S) il n'est pas demarre, et TOUT
+    le RAG serait casse. On desactive donc la recherche hybride quand le reranker ne repond pas, et on
+    la reactive quand il repond (meilleure qualite des resultats)."""
+    ns = api.call("GET", "/api/v1/configs/namespace/rag")[1] or {}
+    actuel = ns.get("rag.enable_hybrid_search")
+    rerank_ok = probe("bge-rerank", "/health")
+    veut = str(env.get("ENABLE_RAG_HYBRID_SEARCH", "true")).lower() in ("1", "true", "yes") and rerank_ok
+    if actuel == veut:
+        return veut
+    code, rep = api.call("POST", "/api/v1/configs/import", {"config": {"rag.enable_hybrid_search": veut}}, timeout=60)
+    if code == 200:
+        if veut:
+            ok("Recherche hybride activee (reranker joignable)")
+        else:
+            warn("Reranker indisponible : recherche hybride desactivee (le RAG reste operationnel en recherche vectorielle simple)")
+    else:
+        err("Impossible de regler la recherche hybride (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+    return veut
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("agents", nargs="*")
+    ap.add_argument("--no-knowledge", action="store_true", help="ne touche pas aux bases (rapide)")
+    args = ap.parse_args()
+
+    manifest = load_json(os.path.join(AGENTS_DIR, "manifest.json"))
+    kb_defs = {k["id"]: k for k in manifest["knowledge"]}
+    env = read_env()
+    api, active = connect(env)
+    code, rep = api.call("GET", "/api/v1/tools/")
+    outils_dispo = {t["id"] for t in items(rep)} if code == 200 else set()
+
+    resultat = 0
+    for agent in manifest["agents"]:
+        if args.agents and agent["id"] not in args.agents:
+            continue
+        manque = [s for s in agent.get("requires", []) if s not in active]
+        if manque:
+            info("agent « " + agent["name"] + " » ignore (service inactif : " + ", ".join(manque) + ")")
+            continue
+        info("Agent « " + agent["name"] + " »")
+        ensure_rag_usable(api, env)
+        agent_dir = os.path.join(AGENTS_DIR, agent["dir"])
+        skills_dir = os.path.join(agent_dir, "skills")
+        index = load_json(os.path.join(agent_dir, "skills.json"))["skills"]
+
+        kb_ids = {}
+        for kid in agent.get("knowledge", []):
+            kb = kb_defs[kid]
+            docs = kb_documents(skills_dir, [s for s in index if s["kb"] == kb["kb"]])
+            if args.no_knowledge:
+                existant = find_kb(api, kb["name"])
+                if existant:
+                    kb_ids[kid] = existant
+                continue
+            reel = ensure_kb(api, kb)
+            if not reel:
+                resultat = 1
+                continue
+            kb_ids[kid] = reel
+            if not sync_kb(api, reel, kb["name"], docs):
+                resultat = 1
+        skill_ids = sync_skills(api, skills_dir, index)
+        if len(skill_ids) < len(index):
+            resultat = 1
+        if not sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
+            resultat = 1
+    return resultat
+
+
+if __name__ == "__main__":
+    sys.exit(main())

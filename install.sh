@@ -842,6 +842,21 @@ create_webui_tools() {
 }
 
 # -------------------------------------------------------
+# Agents Open WebUI : bases de connaissances (Qdrant), skills, modele (ex. Video Director)
+# Script a part (scripts/create-webui-agents.py) : modifiable et relancable seul (./stack agents)
+# -------------------------------------------------------
+create_webui_agents() {
+    info "Creation des agents Open WebUI (bases de connaissances, skills, modele)..."
+    if python3 scripts/create-webui-agents.py; then
+        info "Test des agents..."
+        python3 scripts/test-webui-agents.py || warn "Certains controles d'agents echouent : voir ./stack test-agents"
+    else
+        warn "Agents non crees (ou partiellement) : relancez ./stack agents"
+    fi
+    return 0
+}
+
+# -------------------------------------------------------
 # i) Configuration de Open WebUI
 # -------------------------------------------------------
 wait_webui() {
@@ -1007,6 +1022,7 @@ main() {
     init_accounts
     configure_webui
     create_webui_tools
+    create_webui_agents
     final_summary
 }
 

@@ -1,0 +1,214 @@
+{
+  "skills": [
+    {
+      "id": "hyperframes",
+      "name": "hyperframes",
+      "description": "Read first to make, edit, animate or render any video with HyperFrames (HTML rendered to video), including launch films, explainers, music videos, charts, maps, vertical clips, title cards, captions and overlays. Holds the render contract, the work loop and what each kind of video needs.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "hyperframes-cli",
+      "name": "hyperframes-cli",
+      "description": "HyperFrames CLI - scaffold, check frames, edit timelines, preview, render, share and project history; read JSON and recover from failures.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "hyperframes-registry",
+      "name": "hyperframes-registry",
+      "description": "About 450 ready-made HyperFrames blocks and components installed as editable source - transitions, overlays, titles, kinetic type, captions, charts, map overlays, 3D, camera moves. Use it before hand-building any named visual (CRT scanlines, glitch, film grain, a chart); also for hyperframes add and catalog.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "motion-doctrine",
+      "name": "motion-doctrine",
+      "description": "GATEWAY — load FIRST before composing any HyperFrames animation or video. The high-level motion law that makes a multi-scene video feel like ONE continuous camera move instead of a stack of independently-animated slides. Covers the vector law (how you exit determines how you enter, incl.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "cut-the-curve",
+      "name": "cut-the-curve",
+      "description": "The technique catalog: five velocity-matched SEAMS (zoom-through, INVERSE zoom-through, cut-the-curve, waterfall cut, rack-focus blur-cut) plus the two in-scene techniques — waterfall ENTRY (staggered arrival cascades for title cards / segment openers) and the nudge curve (slow-fast-slow three-phase group slides).",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "seam-craft",
+      "name": "seam-craft",
+      "description": "Render-correctness doctrine for scene-to-scene seams in HyperFrames launch videos — the prerequisites that make transitions composite correctly on the master timeline.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "oversized-cursor",
+      "name": "oversized-cursor",
+      "description": "House-style oversized macOS cursor technique for HyperFrames launch videos. Load whenever a scene involves cursors or a pointer-led action, when kicking off a UI scene, when igniting a morph/transition/typing run with a click, or when a scene reads as static, dead, or stale and needs a cheap high-yield source of motion to carry...",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "captions-overlay",
+      "name": "captions-overlay",
+      "description": "Overlay doctrine for captions in HyperFrames videos — the caption MODEL (drop / rail / embed) and the rule that captions are an OVERLAY composited on top of the film, never a reserved bottom band you shift content up to avoid.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "slideshow",
+      "name": "slideshow",
+      "description": "Build a HyperFrames slideshow to present live - slides, fragment reveals, branching hotspots and presenter mode with speaker notes, served by `hyperframes present` - or turn an existing page into one. Use when the person wants a deck or presentation rather than a rendered video.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "figma",
+      "name": "figma",
+      "description": "Bring Figma into a HyperFrames video - rendered assets, brand tokens, components, storyboard frames as reconstructed motion (frames read as states, not slides), shaders and connector-assisted motion. Use when the person pastes a figma.com link or asks to use a Figma design, frame, logo or brand.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "style-sampling",
+      "name": "style-sampling",
+      "description": "Make a new episode in a proven video style - Collage Explainer, Finance Explainer, Animated Science Explainer, 3D Brand Explainer, 3D True Crime - on the person's topic. Use for \"an episode of\", \"in the style of\", \"sample this style\", 「用这个风格做一集」. One video to copy is reverse-any-video.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "reverse-any-video",
+      "name": "reverse-any-video",
+      "description": "Rebuild any video file as an editable HyperFrames project - motion graphics, talking heads, live action or AI-generated footage - checked against the original frame by frame. Use to reverse, recreate, remake, replicate or copy a video, or 「复刻这个视频」「照着这个视频做一个」.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-to-hyperframes",
+      "name": "remotion-to-hyperframes",
+      "description": "Bring existing video code or footage into HyperFrames and verify it frame by frame against the original - Remotion first, also Motion Canvas, Lottie, Three.js, p5.js, canvas or plain HTML/CSS animation, or renders from Manim, After Effects or Blender. Use to port, convert, migrate or reuse work made with another tool.",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "changelog-video",
+      "name": "changelog-video",
+      "description": "Turn a weekly changelog .md into a finished branded changelog video (square 1080, ~45-60s, Annie VO, animated brand background, mock-UI visualizations, lowkey captions). Use when the user provides a changelog/digest markdown and wants the weekly video, or says \"changelog video\".",
+      "kb": "hyperframes",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-best-practices",
+      "name": "remotion-best-practices",
+      "description": "Entry point and router for Remotion (React video): project structure, architecture, which Remotion skill to load for each task. Read first on any Remotion project.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-create",
+      "name": "remotion-create",
+      "description": "Scaffold a new Remotion project and its first composition (empty or non-empty folder, package manager, preview).",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-markup",
+      "name": "remotion-markup",
+      "description": "Write Remotion React markup: compositions, timing (useCurrentFrame, interpolate, spring, Sequence), images, fonts, audio, video, transitions, text measuring, Lottie, multi-scene videos, color correction.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-interactivity",
+      "name": "remotion-interactivity",
+      "description": "Structure Remotion markup so layers, timing and styles stay editable in Remotion Studio (schema fields, interactive elements, inline text).",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-studio",
+      "name": "remotion-studio",
+      "description": "Start and use Remotion Studio to preview a video while building it (useful flags, when to open the preview).",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-render",
+      "name": "remotion-render",
+      "description": "Render a Remotion video to MP4: rendering strategy, input props, codecs, transparent video, license key.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-captions",
+      "name": "remotion-captions",
+      "description": "Generate, import, display and animate captions in Remotion (Caption JSON format, word-by-word highlighting).",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-multimedia",
+      "name": "remotion-multimedia",
+      "description": "Read audio/video metadata (duration, dimensions) and process media in the browser with Mediabunny, for Remotion projects.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-maps",
+      "name": "remotion-maps",
+      "description": "Animated maps in Remotion: choose one technique (static map, Mapbox, MapLibre...) from the intended shot, then load only that technique.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-saas",
+      "name": "remotion-saas",
+      "description": "Build an app around Remotion: choosing a template or framework, the <Player>, server-side rendering, Vue integration.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-docs",
+      "name": "remotion-docs",
+      "description": "Search and read the current official Remotion documentation as Markdown.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-upgrade",
+      "name": "remotion-upgrade",
+      "description": "Upgrade Remotion and its related packages safely (manifests, lockfile, breaking changes).",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "remotion-license",
+      "name": "remotion-license",
+      "description": "Remotion licensing: who needs a company license, FAQs, terms, where to buy. Read before delivering Remotion work to a company.",
+      "kb": "remotion",
+      "origin": "openclaw"
+    },
+    {
+      "id": "ffmpeg-video-editor",
+      "name": "ffmpeg-video-editor",
+      "description": "Generate FFmpeg commands from natural language video editing requests - cut, trim, convert, compress, change aspect ratio, extract audio, apply xfade transitions (fade, wipe, slide, dissolve, diagonal, etc.) between clips, batch-process transitions via JSON, and more.",
+      "kb": "son-montage",
+      "origin": "openclaw"
+    },
+    {
+      "id": "plan-sonore",
+      "name": "plan-sonore",
+      "kb": "son-montage",
+      "origin": "own",
+      "description": "Sound plan for a video: when to add music, sound effects and voice-over, licences and credits, local voice only, audio tags (HyperFrames/Remotion), target loudness (-16 to -14 LUFS), how to measure."
+    },
+    {
+      "id": "livraison-qa",
+      "name": "livraison-qa",
+      "kb": "son-montage",
+      "origin": "own",
+      "description": "Delivery and quality control of a finished video: project structure, render commands, Definition of Done (check, log, ffprobe, loudness, frames), delivery report format. Read before announcing any video as finished."
+    }
+  ]
+}

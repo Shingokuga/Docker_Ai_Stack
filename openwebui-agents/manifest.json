@@ -1,0 +1,96 @@
+{
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur).",
+  "knowledge": [
+    {
+      "id": "video-remotion",
+      "kb": "remotion",
+      "name": "Vidéo · Remotion",
+      "description": "Savoir-faire Remotion (React) : structure de projet, composition, timing, médias, sous-titres, cartes, rendu, licence.",
+      "probe": {
+        "query": "How do I animate a value over time with interpolate and spring?",
+        "expect": [
+          "interpolate",
+          "spring"
+        ]
+      }
+    },
+    {
+      "id": "video-hyperframes",
+      "kb": "hyperframes",
+      "name": "Vidéo · HyperFrames",
+      "description": "Savoir-faire HyperFrames (HTML/CSS/GSAP) : contrat de composition, CLI, registre de blocs, doctrine du mouvement, raccords, sous-titres, migration depuis Remotion.",
+      "probe": {
+        "query": "Which attributes does a timed clip need: data-start and data-duration?",
+        "expect": [
+          "data-start"
+        ]
+      }
+    },
+    {
+      "id": "video-son-montage",
+      "kb": "son-montage",
+      "name": "Vidéo · Son, montage et livraison",
+      "description": "Plan sonore, montage FFmpeg, contrôle qualité et livraison d'une vidéo.",
+      "probe": {
+        "query": "Target loudness in LUFS and true peak for the final mix",
+        "expect": [
+          "LUFS"
+        ]
+      }
+    }
+  ],
+  "agents": [
+    {
+      "id": "video-director",
+      "name": "Video Director",
+      "dir": "video-director",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "description": "Conçoit des vidéos programmatiques finies en HyperFrames ou Remotion : brief, storyboard chronométré, composition, plan sonore, contrôle et livraison.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "video-remotion",
+        "video-hyperframes",
+        "video-son-montage"
+      ],
+      "tools": [
+        "video_preflight",
+        "searxng_search",
+        "comfyui_images",
+        "kokoro_voice",
+        "whisper_transcription",
+        "docling_documents",
+        "rustfs_storage"
+      ],
+      "tags": [
+        "vidéo"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Brief et storyboard",
+            "vidéo de 30 secondes"
+          ],
+          "content": "Je veux une vidéo de 30 secondes pour présenter mon produit sur LinkedIn. Pose-moi les questions utiles, puis propose-moi un storyboard chronométré."
+        },
+        {
+          "title": [
+            "Composition HyperFrames",
+            "titre animé de 6 secondes"
+          ],
+          "content": "Écris la composition HyperFrames complète (index.html) d'un titre animé de 6 secondes avec un sous-titre, en 1920×1080 à 30 images par seconde, puis fais-la vérifier avec l'outil de contrôle."
+        },
+        {
+          "title": [
+            "Remotion ou HyperFrames ?",
+            "50 vidéos personnalisées"
+          ],
+          "content": "Je dois générer 50 vidéos personnalisées à partir d'un fichier JSON de clients. Quel framework me conseilles-tu, pourquoi, et quelle architecture de projet ?"
+        }
+      ]
+    }
+  ]
+}

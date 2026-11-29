@@ -1123,6 +1123,13 @@ case "${1:-}" in
     test-outils|test-tools)
         exec python3 scripts/test-webui-tools.py "${@:2}"
         ;;
+    agents)
+        # bases de connaissances (Qdrant) + skills + modele ; ex. ./stack agents video-director --no-knowledge
+        exec python3 scripts/create-webui-agents.py "${@:2}"
+        ;;
+    test-agents)
+        exec python3 scripts/test-webui-agents.py "${@:2}"
+        ;;
 esac
 
 # Default: pass through to docker compose
