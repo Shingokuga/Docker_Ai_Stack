@@ -1,4 +1,6 @@
 .env
-.env.dev
+.env.*
+!.env.example
+!.env.dev.example
 data/
 *.log
