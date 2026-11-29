@@ -161,6 +161,8 @@ services:
   llama-server:
     image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
     restart: unless-stopped
+    # Profil llamacpp : backend de repli (GGUF, sobre en VRAM). Le profil vllm le remplace.
+    profiles: ["llamacpp"]
     <<: *gpu
     environment:
       TZ: ${TZ:-Europe/Paris}
@@ -187,7 +189,8 @@ services:
       - --port
       - "8080"
       - -ngl
-      - "99"
+      # LLAMA_NGL=0 quand vLLM est le backend : llama.cpp reste un secours CPU, sans prendre de VRAM.
+      - "${LLAMA_NGL:-99}"
       - --flash-attn
       - "on"
       - --parallel
@@ -329,6 +332,69 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # ---------------- vllm (serveur de chat NVIDIA, GPU) ----------------
+  # Backend du modele principal quand le profil "vllm" est actif (COMPOSE_PROFILES).
+  # Reprend la configuration de reference : MTP (decodage speculatif), prefix caching,
+  # prefill par blocs, requetes concurrentes, pas de CPU offload.
+  # vLLM reserve VLLM_GPU_MEMORY_UTIL de la VRAM (0.6 par defaut) ; ComfyUI garde le reste.
+  vllm:
+    image: ${IMG_VLLM:?IMG_VLLM manquant (versions.env)}
+    restart: unless-stopped
+    profiles: ["vllm"]
+    <<: *gpu
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      VLLM_WORKER_MULTIPROC_METHOD: spawn
+    expose:
+      - "8000"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+    command:
+      - /models/${VLLM_MODEL_DIR:-Qwen3.6-35B-A3B-NVFP4}
+      - --served-model-name
+      - ${LLM_ALIAS:-chat}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --tensor-parallel-size
+      - "${VLLM_TENSOR_PARALLEL_SIZE:-1}"
+      - --trust-remote-code
+      - --gpu-memory-utilization
+      - "${VLLM_GPU_MEMORY_UTIL:-0.6}"
+      - --max-model-len
+      - "${VLLM_MAX_MODEL_LEN:-32768}"
+      - --max-num-seqs
+      - "${VLLM_MAX_NUM_SEQS:-3}"
+      - --max-num-batched-tokens
+      - "${VLLM_MAX_NUM_BATCHED_TOKENS:-8192}"
+      - --enable-chunked-prefill
+      - --async-scheduling
+      - --enable-prefix-caching
+      - --kv-cache-dtype
+      - "${VLLM_KV_CACHE_DTYPE:-fp8}"
+      - --attention-backend
+      - "${VLLM_ATTENTION_BACKEND:-flashinfer}"
+      - --moe-backend
+      - "${VLLM_MOE_BACKEND:-flashinfer}"
+      - --speculative-config
+      - '{"method":"mtp","num_speculative_tokens":${VLLM_MTP_TOKENS:-3},"moe_backend":"triton"}'
+      - --load-format
+      - fastsafetensors
+      - --reasoning-parser
+      - qwen3
+      - --tool-call-parser
+      - qwen3_xml
+      - --enable-auto-tool-choice
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 300s
+    networks: [ai_net]
+    logging: *default-logging
+
   # ---------------- LiteLLM (passerelle OpenAI-compatible) ----------------
   litellm:
     image: ${IMG_LITELLM:?IMG_LITELLM manquant (versions.env)}
@@ -354,6 +420,9 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Variables lues par config.yaml (os.environ/...)
       LLM_ALIAS: ${LLM_ALIAS:-chat}
+      # Destination du modele "chat" : llama.cpp (http://llama-server:8080/v1) ou vLLM (http://vllm:8000/v1).
+      # Bascule par .env, sans toucher docker-compose.yml (donc ./stack upgrade reste possible).
+      LLM_API_BASE: ${LLM_API_BASE:-http://llama-server:8080/v1}
       # EMBED_MODEL n est plus utilise par la config (alias embeddinggemma retire) ;
       # conserve pour compatibilite avec les deploiements existants.
       EMBED_MODEL: ${EMBED_MODEL:-}
@@ -989,6 +1058,28 @@ services:
       # L image démarre déjà ComfyUI sur 0.0.0.0:8188 : seuls les flags utiles
       # se passent par CLI_ARGS.
       CLI_ARGS: "--disable-smart-memory"
+      # Part de VRAM laissee a ComfyUI : VLLM_COMFYUI_VRAM_SHARE (0.4 par defaut, donc ComfyUI
+      # garde 40 % et vLLM 60 %). Calcule au demarrage a partir de la VRAM reelle de la carte.
+      VLLM_COMFYUI_VRAM_SHARE: ${VLLM_COMFYUI_VRAM_SHARE:-0.4}
+    # L image lance deja ComfyUI (WORKDIR=/root, cmd `python3.14 ./ComfyUI/main.py ... ${CLI_ARGS}`).
+    # On reprend ce lancement en ajoutant --reserve-vram, calcule au demarrage : ComfyUI doit laisser
+    # la part de vLLM libre. VLLM_COMFYUI_VRAM_SHARE = part de ComfyUI (0.4 par defaut) ; le reste
+    # (0.6) est reserve a vLLM. Calcule sur la VRAM reelle de la carte : la repartition est la meme
+    # sur une 5080 (16 Go) ou une RTX Pro (96 Go).
+    # Le flag n existe pas dans les ComfyUI anciens : on ne l ajoute que s il est present dans le
+    # code (recherche statique, sans lancer ComfyUI), sinon demarrage inchange.
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        EXTRA=""
+        SHARE="${VLLM_COMFYUI_VRAM_SHARE:-0.4}"
+        if grep -rq -- '--reserve-vram' /root/ComfyUI/comfy/ 2>/dev/null; then
+          RESERVE_GB=$(python3.14 -c "import torch,os; free,total=torch.cuda.mem_get_info(); print(int(total*(1-float(os.environ.get('VLLM_COMFYUI_VRAM_SHARE','0.4')))/2**30))" 2>/dev/null || echo 0)
+          EXTRA="--reserve-vram $$RESERVE_GB"
+        fi
+        exec python3.14 ./ComfyUI/main.py --listen --port 8188 $$EXTRA $$CLI_ARGS
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro

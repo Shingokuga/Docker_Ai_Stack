@@ -480,8 +480,17 @@ main() {
     fi
 
     # Télécharger les modèles GGUF
-    if ! download_gguf "$data_dir" "$repo_gguf" "$llm_gguf" "$llm_mmproj" "$gpu_tier"; then
-        die "Certains fichiers GGUF manquent."
+    if [ "$(read_env LLM_BACKEND llamacpp)" = "vllm" ]; then
+        # Backend vLLM : les poids sont des safetensors (vLLM ne lit pas le GGUF).
+        # Le palier du modele suit le GPU_TIER ; le reste de la stack est identique.
+        info "Backend vLLM : telechargement du modele safetensors (palier $gpu_tier)"
+        if ! python3 scripts/download-vllm-model.py --tier "$gpu_tier"; then
+            die "Modele vLLM incomplet : le service vllm ne pourra pas demarrer."
+        fi
+    else
+        if ! download_gguf "$data_dir" "$repo_gguf" "$llm_gguf" "$llm_mmproj" "$gpu_tier"; then
+            die "Certains fichiers GGUF manquent."
+        fi
     fi
 
     # Télécharger les modèles RAG (embeddings BGE-M3 + reranker)

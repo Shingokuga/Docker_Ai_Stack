@@ -137,8 +137,25 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       Whisper et LiteLLM). Mesure au repos : LiteLLM 1,0 Go, Langfuse worker 0,9, Docling 0,8, Open WebUI 0,7,
       ClickHouse 0,7, BGE x2 ~0,9, n8n x2 0,6, + Whisper (jusqu a 6,6) + Kokoro (1,5 a 2). A trancher : RAM
       minimale vendue (>= 32 Go conseille) et `mem_limit` par service pour qu un service ne prive pas les autres.
-- [ ] **LLM principal en vLLM** (au lieu de llama.cpp) : en discussion. Image officielle `vllm/vllm-openai` figee,
-      MTP, 3 requetes concurrentes, pas de CPU offload, `--gpu-memory-utilization` partage avec ComfyUI.
-      Cartes visees : RTX 5080 / 5090 / RTX Pro (Blackwell, NVFP4 natif).
+- [x] **LLM principal en vLLM** : integre, a la demande de Kevin.
+      * Image **officielle et multi-arch** (`vllm/vllm-openai:v0.33.0`, linux/amd64 + linux/arm64) : pas
+        d image maison a construire, un `docker compose pull` suffit sur les machines clients.
+      * Reglages repris de la config de reference : MTP (3 tokens speculatifs), prefix caching,
+        prefill par blocs, `--async-scheduling`, cache KV en FP8, 3 requetes concurrentes, **pas de CPU
+        offload**, parseurs d appels d outils (`qwen3_xml`) et de raisonnement (`qwen3`).
+      * **Repartition VRAM : 0,6 pour vLLM / 0,4 pour ComfyUI**, quel que soit la nombre de VRAM.
+        vLLM : `--gpu-memory-utilization 0.6`. ComfyUI : `--reserve-vram` calcule au demarrage sur la
+        VRAM reelle de la carte (le flag n est ajoute que s il existe dans la version installee).
+      * Modeles par palier de carte, en safetensors (vLLM ne lit pas le GGUF) :
+        L (>= 24 Go) 35B-A3B-NVFP4 (23,4 Go, MoE, tetes MTP) ; M (>= 16 Go) 27B-FP8 (16,4 Go) ;
+        S (< 16 Go) 9B-AWQ-4bit (5,8 Go). SHA-256 de chaque fichier figes dans `scripts/vllm_models.py`,
+        telecharge par `scripts/download-vllm-model.py`.
+      * Bascule de backend par `.env` (`LLM_BACKEND`, `LLM_API_BASE`) : LiteLLM lit `os.environ/LLM_API_BASE`
+        (**verifie** : `chat -> http://vllm:8000/v1`), donc aucun `docker-compose.yml` a modifier.
+      * `llama-server` passe en profil `llamacpp` (repli CPU, `LLAMA_NGL=0` quand vLLM est actif).
+        Migration des installs existants : `ensure_chat_profile` ajoute le profil manquant a l upgrade.
+      * **NON VERIFIE en execution** : le service vllm n a pas ete demarre (image CUDA non disponible sur
+        l hote arm64 de test). Options et flags valides contre le code de l image (`EngineArgs` : 18/20).
+        A valider sur une machine client NVIDIA (5080 / 5090 / RTX Pro).
 - [ ] **Indexation des bases de connaissances sur CPU** : non mesuree (VM trop petite pour tenir indexation + services).
 

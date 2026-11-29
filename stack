@@ -453,6 +453,7 @@ SERVICE_IMG_MAP=(
     "obscura-mcp=IMG_OBSCURA"
     "kokoro=IMG_KOKORO"
     "whisper=IMG_WHISPER"
+    "vllm=IMG_VLLM"
     "diarization=IMG_DIARIZATION"
     "clickhouse=IMG_CLICKHOUSE"
     "s3=IMG_S3"
@@ -477,6 +478,7 @@ IMG_DOCLING
 IMG_KOKORO
 IMG_WHISPER
 IMG_DIARIZATION
+IMG_VLLM
 IMG_CLICKHOUSE
 IMG_S3
 IMG_S3_INIT
@@ -1095,7 +1097,9 @@ open(".env","w").write("".join(lines))'
 # Services sans GPU (meme regle que install.sh --no-gpu) : sert a limiter pull/up en mode sans GPU.
 non_gpu_services() {
     # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
-    docker compose --env-file versions.env --env-file .env --profile comfyui config --format json 2>/dev/null | python3 -c '
+    # Tous les profils sont listes : un service sous profil (comfyui, llamacpp, vllm) doit
+    # etre vu ici, sinon il serait compte a tort comme « sans GPU ».
+    docker compose --env-file versions.env --env-file .env --profile comfyui --profile llamacpp --profile vllm config --format json 2>/dev/null | python3 -c '
 import json, sys
 
 raw = sys.stdin.read()
@@ -1269,6 +1273,7 @@ cmd_upgrade() {
         fi
     done < .env.example
     echo "    ✅ $added variable(s) ajoutee(s) au .env"
+    ensure_chat_profile
     local changed
     changed=$(git diff --name-only "$old_head" HEAD)
 
@@ -1323,6 +1328,25 @@ cmd_upgrade() {
     fi
     echo "✅ Mise a jour terminee : $(git rev-parse --short "$old_head") → $(git rev-parse --short HEAD)"
     return 0
+}
+
+# Un backend de chat doit toujours etre actif dans COMPOSE_PROFILES :
+# llamacpp (defaut) ou vllm. Les installs anterieurs ont COMPOSE_PROFILES vide,
+# ce qui laisserait le modele de chat eteint.
+ensure_chat_profile() {
+    local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
+    if [[ ",${profils}," == *,llamacpp,* || ",${profils}," == *,vllm,* ]]; then
+        return 0
+    fi
+    local backend
+    backend=$(env_file_value .env LLM_BACKEND || echo llamacpp)
+    [ "$backend" = "vllm" ] || backend="llamacpp"
+    if [ -n "$profils" ]; then
+        set_env COMPOSE_PROFILES "${backend},${profils}"
+    else
+        set_env COMPOSE_PROFILES "$backend"
+    fi
+    ok "Profil du backend de chat ajoute : $backend (COMPOSE_PROFILES=$(env_file_value .env COMPOSE_PROFILES || echo ""))"
 }
 
 # Routage des sous-commandes propres au script (doctor est traité plus haut).

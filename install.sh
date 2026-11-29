@@ -209,7 +209,9 @@ with open(path, "w") as f:
 # -------------------------------------------------------
 non_gpu_services() {
     # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
-    ./stack --profile comfyui config --format json 2>/dev/null | python3 -c '
+    # Tous les profils sont listes (comfyui, llamacpp, vllm) : un service sous profil
+    # doit etre vu ici, sinon il serait compte a tort comme « sans GPU ».
+    ./stack --profile comfyui --profile llamacpp --profile vllm config --format json 2>/dev/null | python3 -c '
 import json, sys
 
 raw = sys.stdin.read()
@@ -317,6 +319,38 @@ ask_config() {
         fi
     fi
 
+    # Backend du modele de chat : vLLM (NVIDIA) ou llama.cpp (GGUF)
+    local env_llm_backend
+    env_llm_backend=$(get_env LLM_BACKEND)
+    local llm_hint="llamacpp"
+    if [ "$env_llm_backend" = "vllm" ]; then
+        llm_hint="vllm"
+    fi
+    if [ $YES_MODE -eq 1 ]; then
+        if [ "${ENABLE_VLLM:-}" = "1" ] || [ "${ENABLE_VLLM:-}" = "true" ]; then
+            LLM_BACKEND="vllm"
+        elif [ "${ENABLE_VLLM:-}" = "0" ] || [ "${ENABLE_VLLM:-}" = "false" ]; then
+            LLM_BACKEND="llamacpp"
+        else
+            LLM_BACKEND="$env_llm_backend"
+        fi
+    else
+        info "Backend du modele de chat :"
+        info "  vllm     : serveur NVIDIA (MTP, prefix caching, requetes concurrentes) - recommande"
+        info "  llamacpp : llama.cpp sur GGUF, plus sobre en VRAM"
+        read -r -p "Backend (vllm/llamacpp) [${llm_hint}] : " LLM_BACKEND
+        LLM_BACKEND="${LLM_BACKEND:-$llm_hint}"
+        if [[ "${LLM_BACKEND,,}" =~ ^(v|vllm|1|true|oui|yes)$ ]]; then
+            LLM_BACKEND="vllm"
+        else
+            LLM_BACKEND="llamacpp"
+        fi
+    fi
+    if [ "$LLM_BACKEND" = "vllm" ] && [ "$NO_GPU" -eq 1 ]; then
+        warn "Mode --no-gpu : vLLM necessite une carte NVIDIA, retour au backend llama.cpp."
+        LLM_BACKEND="llamacpp"
+    fi
+
     # GPU Tier
     if [ $NO_GPU -eq 1 ]; then
         GPU_TIER="S"
@@ -387,11 +421,21 @@ create_env() {
     set_env LANGFUSE_INIT_USER_EMAIL "$ADMIN_EMAIL"
     set_env GPU_TIER "$GPU_TIER"
     set_env NO_GPU "$NO_GPU"
-    if [ "$COMFYUI_ENABLED" -eq 1 ]; then
-        set_env COMPOSE_PROFILES "comfyui"
+    set_env LLM_BACKEND "$LLM_BACKEND"
+    if [ "$LLM_BACKEND" = "vllm" ]; then
+        set_env LLM_API_BASE "http://vllm:8000/v1"
+        # llama.cpp reste un repli, mais sur CPU : la VRAM revient entiere a vLLM.
+        set_env LLAMA_NGL "0"
     else
-        set_env COMPOSE_PROFILES ""
+        set_env LLM_API_BASE "http://llama-server:8080/v1"
+        set_env LLAMA_NGL "99"
     fi
+    # Profils compose : un seul backend de chat actif, plus ComfyUI si demande.
+    local profiles="$LLM_BACKEND"
+    if [ "$COMFYUI_ENABLED" -eq 1 ]; then
+        profiles="$profiles,comfyui"
+    fi
+    set_env COMPOSE_PROFILES "$profiles"
     COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES)
 
     # Sélection des modèles via download-models.sh --select-only
