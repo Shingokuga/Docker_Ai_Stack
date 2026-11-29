@@ -1198,10 +1198,21 @@ cmd_upgrade() {
     changed=$(git diff --name-only "$old_head" HEAD)
 
     echo "3/6 — images (versions figees dans versions.env) et modeles"
-    if ! "${dc[@]}" pull --quiet --ignore-buildable; then
+    # installation sans GPU : on ne tire et ne (re)demarre que les services qui existent deja
+    # (les images GPU sont lourdes, et certaines n'existent pas pour toutes les architectures)
+    local -a existing=()
+    if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
+        while IFS= read -r line; do [ -n "$line" ] && existing+=("$line"); done < <("${dc[@]}" ps --services -a 2>/dev/null)
+    fi
+    local pull_log
+    pull_log=$(mktemp "${TMPDIR:-/tmp}/stack-pull-XXXXXX")
+    if ! "${dc[@]}" pull --quiet --ignore-buildable "${existing[@]}" >"$pull_log" 2>&1; then
+        tail -8 "$pull_log" >&2
+        rm -f "$pull_log"
         echo "❌ pull des images impossible" >&2
         upgrade_rollback; return 1
     fi
+    rm -f "$pull_log"
     if [ -f download-models.sh ]; then
         bash download-models.sh >/dev/null 2>&1 \
             && echo "    ✅ modeles a jour" \
@@ -1209,11 +1220,6 @@ cmd_upgrade() {
     fi
 
     echo "4/6 — recreation des conteneurs"
-    local -a existing=()
-    if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
-        # installation sans GPU : on ne (re)demarre que ce qui existe deja
-        while IFS= read -r line; do [ -n "$line" ] && existing+=("$line"); done < <("${dc[@]}" ps --services -a 2>/dev/null)
-    fi
     "${dc[@]}" up -d --remove-orphans "${existing[@]}" || { upgrade_rollback; return 1; }
     if printf '%s\n' "$changed" | /usr/bin/grep -qE '^(config|caddy)/'; then
         echo "    configuration modifiee : redemarrage des services pour la prendre en compte"
