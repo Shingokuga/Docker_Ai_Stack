@@ -293,6 +293,7 @@
       ],
       "tools": [
         "whisper_transcription",
+        "whisper_diarization",
         "docling_documents",
         "rustfs_storage",
         "n8n_automation"
