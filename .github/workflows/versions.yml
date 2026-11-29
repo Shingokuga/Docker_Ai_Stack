@@ -1,0 +1,48 @@
+name: Contrôle mensuel des versions
+
+on:
+  schedule:
+    - cron: '23 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  versions:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Contrôle des versions (lecture seule)
+        id: check
+        run: |
+          python3 scripts/check-versions-fast.py --json > /tmp/versions.json
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          data = json.load(open('/tmp/versions.json'))
+          maj = [r for r in data if r['statut'] == 'mise a jour disponible']
+          print('count=' + str(len(maj)))
+          for r in maj:
+              print('ligne=' + r['nom'] + ' : ' + r['actuel'] + ' -> ' + str(r['propose']))
+          PY
+
+      - name: Rapport dans une issue
+        if: steps.check.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITRE="Versions d'images disponibles dans versions.env"
+          CORPS=$(printf '%s\n' "${{ steps.check.outputs.ligne }}")
+          EXISTANT=$(gh issue list --state open --search "$TITRE in:title" --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$EXISTANT" ]; then
+            gh issue comment "$EXISTANT" --body "Mise a jour mensuelle detectee :\n\n\`\`\`\n$CORPS\n\`\`\`"
+          else
+            gh issue create --title "$TITRE" --body "Mise a jour mensuelle detectee :\n\n\`\`\`\n$CORPS\n\`\`\`"
+          fi
+
+      - name: Rapport dans le journal
+        if: always()
+        run: python3 scripts/check-versions-fast.py
