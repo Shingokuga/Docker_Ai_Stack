@@ -38,15 +38,24 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       compare chaque image de `versions.env` aux tags des registres et signale les versions
       plus récentes. Aucun changement appliqué, aucun conteneur touché.
 
-## 6. Modèle principal — Inkling-2-Mini (à faire)
-- [ ] Remplacer le modèle principal (actuellement Qwen3.5-9B, alias `chat`) par **Inkling-2-Mini**
-      (`https://huggingface.co/unsloth/Inkling-2-Mini-GGUF`, licence Apache-2.0, ~2,4 k downloads).
-      Quantifs disponibles : UD-IQ1_M (8,0 Go) … UD-Q4_K_M (16,6 Go) … UD-Q8_K_XL (22,9 Go).
-- [ ] **⚠️ BLOQUANT VÉRIFIÉ** : l'architecture du GGUF est `inkling2_loop`, qui n'existe que dans la
-      PR llama.cpp **#32695 (ouverte, non mergée)** — l'image `ghcr.io/ggml-org/llama.cpp:server-cuda-b11206`
-      utilisée par la stack contient **0 occurrence de « inkling »** dans son binaire `llama-server`.
-      → impossible de le charger en l'état : il faut une image llama.cpp buildée depuis la PR,
-      ou attendre le merge. **Décision à prendre avant de|下载.**
+## 6. Modèle principal — Inkling-2-Mini
+- [x] **Inkling-2-Mini est le modèle principal du backend vLLM** (Kevin, 2026-11-29), pour toute carte dont
+      le budget vLLM (60 % de la VRAM) le permet : dépôt officiel `thinkingmachines/Inkling-2-Mini`
+      (Apache-2.0, non gated, MoE 26B / 3,5B actifs, NVFP4 natif, 20,2 Go, speculator DSpark inclus
+      dans `mtp.safetensors`). Config : `config/vllm/inkling.yaml` (recette officielle
+      https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini) : `--reasoning-parser inkling`,
+      `--tool-call-parser inkling`, `--speculative-config dspark` (7 tokens).
+      Sélection : voir `scripts/vllm_models.py` (Inkling si ça tient, sinon Qwen3.5 9B puis 4B).
+      Inkling a besoin d'environ 40 Go de budget à 32K de contexte x 3 requêtes (estimation prudente),
+      soit une carte d'environ 67 Go ; à 16K de contexte, environ 51 Go de carte.
+- [x] **Image vLLM : nightly figée par empreinte** (`versions.env`, `IMG_VLLM`). Inkling exige vLLM >= 0.35,
+      pas encore publié (dernière release : v0.34.0). À remplacer par `vllm/vllm-openai:v0.35.x` dès sa sortie.
+- [ ] **NON vérifié en exécution** : le service vllm n'a jamais démarré (hôte de test arm64, sans carte).
+      Le nightly exige un pilote NVIDIA qui supporte CUDA 13.x : à contrôler sur le serveur.
+      Cartes vérifiées par Thinking Machines : GB200, B300, GB300, H100, H200, DGX Spark. Les RTX 50xx /
+      RTX PRO (Blackwell grand public, SM120) ne sont PAS dans cette liste.
+- [x] **Côté llama.cpp (GGUF)** : toujours bloqué — l'architecture `inkling2_loop` n'existe que dans la PR
+      llama.cpp #32695 (non mergée). Le repli llama.cpp reste sur le modèle GGUF Qwen existant.
 - [ ] Le modèle principal affiche un mauvais libellé (« OpenRouter », « Claude Sonnet 4 ») dans les
       interfaces : le nom vient du catalogue de l'UI, pas de la stack. Le renommage du modèle
       (`Mon agent principal`) et le changement de modèle ci-dessus règlent le fond du problème.
@@ -150,7 +159,7 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
         calcul poids + cache KV (ctx x requetes) + 1,5 Go d activations.
         5080 (16 Go, budget 9,6) -> 4B-AWQ (4,0 Go, ctx 16384) ;
         5090 (32 Go, budget 19,2) -> 9B-AWQ (9,1 Go, ctx 32768) ;
-        RTX PRO 6000 (96 Go, budget 57,6) -> 35B-A3B-NVFP4 (23,4 Go, ctx 32768, MoE, tetes MTP).
+        RTX PRO 6000 (96 Go, budget 57,6) -> Inkling-2-Mini (20,2 Go, ctx 32768) — voir section 6.
         Tous ont des tetes MTP. SHA-256 par fichier dans `scripts/vllm_models.py`, telecharge par
         `scripts/download-vllm-model.py` (detecte la carte, refuse si rien ne tient).
         **Correction d un defaut de dimensionnement** : les seuils initiaux etaient cales sur la VRAM

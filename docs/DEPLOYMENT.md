@@ -31,9 +31,10 @@ le modèle est donc réduit automatiquement.
 |---|---|---|---|---|
 | RTX 5080 (16 Go) | 9,6 Go | Qwen3.5-4B-AWQ-4bit | 4,0 Go | 16 384 |
 | RTX 5090 (32 Go) | 19,2 Go | Qwen3.5-9B-AWQ-4bit | 9,1 Go | 32 768 |
-| RTX PRO 6000 (96 Go) | 57,6 Go | Qwen3.6-35B-A3B-NVFP4 (MoE, NVFP4 natif, têtes MTP) | 23,4 Go | 32 768 |
+| Carte ≥ ~67 Go (RTX PRO 6000 96 Go…) | ≥ 40 Go | **Inkling-2-Mini** (MoE 26B, NVFP4, Apache-2.0) | 20,2 Go | 32 768 |
 
-Tous ont des têtes MTP. Tous les fichiers sont vérifiés par SHA-256 (`scripts/vllm_models.py`).
+Inkling utilise son speculator DSpark ; les Qwen leurs têtes MTP. Chaque modèle a sa configuration
+de serveur (`config/vllm/inkling.yaml`, `config/vllm/qwen.yaml`). Tous les fichiers sont vérifiés par SHA-256 (`scripts/vllm_models.py`).
 Un modèle déjà téléchargé et valide n'est pas retéléchargé. La révision du dépôt HF est figée
 par modèle : le téléchargement est reproductible.
 

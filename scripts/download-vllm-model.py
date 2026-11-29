@@ -144,6 +144,7 @@ def main():
     ap.add_argument("--ctx", type=int, default=CTX_PAR_DEFAUT, help="longueur de contexte visee")
     ap.add_argument("--seqs", type=int, default=REQUETES_PAR_DEFAUT, help="requetes concurrentes")
     ap.add_argument("--all", action="store_true", help="telecharge tous les modeles (tests)")
+    ap.add_argument("--dry-run", action="store_true", help="indique le modele retenu sans rien telecharger")
     args = ap.parse_args()
 
     data_dir = lire_env("DATA_DIR", "./data")
@@ -173,9 +174,12 @@ def main():
 
     info("Modele retenu : %s (%.1f Go de poids, contexte %d, %d requetes concurrentes)" % (repo, MODELS[repo]["poids_go"], ctx, args.seqs))
     info("VRAM requise : %.1f Go / budget %.1f Go" % (vram_requise_go(repo, ctx, args.seqs), vram * PART_VLLM))
+    if args.dry_run:
+        return 0
     rc = telecharger_modele(repo, data_dir)
     if rc == 0:
         ecrire_env("VLLM_MODEL_DIR", MODELS[repo]["dir"])
+        ecrire_env("VLLM_FAMILY", MODELS[repo]["family"])
         ecrire_env("VLLM_MAX_MODEL_LEN", str(ctx))
         ok("VLLM_MODEL_DIR=%s et VLLM_MAX_MODEL_LEN=%d ecrits dans .env" % (MODELS[repo]["dir"], ctx))
     return rc

@@ -1,0 +1,9 @@
+# vLLM — options propres a Inkling-2-Mini (recette officielle https://recipes.vllm.ai/thinkingmachines/Inkling-2-Mini)
+# Requiert vLLM >= 0.35 (nightly tant que la release n existe pas) : image figee par empreinte dans versions.env.
+#
+# Raisonnement + appels d outils : parseurs "inkling" (les Qwen n ont pas les memes).
+reasoning-parser: inkling
+tool-call-parser: inkling
+enable-auto-tool-choice: true
+# Speculator DSpark livre dans le checkpoint (mtp.safetensors) : remplace le MTP des Qwen.
+speculative-config: '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic"}'

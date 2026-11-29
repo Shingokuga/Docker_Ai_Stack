@@ -334,9 +334,11 @@ services:
 
   # ---------------- vllm (serveur de chat NVIDIA, GPU) ----------------
   # Backend du modele principal quand le profil "vllm" est actif (COMPOSE_PROFILES).
-  # Reprend la configuration de reference : MTP (decodage speculatif), prefix caching,
-  # prefill par blocs, requetes concurrentes, pas de CPU offload.
-  # vLLM reserve VLLM_GPU_MEMORY_UTIL de la VRAM (0.6 par defaut) ; ComfyUI garde le reste.
+  # Les options communes sont ici ; celles qui dependent du modele (parseurs, decodage speculatif)
+  # sont dans config/vllm/<famille>.yaml, la famille etant choisie avec le modele (VLLM_FAMILY) :
+  #   inkling : Inkling-2-Mini (recette officielle, speculator DSpark)
+  #   qwen    : Qwen3.5 (petites cartes, MTP)
+  # vLLM reserve VLLM_GPU_MEMORY_UTIL de la VRAM (0.6) ; ComfyUI garde le reste. Pas de CPU offload.
   vllm:
     image: ${IMG_VLLM:?IMG_VLLM manquant (versions.env)}
     restart: unless-stopped
@@ -349,8 +351,11 @@ services:
       - "8000"
     volumes:
       - ${DATA_DIR:-./data}/models:/models:ro
+      - ./config/vllm:/vllm-config:ro
     command:
-      - /models/${VLLM_MODEL_DIR:-Qwen3.6-35B-A3B-NVFP4}
+      - /models/${VLLM_MODEL_DIR:-Inkling-2-Mini}
+      - --config
+      - /vllm-config/${VLLM_FAMILY:-inkling}.yaml
       - --served-model-name
       - ${LLM_ALIAS:-chat}
       - --host
@@ -359,7 +364,6 @@ services:
       - "8000"
       - --tensor-parallel-size
       - "${VLLM_TENSOR_PARALLEL_SIZE:-1}"
-      - --trust-remote-code
       - --gpu-memory-utilization
       - "${VLLM_GPU_MEMORY_UTIL:-0.6}"
       - --max-model-len
@@ -368,30 +372,13 @@ services:
       - "${VLLM_MAX_NUM_SEQS:-3}"
       - --max-num-batched-tokens
       - "${VLLM_MAX_NUM_BATCHED_TOKENS:-8192}"
-      - --enable-chunked-prefill
-      - --async-scheduling
       - --enable-prefix-caching
-      - --kv-cache-dtype
-      - "${VLLM_KV_CACHE_DTYPE:-fp8}"
-      - --attention-backend
-      - "${VLLM_ATTENTION_BACKEND:-flashinfer}"
-      - --moe-backend
-      - "${VLLM_MOE_BACKEND:-flashinfer}"
-      - --speculative-config
-      - '{"method":"mtp","num_speculative_tokens":${VLLM_MTP_TOKENS:-3},"moe_backend":"triton"}'
-      - --load-format
-      - fastsafetensors
-      - --reasoning-parser
-      - qwen3
-      - --tool-call-parser
-      - qwen3_xml
-      - --enable-auto-tool-choice
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
       interval: 20s
       timeout: 10s
       retries: 15
-      start_period: 300s
+      start_period: 600s
     networks: [ai_net]
     logging: *default-logging
 

@@ -466,8 +466,15 @@ create_env() {
     echo "Domaine : $BASE_DOMAIN"
     echo "Email admin : $ADMIN_EMAIL"
     echo "Palier GPU : $GPU_TIER"
-    echo "Modèle LLM : $LLM_GGUF"
-    echo "Modèle vision : $LLM_MMPROJ"
+    echo "Backend du chat : $LLM_BACKEND"
+    if [ "$LLM_BACKEND" = "vllm" ]; then
+        # vLLM : modèle safetensors choisi selon la carte (budget = 60 % de la VRAM), pas un GGUF.
+        echo "Modèle LLM : $(python3 scripts/download-vllm-model.py --dry-run 2>/dev/null | /usr/bin/grep 'Modele retenu' | /usr/bin/sed 's/^i  Modele retenu : //' || true)"
+        echo "(le GGUF $LLM_GGUF ne sert qu'au repli llama.cpp)"
+    else
+        echo "Modèle LLM : $LLM_GGUF"
+        echo "Modèle vision : $LLM_MMPROJ"
+    fi
     echo "ComfyUI : $([ "$COMFYUI_ENABLED" -eq 1 ] && echo "activé" || echo "désactivé")"
     echo "COMPOSE_PROFILES : $COMPOSE_PROFILES"
     echo "=============================================="

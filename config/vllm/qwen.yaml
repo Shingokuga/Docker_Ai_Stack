@@ -1,0 +1,10 @@
+# vLLM — options propres aux Qwen3.5 (petites cartes : la memoire ne permet pas Inkling)
+reasoning-parser: qwen3
+tool-call-parser: qwen3_xml
+enable-auto-tool-choice: true
+# Cache KV en FP8 : la moitie de memoire du cache.
+kv-cache-dtype: fp8
+enable-chunked-prefill: true
+async-scheduling: true
+# Decodage speculatif MTP (les checkpoints Qwen3.5 embarquent leurs tetes MTP).
+speculative-config: '{"method":"mtp","num_speculative_tokens":3}'
