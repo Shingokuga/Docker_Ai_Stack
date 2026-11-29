@@ -305,10 +305,15 @@ def main():
         # que de laisser l installation trainer.
         embeddings_ok = probe_embeddings(env)
         if not embeddings_ok:
-            warn("Service d embeddings indisponible : les bases de connaissances ne peuvent pas etre indexees. L agent est cree sans elles ; relancez ./stack agents quand le service embeddings est demarre.")
+            warn("Service d embeddings indisponible : pas de (re)indexation des bases de connaissances. Les bases deja existantes restent rattachees a l agent ; relancez ./stack agents quand le service embeddings est demarre.")
         for kid in agent.get("knowledge", []):
             if not embeddings_ok:
-                break
+                # on ne peut pas indexer, mais on ne DETACHE jamais une base deja rattachee
+                # (sinon une panne passagere des embeddings pendant une mise a jour viderait les agents)
+                existant = find_kb(api, kb_defs[kid]["name"])
+                if existant:
+                    kb_ids[kid] = existant
+                continue
             kb = kb_defs[kid]
             docs = kb_documents(skills_dir, [s for s in index if s["kb"] == kb["kb"]])
             if args.no_knowledge:
