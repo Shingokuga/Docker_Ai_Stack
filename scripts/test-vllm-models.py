@@ -14,6 +14,7 @@ from vllm_models import MODELS, choisir, vram_requise_go
 # 2 * kv_heads * head_dim * (couches a attention complete uniquement) : ces modeles sont
 # hybrides (Gated DeltaNet), une couche sur N porte tout le cache KV.
 KV_ATTENDU = {
+    "nvidia/Qwen3.8-Flash-Next-FP4-Local": 12,
     "nvidia/Qwen3.8-27B-NVFP4-QAD": 32,
     "thinkingmachines/Inkling-2-Mini": 48,
     "cyankiwi/Qwen3.5-9B-AWQ-4bit": 16,
@@ -26,6 +27,7 @@ CASES = [
     (32768, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 5090, 32 Go
     (59599, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 60 Go
     (98304, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX PRO 6000, 96 Go
+    (98304, False, 'Qwen3.8-Flash-Next-FP4-Local'),  # RTX PRO 6000 sans ComfyUI : Flash-Next
 ]
 
 
@@ -38,7 +40,7 @@ def main():
             echecs += 1
     for mio, comfyui, attendu in CASES:
         vram = mio * 1048576 / 1e9
-        repo, ctx, part = choisir(vram, 32768, 3, comfyui)
+        repo, ctx, part = choisir(vram, 32768, 3, comfyui, arch='amd64')
         obtenu = MODELS[repo]['dir'] if repo else None
         if obtenu != attendu:
             print('ECHEC selection %d Mio (comfyui=%s) : %s attendu, %s obtenu' % (mio, comfyui, attendu, obtenu))

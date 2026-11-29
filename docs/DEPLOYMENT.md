@@ -27,14 +27,22 @@ le calcul compte les poids, le cache KV (longueur de contexte × requêtes concu
 ~1,5 Go d'activations. Sur une 5080, 9,6 Go de budget ne suffisent pas pour le 9B :
 le modèle est donc réduit automatiquement.
 
-| Carte | Budget vLLM | Modèle retenu | Poids | Contexte |
-|---|---|---|---|---|
-| RTX 5080 (16 Go) | 9,6 Go | Qwen3.5-4B-AWQ-4bit | 4,0 Go | 16 384 |
-| RTX 5090 (32 Go) | 19,2 Go | Qwen3.5-9B-AWQ-4bit | 9,1 Go | 32 768 |
-| Carte ≥ ~67 Go (RTX PRO 6000 96 Go…) | ≥ 40 Go | **Inkling-2-Mini** (MoE 26B, NVFP4, Apache-2.0) | 20,2 Go | 32 768 |
+| Carte | VRAM | Budget vLLM | Modèle retenu | Poids | Contexte |
+|---|---|---|---|---|---|
+| RTX 5080 | 17,2 Go | 10,3 Go | Qwen3.5-4B-AWQ-4bit | 4,0 Go | 32 768 |
+| RTX 5090 | 34,4 Go | 20,6 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
+| RTX 6000D | 62,5 Go | 37,5 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
+| RTX PRO 6000, sans ComfyUI | 103 Go | 100,4 Go | **Qwen3.8-Flash-Next-FP4-Local** (MoE 512 experts, PLE en RAM) | 102,2 Go | 32 768 |
+| RTX PRO 6000, avec ComfyUI | 103 Go | 61,8 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
+
+**Qwen3.8-Flash-Next-FP4-Local** exige 97,5 % de la carte : il ne partage pas la carte avec ComfyUI
+et tourne dans le conteneur communautaire `ghcr.io/local-inference-lab/vllm` (**amd64 uniquement**,
+CUDA 13.4, kernels B12x / sm_120a). Avec ComfyUI activé, la sélection revient à Qwen3.8-27B-NVFP4-QAD
+à 0,6 / 0,4.
 
 Inkling utilise son speculator DSpark ; les Qwen leurs têtes MTP. Chaque modèle a sa configuration
-de serveur (`config/vllm/inkling.yaml`, `config/vllm/qwen.yaml`). Tous les fichiers sont vérifiés par SHA-256 (`scripts/vllm_models.py`).
+de serveur (`config/vllm/*.yaml`). Tous les fichiers sont vérifiés par SHA-256 (`scripts/vllm_models.py`,
+valeurs de cache KV mesurées sur les `config.json`).
 Un modèle déjà téléchargé et valide n'est pas retéléchargé. La révision du dépôt HF est figée
 par modèle : le téléchargement est reproductible.
 

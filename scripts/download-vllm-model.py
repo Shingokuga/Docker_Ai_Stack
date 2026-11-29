@@ -24,6 +24,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vllm_models import MODELS, choisir, vram_requise_go
 
+
+def arch_machine():
+    # Architecture de la machine cliente : le conteneur b12x (Flash-Next) est amd64 uniquement.
+    import platform
+    m = platform.machine().lower()
+    return "amd64" if m in ("x86_64", "amd64") else ("arm64" if m in ("aarch64", "arm64") else m)
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CTX_PAR_DEFAUT = 32768
 REQUETES_PAR_DEFAUT = 3
@@ -200,7 +207,9 @@ def main():
     comfyui = True if args.comfyui else (False if args.no_comfyui else comfyui_actif())
 
     info("VRAM : %.1f Go, ComfyUI %s" % (vram, "actif" if comfyui else "absent"))
-    repo, ctx, part = choisir(vram, args.ctx, args.seqs, comfyui)
+    arch = arch_machine()
+    repo, ctx, part = choisir(vram, args.ctx, args.seqs, comfyui, arch=arch)
+    info("Architecture : %s" % arch)
     if not repo:
         err("Aucun modele ne tient sur %.1f Go de VRAM%s." % (vram, " (ComfyUI actif : vLLM n a que 60 %)" if comfyui else ""))
         err("Le backend vLLM n est pas possible sur cette carte : utilisez llama.cpp (--no-gpu).")
