@@ -1213,7 +1213,9 @@ cmd_upgrade() {
         upgrade_rollback; return 1
     fi
     rm -f "$pull_log"
-    if [ -f download-models.sh ]; then
+    if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
+        echo "    mode sans GPU : aucun telechargement de modele (comme a l'installation)"
+    elif [ -f download-models.sh ]; then
         bash download-models.sh >/dev/null 2>&1 \
             && echo "    ✅ modeles a jour" \
             || echo "    ⚠️  telechargement de modeles incomplet : relancez ./stack upgrade (il reprend)"
