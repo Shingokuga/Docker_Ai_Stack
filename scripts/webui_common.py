@@ -137,6 +137,28 @@ def probe(service, chemin="/health", delai=4):
         return False
 
 
+def probe_embeddings(env, delai=25):
+    """Le service d embeddings (LiteLLM -> bge-m3) repond-il vraiment ?
+
+    C est par la que passent les embeddings du RAG. Sans lui, indexer une base de connaissances
+    echoue fichier par fichier, chaque echec attendant le timeout du service. On interroge donc
+    la vraie chaine AVANT d indexer, pour dire clairement ce qui manque."""
+    ip = container_ip("litellm")
+    if not ip:
+        return False
+    cle = env.get("LITELLM_MASTER_KEY", "")
+    corps = json.dumps({"model": env.get("RAG_EMBEDDING_MODEL", "bge-m3"), "input": "test"}).encode()
+    req = urllib.request.Request(
+        "http://" + ip + ":4000/v1/embeddings", data=corps, method="POST",
+        headers={"Content-Type": "application/json", "Authorization": "Bearer " + cle},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=delai) as r:
+            return r.status == 200
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+
+
 def items(reponse):
     """Les listes d'Open WebUI sont soit un tableau, soit {items: [...]} / {data: [...]}."""
     if isinstance(reponse, list):

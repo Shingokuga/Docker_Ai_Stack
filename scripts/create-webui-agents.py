@@ -25,7 +25,7 @@ import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from webui_common import (GRANT_ALL_READ, ROOT, connect, err, info, items, ok, probe, read_env, warn)  # noqa: E402
+from webui_common import (GRANT_ALL_READ, ROOT, connect, err, info, items, ok, probe, probe_embeddings, read_env, warn)  # noqa: E402
 
 AGENTS_DIR = os.path.join(ROOT, "openwebui-agents")
 ICON_SVG = (
@@ -300,7 +300,15 @@ def main():
         index = load_json(os.path.join(agent_dir, "skills.json"))["skills"]
 
         kb_ids = {}
+        # Sans service d embeddings, indexer une base echoue fichier par fichier (chaque echec attend
+        # le timeout). On le verifie une fois pour toutes et on cree l agent sans ses bases plutot
+        # que de laisser l installation trainer.
+        embeddings_ok = probe_embeddings(env)
+        if not embeddings_ok:
+            warn("Service d embeddings indisponible : les bases de connaissances ne peuvent pas etre indexees. L agent est cree sans elles ; relancez ./stack agents quand le service embeddings est demarre.")
         for kid in agent.get("knowledge", []):
+            if not embeddings_ok:
+                break
             kb = kb_defs[kid]
             docs = kb_documents(skills_dir, [s for s in index if s["kb"] == kb["kb"]])
             if args.no_knowledge:
