@@ -467,6 +467,12 @@ main() {
         exit $?
     fi
 
+    # Mode --diarization-only : seulement le modele de diarisation (CPU, sans token HF)
+    if [ "${1:-}" = "--diarization-only" ]; then
+        download_diarization_model "$data_dir"
+        exit $?
+    fi
+
     # Mode --rag-only : seulement embeddings + reranker (CPU, utile aussi sans GPU)
     if [ "${1:-}" = "--rag-only" ]; then
         download_rag_models "$data_dir"
