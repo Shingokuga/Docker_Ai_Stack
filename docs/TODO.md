@@ -103,17 +103,37 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       + `.github/workflows/versions.yml` (cron le 1er du mois, ouvre une issue).
 
 ## 11. Restes — a faire
-- [ ] **Limite assumée du mode `--no-gpu`** : le service d'embeddings (`bge-embed`) et le reranker sont
-      réservés au GPU, et le modèle de chat aussi. Sur une machine sans GPU, les agents sont bien crees
-      (prompt, skills, suggestions) mais **leurs bases de connaissances restent vides** et il n'y a pas de
-      modèle de chat local. La creation le signale clairement au lieu de ramer. A trancher : soit le client
-      a un GPU (stack complete, c'est le cas vise), soit il faut une voie CPU pour le chat ET les embeddings
-      (llama.cpp existe en image CPU : `ghcr.io/ggml-org/llama.cpp:server`).
-- [ ] **Modele de diarisation** : le nouveau modele HF n'est pas encore branche. La plomberie est prete
-      (l'outil de transcription renvoie des segments horodates et le champ `speaker` quand le service
-      le fournit) ; il reste a declarer le service et le modele.
+- [x] **Mode `--no-gpu`** : plus de limite de ce cote. Seuls `llama-server` (LLM principal) et `comfyui`
+      reservent le GPU ; embeddings, reranker, Whisper, Kokoro, Docling et Ollama tournent sur CPU.
+      Sans GPU il manque seulement le modele de chat local (a voir : voie CPU pour le chat).
+- [ ] **Diarisation : NON BRANCHEE.** Speaches (Whisper) ne fait pas de diarisation (mesure : 0 champ `speaker`
+      dans la reponse). Il existe l outil Open WebUI `whisper_diarization`, `HUGGING_FACE_TOKEN` et un message
+      dans `download-models.sh`, mais aucun service pyannote. Le modele `pyannote/speaker-diarization-3.1` est
+      gated (token HF + acceptation des conditions). A faire : un service pyannote CPU dedie.
 - [x] **Directeur Artistique chez les clients** : passe en ensembles `owner` + `clients` (decision Kevin,
       les clients sont livres avec du materiel GPU ; seule la generation d'image passe par ComfyUI/GPU,
       le reste - HyperFrames, ffmpeg - tourne sur CPU).
 - [ ] **Modele principal Inkling-2-Mini** : toujours bloque (voir section 6).
 - [ ] **Generation d'image NVFP4** : a tester sur une machine x86_64 avec carte Blackwell.
+
+## 12. Passage au CPU, ./stack upgrade et dimensionnement (2026-11-29)
+- [x] **GPU reserve au LLM principal et a ComfyUI** (decision Kevin). Images CPU figees dans `versions.env`
+      (amd64 + arm64) : `IMG_LLAMA_CPU` (embeddings + reranker), docling-serve-cpu, kokoro-fastapi-cpu, speaches `-cpu`.
+- [x] **`./stack upgrade`** : mise a jour d une installation en un geste (git ff-only, nouvelles variables `.env`,
+      pull des images figees, recreation, test de sante, outils + agents), **rollback automatique** si le test
+      echoue, controle d espace disque (10 Go, `STACK_UPGRADE_MIN_GB`), nettoyage des anciennes images.
+      `--check` simule sans rien modifier. Valide en VM (saut de version complet). Defauts trouves et corriges
+      pendant les essais : pull des images GPU en --no-gpu, modele de chat telecharge a tort, tests HTTP sans
+      reprise, disque plein, rollback silencieux, bases de connaissances detachees si embeddings en panne.
+- [x] Mesures CPU (VM arm64, 4 vCPU) : Kokoro ~4x temps reel (9,3 s d audio en 2,2 s) ; Whisper large-v3
+      transcrit exactement la phrase test, 14,8 s pour 9,3 s d audio une fois charge (~1,6x plus lent que le
+      temps reel) ; Whisper occupe jusqu a ~6,6 Go de RAM une fois charge.
+- [ ] **Dimensionnement RAM** : une VM de 8 Go ne tient pas la stack avec les services CPU (OOM kernel sur
+      Whisper et LiteLLM). Mesure au repos : LiteLLM 1,0 Go, Langfuse worker 0,9, Docling 0,8, Open WebUI 0,7,
+      ClickHouse 0,7, BGE x2 ~0,9, n8n x2 0,6, + Whisper (jusqu a 6,6) + Kokoro (1,5 a 2). A trancher : RAM
+      minimale vendue (>= 32 Go conseille) et `mem_limit` par service pour qu un service ne prive pas les autres.
+- [ ] **LLM principal en vLLM** (au lieu de llama.cpp) : en discussion. Image officielle `vllm/vllm-openai` figee,
+      MTP, 3 requetes concurrentes, pas de CPU offload, `--gpu-memory-utilization` partage avec ComfyUI.
+      Cartes visees : RTX 5080 / 5090 / RTX Pro (Blackwell, NVFP4 natif).
+- [ ] **Indexation des bases de connaissances sur CPU** : non mesuree (VM trop petite pour tenir indexation + services).
+
