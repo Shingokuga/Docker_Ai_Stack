@@ -8,10 +8,13 @@
 | **Directeur Artistique** | owner | Images : prompts structurés, cohérence de marque, génération locale, livraison image + prompt |
 | **Automatisation n8n** | clients | Workflows n8n : JSON complet, gestion d'erreur, idempotence, diagnostic des exécutions en échec |
 | **Compte rendu de réunion** | clients | Transcription puis compte rendu structuré : date et participants, décisions, actions, questions ouvertes |
+| **Commercial** | clients | Prospection et vente : discovery, qualification MEDDPICC, offre, proposition, outbound par signal, pipeline, expansion de compte |
+| **Marketing** | clients | Visibilité et demande qualifiée : SEO, contenu, LinkedIn, e-mailing, social, citations par l'IA |
+| **Juridique & Conformité** | clients | Contrats clause par clause, RGPD, intake client, conformité |
 
 Tous reposent sur le **modèle de chat de la stack** (`chat`), avec leur prompt système, **3 suggestions**, leurs bases de connaissances, leurs skills et leurs outils.
 
-> **Quatre agents** sont conçoit des vidéos programmatiques (HyperFrames ou Remotion).
+> **Sept agents** au total. Les trois agents métier (Commercial, Marketing, Juridique) sont **en anglais** : les skills d'origine viennent du dépôt GitHub « agency agents » et l'anglais est plus efficace pour le modèle. Leurs prompts demandent malgré tout de **répondre en français**.
 
 Tout vit dans un script à part, relançable et modifiable sans réinstaller : **`./stack agents`**.
 
@@ -19,10 +22,10 @@ Tout vit dans un script à part, relançable et modifiable sans réinstaller : *
 
 | Brique | Contenu | Où c'est stocké |
 |---|---|---|
-| **6 bases de connaissances** | Vidéo · Remotion (101 doc.), Vidéo · HyperFrames (100), Vidéo · Son, montage et livraison (3), Direction artistique & images (5), Automatisation n8n (3), Comptes rendus de réunion (1) | **Qdrant** (embeddings BGE-M3, via LiteLLM) |
-| **37 skills** | 28 méthodes du Video Director + 2 écrites pour la stack (`plan-sonore`, `livraison-qa`) + 5 de direction artistique + 1 n8n + 1 compte rendu | Open WebUI (Skills) |
+| **9 bases de connaissances** | 244 documents au total : Vidéo · Remotion (101), Vidéo · HyperFrames (100), Vidéo · Son, montage et livraison (3), Direction artistique & images (5), Automatisation n8n (3), Comptes rendus de réunion (1), Commercial & vente (8), Marketing & contenu (19), Juridique & conformité (4) | **Qdrant** (embeddings BGE-M3, via LiteLLM) |
+| **58 skills** | 28 méthodes du Video Director + 2 écrites pour la stack (`plan-sonore`, `livraison-qa`) + 5 de direction artistique + 1 n8n + 1 compte rendu + 21 métier (commercial, marketing, juridique) | Open WebUI (Skills) |
 | **1 outil** | `video_preflight` : contrôle statique d'une composition HyperFrames et d'un storyboard | Open WebUI (Tools) |
-| **4 modèles** | « Video Director », « Directeur Artistique », « Automatisation n8n », « Compte rendu de réunion » | Open WebUI (Models) |
+| **7 modèles** | « Video Director », « Directeur Artistique », « Automatisation n8n », « Compte rendu de réunion », « Commercial », « Marketing », « Juridique & Conformité » | Open WebUI (Models) |
 
 Le modèle reçoit aussi, **s'ils tournent**, les outils de la stack : recherche web, génération d'images (ComfyUI), voix (Kokoro), transcription (Whisper), lecture de documents (Docling), stockage de fichiers.
 
