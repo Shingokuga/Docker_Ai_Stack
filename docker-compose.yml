@@ -136,14 +136,19 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       OLLAMA_HOST: http://ollama:11434
-      EMBED_MODEL: ${EMBED_MODEL:?EMBED_MODEL manquant}
+      EMBED_MODEL: ${EMBED_MODEL:-}
       DECISION_MODEL: ${DECISION_MODEL:?DECISION_MODEL manquant}
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
         set -e
-        echo "Pull $$EMBED_MODEL"
-        ollama pull "$$EMBED_MODEL"
+        # EMBED_MODEL est vide par defaut : le RAG utilise bge-m3 (service bge-embed),
+        # pas Ollama. Renseigner une valeur uniquement pour un deploiement existant
+        # dont la collection Qdrant a ete indexee en 768d (embeddinggemma).
+        if [ -n "$$EMBED_MODEL" ]; then
+          echo "Pull $$EMBED_MODEL"
+          ollama pull "$$EMBED_MODEL"
+        fi
         echo "Pull $$DECISION_MODEL"
         ollama pull "$$DECISION_MODEL"
         echo "ollama-init OK"
@@ -304,7 +309,9 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       # Variables lues par config.yaml (os.environ/...)
       LLM_ALIAS: ${LLM_ALIAS:-chat}
-      EMBED_MODEL: ${EMBED_MODEL:?EMBED_MODEL manquant}
+      # EMBED_MODEL n est plus utilise par la config (alias embeddinggemma retire) ;
+      # conserve pour compatibilite avec les deploiements existants.
+      EMBED_MODEL: ${EMBED_MODEL:-}
       LANGFUSE_HOST: http://langfuse-web:3000
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY}
@@ -364,7 +371,7 @@ services:
       RAG_EMBEDDING_ENGINE: openai
       RAG_OPENAI_API_BASE_URL: http://litellm:4000/v1
       RAG_OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
-      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-embeddinggemma}
+      RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-bge-m3}
       # Reranker : "external" = appel HTTP direct vers bge-rerank (llama.cpp).
       # ENABLE_RAG_HYBRID_SEARCH=true est requis pour que le reranker soit appliqué (Open WebUI v0.12.5).
       ENABLE_RAG_HYBRID_SEARCH: ${ENABLE_RAG_HYBRID_SEARCH:-false}

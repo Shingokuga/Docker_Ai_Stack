@@ -25,6 +25,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
     exit 1
 fi
 
+ok()   { echo "✅ $*"; }
+warn() { echo "⚠️  $*" >&2; }
+err()  { echo "❌ $*" >&2; }
+
 get_env() {
     grep "^$1=" "$ENV_FILE" | cut -d= -f2- | head -1 || true
 }
@@ -165,4 +169,77 @@ final=$(exec_cmd GET "$token" "" "http://localhost:8080/api/v1/configs/tool_serv
 echo "Connexions MCP configurées:"
 echo "$final" | jq -r '.TOOL_SERVER_CONNECTIONS[] | "\(.info.id): \(.info.name) (enable: \(.config.enable))"' 2>/dev/null || true
 
-echo "Configuration terminée."
+
+# -------------------------------------------------------
+# Modèles : renommage du modèle principal + masquage des embeddings
+# -------------------------------------------------------
+# Open WebUI liste les modèles de base fournis par LiteLLM (/api/models/base).
+# Pour renommer « chat » en « Mon agent principal » et cacher les modèles
+# d'embeddings du sélecteur, on crée des modèles « workspace » qui portent
+# le même id : ils remplacent l'entrée de base dans le sélecteur, et
+# is_active=false les retire de la liste.
+MAIN_MODEL_NAME="${WEBUI_MAIN_MODEL_NAME:-Mon agent principal}"
+
+# Etat d activation d un modèle workspace : "true", "false" ou "absent"
+# Etat d activation d un modele workspace : "true", "false" ou "absent"
+# (jq : l operateur // renvoie la valeur de droite quand celle de gauche vaut false)
+model_active() {
+    local list v
+    list=$(exec_cmd GET "$token" "" "http://localhost:8080/api/v1/models/all")
+    list=$(echo "$list" | jq -c 'if type == "object" and (.data | type) == "array" then .data elif type == "array" then . else [] end' 2>/dev/null || echo '[]')
+    v=$(echo "$list" | jq -r --arg i "$1" '(map(select(.id == $i)) | .[0].is_active) | if . == null then "absent" else tostring end' 2>/dev/null)
+    [ -z "$v" ] && v="absent"
+    echo "$v"
+}
+
+configure_models() {
+    local base base_list name mid body resp cur hid
+    base=$(exec_cmd GET "$token" "" "http://localhost:8080/api/models/base")
+    base_list=$(echo "$base" | jq -c 'if type == "object" and (.data | type) == "array" then .data elif type == "array" then . else [] end' 2>/dev/null || echo '[]')
+    if [ "$base_list" = "[]" ]; then
+        warn "Liste des modeles de base illisible : renommage ignore"
+        return 0
+    fi
+
+    # 1. Renommage du modele principal
+    name=$(echo "$base_list" | jq -r --arg n "$MAIN_MODEL_NAME" '(map(select(.id == $n)) | .[0].name) // $n' 2>/dev/null)
+    [ -z "$name" ] && name="$MAIN_MODEL_NAME"
+
+    mid=$(model_active "chat")
+    if [ "$mid" != "absent" ]; then
+        body=$(jq -n --arg id "chat" --arg name "$name" '{id: $id, name: $name, meta: {}, params: {}}')
+        resp=$(exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/models/model/update")
+    else
+        body=$(jq -n --arg id "chat" --arg name "$name" '{id: $id, name: $name, meta: {}, params: {}}')
+        resp=$(exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/models/create")
+    fi
+    if echo "$resp" | jq -e 'type == "object" and has("id")' >/dev/null 2>&1; then
+        ok "Modele principal renomme : « $name »"
+    else
+        warn "Renommage du modele principal non abouti"
+    fi
+
+    # 2. Masquage des modeles d embeddings (ce ne sont pas des modeles de chat)
+    for hid in $(echo "$base_list" | jq -r '.[] | select(.id != "chat") | .id' 2>/dev/null); do
+        cur=$(model_active "$hid")
+        if [ "$cur" = "absent" ]; then
+            body=$(jq -n --arg id "$hid" '{id: $id, name: $id, meta: {}, params: {}}')
+            exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/models/create" >/dev/null
+            cur=$(model_active "$hid")
+        fi
+        if [ "$cur" != "false" ]; then
+            exec_cmd POST "$token" "" "http://localhost:8080/api/v1/models/model/toggle?id=$hid" >/dev/null
+        fi
+        cur=$(model_active "$hid")
+        if [ "$cur" = "false" ]; then
+            ok "Modele d embeddings masque dans le selecteur : $hid"
+        else
+            warn "Masquage du modele $hid non confirme (is_active=$cur)"
+        fi
+    done
+}
+
+echo "Configuration des modeles (renommage + masquage)..."
+configure_models
+
+echo "Configuration terminee."

@@ -1,6 +1,6 @@
 # ============================================================
 # LiteLLM — passerelle OpenAI-compatible (monté en /app/config.yaml, lecture seule)
-# Modèles exposés: chat (llama-server), embeddinggemma (Ollama).
+# Modèles exposés : chat (llama-server), bge-m3 (embeddings RAG), bge-reranker-v2-m3 (rerank).
 # Les clés/secrets viennent de l'environnement du conteneur (os.environ/...), jamais en dur ici.
 # Callback Langfuse: LANGFUSE_HOST / LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY (voir docker-compose.yml).
 # ============================================================
@@ -12,20 +12,35 @@ model_list:
       api_base: http://llama-server:8080/v1
       api_key: none
 
-  # Embeddings (768d) — ne JAMAIS changer de modèle après déploiement client
-  - model_name: embeddinggemma
-    litellm_params:
-      model: ollama/embeddinggemma-2:latest
-      api_base: http://ollama:11434
-
   # Embeddings multilingues BGE-M3 (1024 dims, llama.cpp) — passthrough OpenAI-compatible.
-  # Remplace embeddinggemma pour les nouveaux déploiements (la dimension Qdrant est figée
-  # à la création de la collection : ne pas changer après indexation).
+  # Modèle d'embeddings du RAG : la dimension Qdrant est figée à la création de la
+  # collection, ne JAMAIS changer ce modèle après avoir indexé des documents.
   - model_name: bge-m3
     litellm_params:
       model: openai/bge-m3
       api_base: http://bge-embed:8080/v1
       api_key: none
+
+  # Reranker BGE-reranker-v2-m3 (llama.cpp, endpoint /v1/rerank).
+  # Le fournisseur jina_ai de LiteLLM poste sur /v1/rerank avec le payload
+  # {model, query, documents} et lit {results:[{index, relevance_score}]} :
+  # c'est exactement le contrat de llama.cpp (vérifié).
+  # (cohere/ posterait sur /v2/rerank : incompatible avec llama.cpp.)
+  - model_name: bge-reranker-v2-m3
+    litellm_params:
+      model: jina_ai/bge-reranker-v2-m3
+      api_base: http://bge-rerank:8080
+      api_key: none
+
+  # ---- embeddinggemma (768d, Ollama) — déploiements EXISTANTS uniquement ----
+  # Retiré par défaut : le RAG utilise bge-m3 (1024d) + bge-rerank.
+  # Un déploiement dont la collection Qdrant a été indexée en 768d a besoin de cet
+  # alias : décommenter le bloc ci-dessous ET remettre EMBED_MODEL=embeddinggemma-2:latest
+  # dans .env (la dimension Qdrant est figée à la création de la collection).
+  # - model_name: embeddinggemma
+  #   litellm_params:
+  #     model: ollama/embeddinggemma-2:latest
+  #     api_base: http://ollama:11434
 
   # ---- Exemple COMMENTÉ: provider cloud (décommenter, ajouter la clé dans .env + environment: de litellm) ----
   # - model_name: cloud-chat
