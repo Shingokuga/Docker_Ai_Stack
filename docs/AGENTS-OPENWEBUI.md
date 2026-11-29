@@ -5,7 +5,7 @@
 | Agent | Ensemble | Ce qu'il fait |
 |---|---|---|
 | **Video Director** | owner, clients | Vidéos programmatiques (HyperFrames / Remotion) : brief, storyboard, composition, plan sonore, contrôle, livraison |
-| **Directeur Artistique** | owner | Images : prompts structurés, cohérence de marque, génération locale, livraison image + prompt |
+| **Directeur Artistique** | owner + clients | Images : prompts structurés, cohérence de marque, génération locale, livraison image + prompt |
 | **Automatisation n8n** | clients | Workflows n8n : JSON complet, gestion d'erreur, idempotence, diagnostic des exécutions en échec |
 | **Compte rendu de réunion** | clients | Transcription puis compte rendu structuré : date et participants, décisions, actions, questions ouvertes |
 | **Commercial** | clients | Prospection et vente : discovery, qualification MEDDPICC, offre, proposition, outbound par signal, pipeline, expansion de compte |

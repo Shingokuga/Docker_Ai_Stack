@@ -183,7 +183,8 @@
         "open-webui"
       ],
       "sets": [
-        "owner"
+        "owner",
+        "clients"
       ],
       "description": "Conçoit et produit les images d'un projet : prompts d'image structures, coherence de marque, generation locale, livraison image + prompt.",
       "prompt": "prompt.md",

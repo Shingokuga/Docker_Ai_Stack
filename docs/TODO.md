@@ -63,7 +63,7 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
 ## 8. Agents Open WebUI (1er deploiement client) — FAIT
 - [x] **7 agents prets a l'emploi** dans le selecteur de modeles d'Open WebUI, tous sur le modele de chat
       de la stack, avec prompt systeme, 3 suggestions, bases de connaissances, skills et outils :
-      *Video Director* (owner+clients), *Directeur Artistique* (owner), *Automatisation n8n* (clients),
+      *Video Director* (owner+clients), *Directeur Artistique* (owner+clients), *Automatisation n8n* (clients),
       *Compte rendu de reunion* (clients), et les trois metiers **en anglais** (skills d origine du depot
       GitHub « agency agents ») : *Commercial*, *Marketing*, *Juridique & Conformite* (clients).
       Leurs prompts demandent malgre tout de repondre en francais.
@@ -112,7 +112,8 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
 - [ ] **Modele de diarisation** : le nouveau modele HF n'est pas encore branche. La plomberie est prete
       (l'outil de transcription renvoie des segments horodates et le champ `speaker` quand le service
       le fournit) ; il reste a declarer le service et le modele.
-- [ ] **Directeur Artistique chez les clients** : il est en ensemble `owner` (sa generation d'images
-      suppose ComfyUI, donc une carte graphique). A basculer si les clients doivent l'avoir.
+- [x] **Directeur Artistique chez les clients** : passe en ensembles `owner` + `clients` (decision Kevin,
+      les clients sont livres avec du materiel GPU ; seule la generation d'image passe par ComfyUI/GPU,
+      le reste - HyperFrames, ffmpeg - tourne sur CPU).
 - [ ] **Modele principal Inkling-2-Mini** : toujours bloque (voir section 6).
 - [ ] **Generation d'image NVFP4** : a tester sur une machine x86_64 avec carte Blackwell.
