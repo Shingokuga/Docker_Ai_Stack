@@ -52,6 +52,23 @@ oriente vers `llama.cpp`.
 Changer de backend après coup : éditer `LLM_BACKEND` et `LLM_API_BASE` dans `.env`, puis
 `./stack up -d`. `docker-compose.yml` n'est jamais à modifier (il bloque `./stack upgrade`).
 
+## Réinstaller proprement (tout supprimer)
+
+Les conteneurs (ClickHouse, Redis, Open WebUI…) laissent des fichiers **root** dans `data/` : un
+`rm -rf` fait par l’utilisateur échoue alors sur ces fichiers. La commande prévue pour ça :
+
+```bash
+./stack clean --all      # arrête tout, supprime volumes + data/ + le dépôt
+```
+
+Si `sudo` n’est pas disponible, le reste peut se faire à la main :
+
+```bash
+docker compose --env-file versions.env --env-file .env \
+  --profile comfyui --profile llamacpp --profile vllm --profile vllm-b12x down -v --remove-orphans
+sudo rm -rf ~/Docker_stack_universelle
+```
+
 ## Prérequis système
 
 | Ressource | Minimum | Recommandé | Notes |

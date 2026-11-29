@@ -1370,6 +1370,46 @@ ensure_chat_profile() {
     echo "    ✅ Profil du backend de chat ajoute : $backend (COMPOSE_PROFILES=$(env_file_value .env COMPOSE_PROFILES || echo ""))"
 }
 
+# Nettoyage complet de l installation (conteneurs, volumes, donnees, depot).
+# Les conteneurs (ClickHouse, Redis, Open WebUI...) creent des fichiers root dans data/ :
+# sans chown, un « rm -rf » utilisateur echoue. On retablit les droits d abord.
+cmd_clean() {
+    local tout=0
+    [ "${1:-}" = "--all" ] && tout=1
+    echo "🧹 Nettoyage de la stack"
+    local p
+    for p in llamacpp vllm vllm-b12x comfyui; do
+        docker compose --env-file versions.env --env-file .env --profile "$p" stop >/dev/null 2>&1 || true
+    done
+    docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm --profile vllm-b12x --profile comfyui down -v --remove-orphans >/dev/null 2>&1 || true
+    echo "   ✅ conteneurs arretes, volumes supprimes"
+    if [ -d data ]; then
+        if find data ! -user "$(id -un)" 2>/dev/null | head -1 | grep -q .; then
+            if sudo -n true 2>/dev/null; then
+                sudo chown -R "$(id -u):$(id -g)" data 2>/dev/null || true
+                echo "   ✅ droits de data/ retablis (les conteneurs les avaient laisses en root)"
+            else
+                echo "   ⚠️  sudo indisponible : les fichiers root de data/ ne peuvent pas etre supprimes"
+                echo "       → sudo rm -rf $(pwd)/data"
+                return 1
+            fi
+        fi
+        rm -rf data
+        echo "   ✅ data/ supprime"
+    fi
+    if [ "$tout" -eq 1 ]; then
+        local racine
+        racine="$(pwd)"
+        echo "   ✅ suppression du depot ($racine)"
+        # bash lit le script au fur et a mesure : on le supprime apres la sortie du script.
+        ( sleep 1; rm -rf "$racine" ) >/dev/null 2>&1 &
+        disown 2>/dev/null || true
+    else
+        echo "   ✅ depot conserve (ajoutez --all pour le supprimer aussi)"
+    fi
+    return 0
+}
+
 # Routage des sous-commandes propres au script (doctor est traité plus haut).
 case "${1:-}" in
     versions)
@@ -1389,6 +1429,11 @@ case "${1:-}" in
     modele-image|image-model)
         shift
         cmd_image_model "$@"
+        exit $?
+        ;;
+    clean|nettoyer|desinstaller)
+        shift
+        cmd_clean "$@"
         exit $?
         ;;
     certificat|trust-cert)
