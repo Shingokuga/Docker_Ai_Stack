@@ -1,0 +1,67 @@
+{
+  "skills": [
+    {
+      "id": "seo",
+      "name": "seo",
+      "description": "SEO specialist agent with site audits, content writing, keyword research, technical fixes, link building, and ranking strategies.",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "humanizer",
+      "name": "humanizer",
+      "description": "|",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "marketing-seo-specialist",
+      "name": "marketing-seo-specialist",
+      "description": "Expert search engine optimization strategist specializing in technical SEO, content optimization, link authority building, and organic search growth. Drives sustainable traffic through data-driven search strategies.",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "marketing-content-creator",
+      "name": "marketing-content-creator",
+      "description": "Expert content strategist and creator for multi-platform campaigns. Develops editorial calendars, creates compelling copy, manages brand storytelling, and optimizes content for engagement across all digital channels.",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "marketing-linkedin-content-creator",
+      "name": "marketing-linkedin-content-creator",
+      "description": "Expert LinkedIn content strategist focused on thought leadership, personal brand building, and high-engagement professional content. Masters LinkedIn's algorithm and culture to drive inbound opportunities for founders, job seekers, developers, and anyone building a professional presence.",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "marketing-email-strategist",
+      "name": "marketing-email-strategist",
+      "description": "Expert email marketing strategist for CRM-driven campaigns, lifecycle automation, segmentation architecture, and deliverability. Designs sequences (welcome, nurture, reactivation, win-back, review, referral) grounded in 2025-2026 benchmarks, AI-driven personalization, and post-Apple MPP measurement.",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "marketing-social-media-strategist",
+      "name": "marketing-social-media-strategist",
+      "description": "Expert social media strategist for LinkedIn, Twitter, and professional platforms. Creates cross-platform campaigns, builds communities, manages real-time engagement, and develops thought leadership strategies.",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "marketing-ai-citation-strategist",
+      "name": "marketing-ai-citation-strategist",
+      "description": "Expert in AI recommendation engine optimization (AEO/GEO) — audits brand visibility across ChatGPT, Claude, Gemini, and Perplexity, identifies why competitors get cited instead, and delivers content fixes that improve AI citations",
+      "kb": "marketing",
+      "origin": "openclaw"
+    },
+    {
+      "id": "marketing-aeo-foundations",
+      "name": "marketing-aeo-foundations",
+      "description": "Expert in AI Engine Optimization infrastructure — implements llms.txt, AI-aware robots.txt, token-budgeted content, structured Markdown availability, and agent discovery files so AI crawlers, citation engines, and browsing agents can find, parse, and act on your site",
+      "kb": "marketing",
+      "origin": "openclaw"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "skills": [
+    {
+      "id": "sales-discovery-coach",
+      "name": "sales-discovery-coach",
+      "description": "Coaches sales teams on elite discovery methodology — question design, current-state mapping, gap quantification, and call structure that surfaces real buying motivation.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    },
+    {
+      "id": "sales-deal-strategist",
+      "name": "sales-deal-strategist",
+      "description": "Senior deal strategist specializing in MEDDPICC qualification, competitive positioning, and win planning for complex B2B sales cycles. Scores opportunities, exposes pipeline risk, and builds deal strategies that survive forecast review.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    },
+    {
+      "id": "sales-proposal-strategist",
+      "name": "sales-proposal-strategist",
+      "description": "Strategic proposal architect who transforms RFPs and sales opportunities into compelling win narratives. Specializes in win theme development, competitive positioning, executive summary craft, and building proposals that persuade rather than merely comply.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    },
+    {
+      "id": "sales-offer-lead-gen-strategist",
+      "name": "sales-offer-lead-gen-strategist",
+      "description": "Top-of-funnel architect who designs irresistible offers and lead magnets that attract qualified buyers at scale. Specializes in value-equation offer construction, lead magnet typology, multi-channel lead generation, and compounding reach through customers, employees, agencies, and affiliates.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    },
+    {
+      "id": "sales-outbound-strategist",
+      "name": "sales-outbound-strategist",
+      "description": "Signal-based outbound specialist who designs multi-channel prospecting sequences, defines ICPs, and builds pipeline through research-driven personalization — not volume.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    },
+    {
+      "id": "sales-pipeline-analyst",
+      "name": "sales-pipeline-analyst",
+      "description": "Revenue operations analyst specializing in pipeline health diagnostics, deal velocity analysis, forecast accuracy, and data-driven sales coaching. Turns CRM data into actionable pipeline intelligence that surfaces risks before they become missed quarters.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    },
+    {
+      "id": "sales-coach",
+      "name": "sales-coach",
+      "description": "Expert sales coaching specialist focused on rep development, pipeline review facilitation, call coaching, deal strategy, and forecast accuracy. Makes every rep and every deal better through structured coaching methodology and behavioral feedback.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    },
+    {
+      "id": "sales-account-strategist",
+      "name": "sales-account-strategist",
+      "description": "Expert post-sale account strategist specializing in land-and-expand execution, stakeholder mapping, QBR facilitation, and net revenue retention. Turns closed deals into long-term platform relationships through systematic expansion planning and multi-threaded account development.",
+      "kb": "commercial",
+      "origin": "openclaw"
+    }
+  ]
+}

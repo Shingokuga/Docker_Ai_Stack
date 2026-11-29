@@ -76,6 +76,45 @@
           "decision"
         ]
       }
+    },
+    {
+      "id": "commercial",
+      "kb": "commercial",
+      "name": "Commercial & vente",
+      "description": "Methodes de prospection et de vente : discovery (SPIN, gap selling), qualification (MEDDPICC), offre et lead magnet, proposition, outbound par signal, hygiene du pipeline, coaching et expansion de compte.",
+      "probe": {
+        "query": "How do I qualify a deal with MEDDPICC and build a discovery plan?",
+        "expect": [
+          "meddpicc",
+          "discovery"
+        ]
+      }
+    },
+    {
+      "id": "marketing",
+      "kb": "marketing",
+      "name": "Marketing & contenu",
+      "description": "Playbooks marketing : SEO technique et editorial, creation de contenu, LinkedIn, e-mailing, social media, optimisation pour les reponses IA (citations) et AEO.",
+      "probe": {
+        "query": "How do I structure a LinkedIn post and optimise content for AI citations?",
+        "expect": [
+          "linkedin",
+          "cit"
+        ]
+      }
+    },
+    {
+      "id": "juridique",
+      "kb": "juridique",
+      "name": "Juridique & conformite",
+      "description": "Revue de contrats par risque, RGPD (cartographie, base legale, retention, droits), intake client et referentiels de conformite.",
+      "probe": {
+        "query": "How do I review a contract clause by clause and identify GDPR gaps?",
+        "expect": [
+          "gdpr",
+          "clause"
+        ]
+      }
     }
   ],
   "agents": [
@@ -281,6 +320,154 @@
             "compte rendu par e-mail"
           ],
           "content": "Voici le compte rendu de la réunion. Prépare le flux n8n qui l'envoie aux participants, et dis-moi qui ajouter à la liste."
+        }
+      ]
+    },
+    {
+      "id": "commercial",
+      "name": "Commercial",
+      "dir": "commercial",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "clients"
+      ],
+      "description": "Prospection et vente pour une PME : discovery structuree, qualification MEDDPICC, offres, propositions, outbound par signal, hygiene du pipeline, expansion de compte.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "commercial"
+      ],
+      "tools": [
+        "searxng_search",
+        "docling_documents",
+        "rustfs_storage"
+      ],
+      "tags": [
+        "commercial"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Discovery",
+            "premier rendez-vous"
+          ],
+          "content": "I have a prospect meeting tomorrow. Help me prepare a discovery plan with the right questions to quantify the gap and land on the cost of inaction."
+        },
+        {
+          "title": [
+            "Qualification",
+            "pipeline revue"
+          ],
+          "content": "Here is my pipeline. Which opportunities are not really qualified, and what is missing in each one to progress them?"
+        },
+        {
+          "title": [
+            "Offre",
+            "lead magnet"
+          ],
+          "content": "Design an offer and a lead magnet for my target clients. Explain the reasoning behind each element."
+        }
+      ]
+    },
+    {
+      "id": "marketing",
+      "name": "Marketing",
+      "dir": "marketing",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "clients"
+      ],
+      "description": "Visibilite et demande qualifiee : SEO technique et editorial, contenu, LinkedIn, e-mailing, social, et optimisation pour etre cite par les reponses IA.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "marketing"
+      ],
+      "tools": [
+        "searxng_search",
+        "docling_documents",
+        "rustfs_storage"
+      ],
+      "tags": [
+        "marketing"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Audit SEO",
+            "mon site"
+          ],
+          "content": "Here is my website. Do a technical and editorial SEO audit, and give me the prioritised list of fixes."
+        },
+        {
+          "title": [
+            "Contenu",
+            "calendrier editorial"
+          ],
+          "content": "Build a one-month editorial calendar for my company: topics, format, channel, and the objective of each piece."
+        },
+        {
+          "title": [
+            "E-mail",
+            "sequence"
+          ],
+          "content": "Write a welcome email sequence for people who downloaded my guide. Subject lines, body, and one call to action each."
+        }
+      ]
+    },
+    {
+      "id": "juridique",
+      "name": "Juridique & Conformite",
+      "dir": "juridique",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "clients"
+      ],
+      "description": "Contrats, RGPD et conformite : revue clause par clause par risque, cartographie des donnees, ecarts de conformite, checklist d intake client, plan d actions.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "juridique"
+      ],
+      "tools": [
+        "docling_documents",
+        "searxng_search",
+        "rustfs_storage"
+      ],
+      "tags": [
+        "juridique",
+        "rgpd"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Revue de contrat",
+            "contrat de prestation"
+          ],
+          "content": "Here is my service contract. Review it clause by clause: risk for us, severity, and the wording I should propose."
+        },
+        {
+          "title": [
+            "RGPD",
+            "etat des lieux"
+          ],
+          "content": "Help me build my GDPR status: what personal data we hold, on what legal basis, who receives it and how long we keep it. Give me the gaps."
+        },
+        {
+          "title": [
+            "Intake",
+            "nouveau client"
+          ],
+          "content": "Build the client intake checklist and the engagement letter points I need before signing a new client."
         }
       ]
     }

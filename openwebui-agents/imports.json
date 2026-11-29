@@ -10,7 +10,9 @@
     "division-sales": "~/.openclaw/agents/division-sales/skills",
     "division-support": "~/.openclaw/agents/division-support/skills",
     "division-finance": "~/.openclaw/agents/division-finance/skills",
-    "division-research": "~/.openclaw/agents/division-research/skills"
+    "division-research": "~/.openclaw/agents/division-research/skills",
+    "division-specialized": "~/.openclaw/agents/division-specialized/skills",
+    "division-security": "~/.openclaw/agents/division-security/skills"
   },
   "agents": {
     "directeur-artistique": {
@@ -53,6 +55,105 @@
         {
           "id": "project-management-meeting-notes-specialist",
           "source": "division-pm"
+        }
+      ]
+    },
+    "commercial": {
+      "kb": "commercial",
+      "skills": [
+        {
+          "id": "sales-discovery-coach",
+          "source": "division-sales"
+        },
+        {
+          "id": "sales-deal-strategist",
+          "source": "division-sales"
+        },
+        {
+          "id": "sales-proposal-strategist",
+          "source": "division-sales"
+        },
+        {
+          "id": "sales-offer-lead-gen-strategist",
+          "source": "division-sales"
+        },
+        {
+          "id": "sales-outbound-strategist",
+          "source": "division-sales"
+        },
+        {
+          "id": "sales-pipeline-analyst",
+          "source": "division-sales"
+        },
+        {
+          "id": "sales-coach",
+          "source": "division-sales"
+        },
+        {
+          "id": "sales-account-strategist",
+          "source": "division-sales"
+        }
+      ]
+    },
+    "marketing": {
+      "kb": "marketing",
+      "skills": [
+        {
+          "id": "seo",
+          "source": "main"
+        },
+        {
+          "id": "humanizer",
+          "source": "main"
+        },
+        {
+          "id": "marketing-seo-specialist",
+          "source": "division-marketing"
+        },
+        {
+          "id": "marketing-content-creator",
+          "source": "division-marketing"
+        },
+        {
+          "id": "marketing-linkedin-content-creator",
+          "source": "division-marketing"
+        },
+        {
+          "id": "marketing-email-strategist",
+          "source": "division-marketing"
+        },
+        {
+          "id": "marketing-social-media-strategist",
+          "source": "division-marketing"
+        },
+        {
+          "id": "marketing-ai-citation-strategist",
+          "source": "division-marketing"
+        },
+        {
+          "id": "marketing-aeo-foundations",
+          "source": "division-marketing"
+        }
+      ]
+    },
+    "juridique": {
+      "kb": "juridique",
+      "skills": [
+        {
+          "id": "data-privacy-officer",
+          "source": "division-specialized"
+        },
+        {
+          "id": "legal-document-review",
+          "source": "division-specialized"
+        },
+        {
+          "id": "legal-client-intake",
+          "source": "division-specialized"
+        },
+        {
+          "id": "security-compliance-auditor",
+          "source": "division-security"
         }
       ]
     }
