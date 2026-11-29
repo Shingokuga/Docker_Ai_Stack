@@ -774,6 +774,18 @@ start_stack() {
 }
 
 # -------------------------------------------------------
+# h2) Faire reconnaître l'autorité HTTPS interne de Caddy (fin de l'alerte navigateur)
+# -------------------------------------------------------
+trust_local_ca() {
+    info "Installation du certificat racine de la stack (système + navigateurs)..."
+    if bash scripts/trust-ca.sh; then
+        return 0
+    fi
+    warn "Certificat non installé automatiquement — relancez plus tard : ./stack certificat"
+    return 0
+}
+
+# -------------------------------------------------------
 # i) Configuration de Open WebUI
 # -------------------------------------------------------
 wait_webui() {
@@ -875,7 +887,9 @@ final_summary() {
     echo ""
 
     # Browser warning about self-signed cert
-    echo "Avertissement du navigateur : installez le certificat racine :"
+    echo "Certificat HTTPS : installé automatiquement sur CETTE machine (système, Chrome, Firefox)."
+    echo "Redémarrez le navigateur s'il était ouvert. En cas d'alerte : ./stack certificat"
+    echo "Sur un AUTRE poste, importez le certificat racine :"
     local cert_port
     cert_port=$(get_env HTTP_PORT)
     if [ -n "$cert_port" ] && [ "$cert_port" != "80" ]; then cert_port=":$cert_port"; else cert_port=""; fi
@@ -934,6 +948,7 @@ main() {
     download_models
     create_data_dirs
     start_stack
+    trust_local_ca
     configure_webui
     final_summary
 }

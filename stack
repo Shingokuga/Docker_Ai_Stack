@@ -1104,6 +1104,9 @@ case "${1:-}" in
         cmd_image_model "$@"
         exit $?
         ;;
+    certificat|trust-cert)
+        exec bash scripts/trust-ca.sh
+        ;;
 esac
 
 # Default: pass through to docker compose
