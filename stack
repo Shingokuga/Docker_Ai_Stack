@@ -1303,8 +1303,29 @@ cmd_upgrade() {
             || echo "    ⚠️  telechargement de modeles incomplet : relancez ./stack upgrade (il reprend)"
     fi
 
+# Au changement de backend (llamacpp <-> vllm), l ancien conteneur reste en vie :
+# un changement de profil ne l arrete pas tout seul. Il garderait la carte (VRAM) en plus du nouveau.
+# On l arrete explicitement : le backend inactif doit rendre les ressources.
+stop_inactive_backend() {
+    local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
+    local inactif=""
+    case ",${profils}," in
+        *,vllm,*) inactif="llama-server" ;;
+        *,llamacpp,*) inactif="vllm" ;;
+    esac
+    [ -n "$inactif" ] || return 0
+    # Le service peut ne pas exister : dans ce cas le arret est sans objet.
+    if ! docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm ps -a --services 2>/dev/null | /usr/bin/grep -qx "$inactif"; then
+        return 0
+    fi
+    echo "    arret du backend inactif : $inactif"
+    docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm stop "$inactif" >/dev/null 2>&1 || true
+    return 0
+}
+
     echo "4/6 — recreation des conteneurs"
     "${dc[@]}" up -d --remove-orphans "${existing[@]}" || { upgrade_rollback; return 1; }
+    stop_inactive_backend
     if printf '%s\n' "$changed" | /usr/bin/grep -qE '^(config|caddy)/'; then
         echo "    configuration modifiee : redemarrage des services pour la prendre en compte"
         "${dc[@]}" restart >/dev/null 2>&1 || true
