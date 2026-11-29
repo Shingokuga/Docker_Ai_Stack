@@ -125,13 +125,14 @@ class WebUI:
             return 0, {"detail": str(e)}
 
 
-def probe(service, chemin="/health", delai=4):
-    """Un service du compose repond-il ? (adresse IP du conteneur, pas le nom : le script tourne sur l'hote)."""
+def probe(service, chemin="/health", delai=4, port=80):
+    """Un service du compose repond-il ? (adresse IP du conteneur, pas le nom : le script tourne sur l'hote).
+    Le port doit etre celui du conteneur (bge-rerank ecoute sur 8080, pas sur 80)."""
     ip = container_ip(service)
     if not ip:
         return False
     try:
-        with urllib.request.urlopen("http://" + ip + chemin, timeout=delai) as r:
+        with urllib.request.urlopen("http://" + ip + ":" + str(port) + chemin, timeout=delai) as r:
             return r.status < 400
     except (urllib.error.URLError, OSError, ValueError):
         return False

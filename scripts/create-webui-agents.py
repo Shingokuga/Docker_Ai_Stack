@@ -251,7 +251,7 @@ def ensure_rag_usable(api, env):
     la reactive quand il repond (meilleure qualite des resultats)."""
     ns = api.call("GET", "/api/v1/configs/namespace/rag")[1] or {}
     actuel = ns.get("rag.enable_hybrid_search")
-    rerank_ok = probe("bge-rerank", "/health")
+    rerank_ok = probe("bge-rerank", "/health", port=8080)
     veut = str(env.get("ENABLE_RAG_HYBRID_SEARCH", "true")).lower() in ("1", "true", "yes") and rerank_ok
     if actuel == veut:
         return veut

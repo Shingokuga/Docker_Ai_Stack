@@ -343,6 +343,9 @@ ask_config() {
                 COMFYUI_ENABLED=0
             fi
         fi
+    elif [ $NO_GPU -eq 1 ]; then
+        # sans GPU : ComfyUI n a pas de sens, on ne pose pas la question
+        COMFYUI_ENABLED=0
     else
         info "Installer ComfyUI ? (~41 Go de modèles supplémentaires)"
         read -r -p "ComfyUI (oui/non) [${comfyui_hint}] : " COMFYUI_ENABLED
@@ -371,6 +374,9 @@ ask_config() {
             # llamacpp. Sans ce défaut, LLM_BACKEND restait vide, et COMPOSE_PROFILES aussi.
             LLM_BACKEND="${env_llm_backend:-llamacpp}"
         fi
+    elif [ $NO_GPU -eq 1 ]; then
+        # sans GPU : pas de chat local (decision du 29/11), donc pas de question sur le backend
+        LLM_BACKEND="llamacpp"
     else
         info "Backend du modele de chat :"
         info "  vllm     : serveur NVIDIA (MTP, prefix caching, requetes concurrentes) - recommande"
@@ -982,6 +988,12 @@ create_webui_tools() {
 create_webui_agents() {
     info "Creation des agents Open WebUI (bases de connaissances, skills, modele)..."
     info "Cette etape indexe les connaissances dans Qdrant : plusieurs minutes sur CPU, bien plus rapide avec un GPU."
+    # LiteLLM applique ses migrations au 1er demarrage (plusieurs minutes sur une machine chargee) :
+    # on attend les services RAG avant la sonde, sinon les bases ne sont pas indexees.
+    local svc
+    for svc in litellm bge-embed bge-rerank; do
+        wait_healthy "$svc" 900 || warn "$svc pas pret apres 15 min : relancez ./stack agents plus tard"
+    done
     if python3 scripts/create-webui-agents.py; then
         info "Test des agents..."
         python3 scripts/test-webui-agents.py || warn "Certains controles d'agents echouent : voir ./stack test-agents"
