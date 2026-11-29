@@ -1,5 +1,36 @@
 # Guide de déploiement
 
+## Backend du modèle de chat : vLLM ou llama.cpp
+
+Au moment de l'installation, le stack demande quel serveur sert le modèle principal.
+
+| | vLLM | llama.cpp |
+|---|---|---|
+| Format du modèle | safetensors | GGUF |
+| Décodage spéculatif | MTP (3 tokens) | draft-mtp (GGUF) |
+| Requêtes concurrentes | 3 | 2 |
+| Cache KV | FP8 | FP16 |
+| VRAM | 60 % de la carte | 99 % du modèle |
+| Sans GPU | impossible | repli CPU possible |
+
+**Répartition de la VRAM : 0,6 pour vLLM, 0,4 pour ComfyUI**, calculée sur la VRAM réelle de
+la carte au démarrage de ComfyUI (`--reserve-vram`). La répartition est donc identique sur une
+RTX 5080 (16 Go) et sur une RTX Pro (96 Go).
+
+Le modèle téléchargé dépend du palier de la carte :
+
+| Palier | VRAM | Modèle vLLM | Poids |
+|---|---|---|---|
+| L | ≥ 24 Go | Qwen3.6-35B-A3B-NVFP4 (MoE, têtes MTP) | 23,4 Go |
+| M | ≥ 16 Go | Qwen3.6-27B-FP8 | 16,4 Go |
+| S | < 16 Go | Qwen3.5-9B-AWQ-4bit | 5,8 Go |
+
+Tous les fichiers sont vérifiés par SHA-256 (`scripts/vllm_models.py`). Un modèle déjà
+téléchargé et valide n'est pas retéléchargé.
+
+Changer de backend après coup : éditer `LLM_BACKEND` et `LLM_API_BASE` dans `.env`, puis
+`./stack up -d`. `docker-compose.yml` n'est jamais à modifier (il bloque `./stack upgrade`).
+
 ## Prérequis système
 
 | Ressource | Minimum | Recommandé | Notes |

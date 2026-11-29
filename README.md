@@ -9,7 +9,8 @@ Stack auto-hébergée de 26 services Docker Compose (25 sans le profil optionnel
 | Caddy | Reverse proxy HTTPS |
 | Open WebUI | Interface chat unifiée |
 | LiteLLM | API et routage des modèles |
-| llama-server | LLM local (llama.cpp) |
+| llama-server | LLM local (llama.cpp) — repli, profil `llamacpp` |
+| vllm | LLM local (vLLM, NVIDIA) — MTP, profil `vllm` |
 | bge-embed | Embeddings RAG multilingues BGE-M3 (1024 dims, llama.cpp) |
 | bge-rerank | Reranker RAG BGE-reranker-v2-m3 (llama.cpp) |
 | Ollama + Ollama-init | Embeddings et modèle de décision |
@@ -82,11 +83,27 @@ En supposant `<hôte>.<BASE_DOMAIN>` :
 | images | ComfyUI (profil optionnel) |
 | certificat | Certificat racine (via HTTP) |
 
+## Backend du modèle de chat : vLLM ou llama.cpp
+
+Le modèle principal est servi par **vLLM** (serveur NVIDIA) ou par **llama.cpp**, au choix à l'installation.
+
+- **vLLM** — décodeage spéculatif MTP, prefix caching, prefill par blocs, 3 requêtes concurrentes,
+  cache KV en FP8, pas de CPU offload. L'image est officielle et multi-arch (amd64 + arm64) :
+  un `docker compose pull` suffit chez le client.
+- **llama.cpp** — plus sobre en VRAM, sert de repli (CPU possible).
+
+La **VRAM est répartie 0,6 / 0,4** entre vLLM et ComfyUI, quelle que soit la carte :
+vLLM prend 60 % (`--gpu-memory-utilization 0.6`), ComfyUI garde 40 % (calculé au démarrage sur
+la VRAM réelle). Le modèle téléchargé dépend de la carte (palier L/M/S).
+
+Changer de backend se fait dans `.env` (`LLM_BACKEND`, `LLM_API_BASE`), sans toucher au
+`docker-compose.yml` — donc `./stack upgrade` reste possible.
+
 ## Prérequis
 
 - Ubuntu 22.04 ou 24.04
 - Docker et Compose v2 (installés par `bootstrap.sh`)
-- GPU NVIDIA conseillé
+- GPU NVIDIA conseillé (vLLM pour le modèle principal, ou llama.cpp en repli)
 - Espace disque et mémoire : voir [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 - Pour les outils Open WebUI : voir [docs/OPEN-WEBUI-OUTILS.md](docs/OPEN-WEBUI-OUTILS.md)
 
