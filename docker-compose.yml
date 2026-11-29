@@ -161,9 +161,9 @@ services:
   llama-server:
     image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
     restart: unless-stopped
-    # Profil llamacpp : backend de repli (GGUF, sobre en VRAM). Le profil vllm le remplace.
+    # Profil llamacpp : backend de repli. Le profil vllm le remplace.
+    # PAS de reservation GPU : seuls vLLM (modele principal) et ComfyUI utilisent la carte.
     profiles: ["llamacpp"]
-    <<: *gpu
     environment:
       TZ: ${TZ:-Europe/Paris}
     expose:
@@ -1049,6 +1049,12 @@ services:
     depends_on:
       caddy:
         condition: service_healthy
+      # vLLM reserve sa part de VRAM (60 %) au demarrage : ComfyUI doit demarrer APRES,
+      # sinon il peut prendre la memoire avant lui et faire echouer vLLM.
+      # required: false : le service vllm n existe que si le profil vllm est actif.
+      vllm:
+        condition: service_started
+        required: false
     environment:
       TZ: ${TZ:-Europe/Paris}
       COMFYUI_USER: comfyui
@@ -1057,29 +1063,25 @@ services:
       COMFYUI_GROUP_ID: "1000"
       # L image démarre déjà ComfyUI sur 0.0.0.0:8188 : seuls les flags utiles
       # se passent par CLI_ARGS.
-      CLI_ARGS: "--disable-smart-memory"
+      # Dechargement memoire : les modeles sont renvoyes en RAM des que la VRAM manque
+      # (--disable-smart-memory), et les resultats de noeuds ne sont pas conserves
+      # (--cache-none) : ComfyUI ne retient pas la carte entre deux generations.
+      CLI_ARGS: "--disable-smart-memory --cache-none"
       # Part de VRAM laissee a ComfyUI : VLLM_COMFYUI_VRAM_SHARE (0.4 par defaut, donc ComfyUI
       # garde 40 % et vLLM 60 %). Calcule au demarrage a partir de la VRAM reelle de la carte.
       VLLM_COMFYUI_VRAM_SHARE: ${VLLM_COMFYUI_VRAM_SHARE:-0.4}
     # L image lance deja ComfyUI (WORKDIR=/root, cmd `python3.14 ./ComfyUI/main.py ... ${CLI_ARGS}`).
-    # On reprend ce lancement en ajoutant --reserve-vram, calcule au demarrage : ComfyUI doit laisser
-    # la part de vLLM libre. VLLM_COMFYUI_VRAM_SHARE = part de ComfyUI (0.4 par defaut) ; le reste
-    # (0.6) est reserve a vLLM. Calcule sur la VRAM reelle de la carte : la repartition est la meme
-    # sur une 5080 (16 Go) ou une RTX Pro (96 Go).
-    # Le flag n existe pas dans les ComfyUI anciens : on ne l ajoute que s il est present dans le
-    # code (recherche statique, sans lancer ComfyUI), sinon demarrage inchange.
+    # On reprend ce lancement inchange : la part de VRAM de ComfyUI est garantie par vLLM
+    # (--gpu-memory-utilization 0.6, qui reserve 60 % de la carte) et par l ordonnancement
+    # (depends_on vllm) : ComfyUI demarre apres et ne trouve que 40 % de libre.
+    # ComfyUI rend ensuite la memoire : --disable-smart-memory renvoie les modeles en RAM,
+    # --cache-none ne conserve pas les resultats.
     command:
       - bash
       - -c
       - |
         set -e
-        EXTRA=""
-        SHARE="${VLLM_COMFYUI_VRAM_SHARE:-0.4}"
-        if grep -rq -- '--reserve-vram' /root/ComfyUI/comfy/ 2>/dev/null; then
-          RESERVE_GB=$(python3.14 -c "import torch,os; free,total=torch.cuda.mem_get_info(); print(int(total*(1-float(os.environ.get('VLLM_COMFYUI_VRAM_SHARE','0.4')))/2**30))" 2>/dev/null || echo 0)
-          EXTRA="--reserve-vram $$RESERVE_GB"
-        fi
-        exec python3.14 ./ComfyUI/main.py --listen --port 8188 $$EXTRA $$CLI_ARGS
+        exec python3.14 ./ComfyUI/main.py --listen --port 8188 $$CLI_ARGS
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro

@@ -13,9 +13,14 @@ Au moment de l'installation, le stack demande quel serveur sert le modèle princ
 | VRAM | 60 % de la carte | 99 % du modèle |
 | Sans GPU | impossible | repli CPU possible |
 
-**Répartition de la VRAM : 0,6 pour vLLM, 0,4 pour ComfyUI**, calculée sur la VRAM réelle de
-la carte au démarrage de ComfyUI (`--reserve-vram`). La répartition est donc identique sur une
-RTX 5080 (16 Go) et sur une RTX Pro (96 Go).
+**Répartition de la VRAM : 0,6 pour vLLM, 0,4 pour ComfyUI**, quelle que soit la carte.
+vLLM réserve sa part au démarrage (`--gpu-memory-utilization 0.6`) ; ComfyUI démarre **après**
+(il ne trouve que 40 % de libre) et rend la mémoire quand il ne travaille pas
+(`--disable-smart-memory` : les modèles repartent en RAM ; `--cache-none` : aucun résultat n'est
+conservé). La répartition est donc identique sur une RTX 5080 (16 Go) et sur une RTX Pro (96 Go).
+
+**Deux services GPU seulement** : `vllm` (modèle principal) et `comfyui` (images).
+`llama-server` est un repli **CPU** : il ne réserve pas la carte.
 
 Le modèle téléchargé dépend du palier de la carte :
 

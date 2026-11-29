@@ -1342,11 +1342,11 @@ ensure_chat_profile() {
     backend=$(env_file_value .env LLM_BACKEND || echo llamacpp)
     [ "$backend" = "vllm" ] || backend="llamacpp"
     if [ -n "$profils" ]; then
-        set_env COMPOSE_PROFILES "${backend},${profils}"
+        set_env_value .env COMPOSE_PROFILES "${backend},${profils}"
     else
-        set_env COMPOSE_PROFILES "$backend"
+        set_env_value .env COMPOSE_PROFILES "$backend"
     fi
-    ok "Profil du backend de chat ajoute : $backend (COMPOSE_PROFILES=$(env_file_value .env COMPOSE_PROFILES || echo ""))"
+    echo "    ✅ Profil du backend de chat ajoute : $backend (COMPOSE_PROFILES=$(env_file_value .env COMPOSE_PROFILES || echo ""))"
 }
 
 # Routage des sous-commandes propres au script (doctor est traité plus haut).

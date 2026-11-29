@@ -93,8 +93,9 @@ Le modèle principal est servi par **vLLM** (serveur NVIDIA) ou par **llama.cpp*
 - **llama.cpp** — plus sobre en VRAM, sert de repli (CPU possible).
 
 La **VRAM est répartie 0,6 / 0,4** entre vLLM et ComfyUI, quelle que soit la carte :
-vLLM prend 60 % (`--gpu-memory-utilization 0.6`), ComfyUI garde 40 % (calculé au démarrage sur
-la VRAM réelle). Le modèle téléchargé dépend de la carte (palier L/M/S).
+vLLM prend 60 % (`--gpu-memory-utilization 0.6`), ComfyUI démarre après et garde 40 %, puis rend
+la mémoire quand il ne travaille pas. **Deux services GPU seulement** : `vllm` et `comfyui`.
+Le modèle téléchargé dépend de la carte (palier L/M/S).
 
 Changer de backend se fait dans `.env` (`LLM_BACKEND`, `LLM_API_BASE`), sans toucher au
 `docker-compose.yml` — donc `./stack upgrade` reste possible.
