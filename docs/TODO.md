@@ -61,15 +61,19 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       `./stack modele-image int8` reste le repli universel.
 
 ## 8. Agents Open WebUI (1er deploiement client) — FAIT
-- [x] **4 agents prets a l'emploi** dans le selecteur de modeles d'Open WebUI, tous sur le modele de chat
+- [x] **7 agents prets a l'emploi** dans le selecteur de modeles d'Open WebUI, tous sur le modele de chat
       de la stack, avec prompt systeme, 3 suggestions, bases de connaissances, skills et outils :
       *Video Director* (owner+clients), *Directeur Artistique* (owner), *Automatisation n8n* (clients),
-      *Compte rendu de reunion* (clients).
-- [x] **Bases de connaissances dans Qdrant** (embeddings BGE-M3 via LiteLLM) : 6 bases, 213 documents.
+      *Compte rendu de reunion* (clients), et les trois metiers **en anglais** (skills d origine du depot
+      GitHub « agency agents ») : *Commercial*, *Marketing*, *Juridique & Conformite* (clients).
+      Leurs prompts demandent malgre tout de repondre en francais.
+- [x] **Bases de connaissances dans Qdrant** (embeddings BGE-M3 via LiteLLM) : 9 bases, 244 documents.
       Une par groupe de skills. Synchronisation **incrementale** (SHA-256) : seul le different est renvoye.
-- [x] **37 skills** : 28 methodes du Video Director + 2 ecrites pour la stack (plan-sonore, livraison-qa)
-      + 5 de direction artistique + 1 n8n + 1 compte rendu. Nettoyage automatique a l'import
+- [x] **58 skills** : 28 methodes du Video Director + 2 ecrites pour la stack (plan-sonore, livraison-qa)
+      + 5 de direction artistique + 1 n8n + 1 compte rendu + 21 metier. Nettoyage automatique a l'import
       (telemetrie, chemins personnels, IP locales, CLI d'un outil local -> appels d'outil OI).
+      Ecarts : `baserow-api` (pipeline Lead Factory personnel) et `token-optimizer` (specifique OpenClaw)
+      exclus ; skills chinois (Weibo, Douyin, Xiaohongshu...) exclus de la selection marketing.
 - [x] `AGENT_SET` dans le `.env` : `owner` (instance du proprietaire) / `clients` (install 1-click).
 - [x] Test d'acceptation (`./stack test-agents`) : recherche semantique reelle sur chaque base, skills,
       modeles, prompt identique au depot, suggestions, outils. Verifie y compris apres redemarrage.
