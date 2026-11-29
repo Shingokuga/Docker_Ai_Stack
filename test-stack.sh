@@ -243,10 +243,14 @@ if command -v curl >/dev/null 2>&1; then
         TOTAL=$((TOTAL + 1))
 
         local http_code
+        # le port doit figurer dans l URL ET dans le --resolve : sinon la
+        # requete part sur le port 80 (par defaut) au lieu du port reellement publie
+        local cert_url="http://${name}.${BASE_DOMAIN}"
+        [ "$HTTP_PORT" != "80" ] && cert_url="${cert_url}:${HTTP_PORT}"
         http_code=$(curl -s --max-time "$timeout" \
             --resolve "${name}.${BASE_DOMAIN}:${HTTP_PORT}:127.0.0.1" \
             -o /dev/null -w "%{http_code}" \
-            "http://${name}.${BASE_DOMAIN}/root.crt" 2>/dev/null) || http_code="000"
+            "${cert_url}/root.crt" 2>/dev/null) || http_code="000"
 
         if [ "$http_code" = "200" ]; then
             ok "Certificat /root.crt : code $http_code"

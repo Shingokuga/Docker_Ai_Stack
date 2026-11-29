@@ -373,7 +373,7 @@ services:
       RAG_OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
       RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-bge-m3}
       # Reranker : "external" = appel HTTP direct vers bge-rerank (llama.cpp).
-      # ENABLE_RAG_HYBRID_SEARCH=true est requis pour que le reranker soit appliqué (Open WebUI v0.12.5).
+      # ENABLE_RAG_HYBRID_SEARCH=true est requis pour que le reranker soit appliqué (Open WebUI v0.13.5).
       ENABLE_RAG_HYBRID_SEARCH: ${ENABLE_RAG_HYBRID_SEARCH:-false}
       RAG_RERANKING_ENGINE: ${RAG_RERANKING_ENGINE:-}
       RAG_RERANKING_MODEL: ${RAG_RERANKING_MODEL:-}

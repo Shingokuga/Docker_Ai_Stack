@@ -1,40 +1,46 @@
-# TODO — retours du 1er déploiement client (2026-11-29)
+# TODO — suite du 1er déploiement client (2026-11-29)
 
-Légende : [ ] à faire · [?] décision Kévin attendue
+Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
 
-## 1. Embeddings / RAG
-- [?] **Supprimer embeddinggemma** (768d, Ollama) de la config LiteLLM, du .env (`EMBED_MODEL`) et du `ollama pull`.
-      Le RAG utilise déjà bge-m3 (1024d) + bge-rerank. Ollama sert encore au modèle de décision n8n `DECISION_MODEL=kev:9b` :
-      garder Ollama pour ça seul, ou le retirer aussi ?
-- [ ] Défaut de `RAG_EMBEDDING_MODEL` dans docker-compose.yml : `embeddinggemma` -> `bge-m3`.
-- [?] **Reranker dans LiteLLM** : aujourd'hui Open WebUI appelle bge-rerank en direct (`http://bge-rerank:8080/v1/rerank`), sans passer par LiteLLM.
-      L'exposer aussi dans LiteLLM (`/rerank`) pour n8n / API client + traces Langfuse ?
+## 1. Embeddings / RAG — FAIT
+- [x] `embeddinggemma` (768d) retiré de la config LiteLLM et de `.env` (EMBED_MODEL vide par défaut).
+      Reste commenté dans `config/litellm/config.yaml` pour les déploiements existants en 768d.
+- [x] `RAG_EMBEDDING_MODEL` par défaut = `bge-m3` (était `embeddinggemma`).
+- [x] Reranker exposé dans LiteLLM : `bge-reranker-v2-m3` via le fournisseur `jina_ai`
+      (poste sur `/v1/rerank`, payload `{model, query, documents}` → `{results:[{index, relevance_score}]}`
+      = contrat llama.cpp ; `cohere/` posterait sur `/v2/rerank`, incompatible).
+- [x] Ollama conservé : il sert toujours au modèle de décision n8n (`DECISION_MODEL`).
 
-## 2. Open WebUI
-- [ ] Renommer le modèle `chat` en **« Mon agent principal »** (nom affiché, réglé par configure-openwebui.sh ; l'id technique reste `chat`).
-- [ ] Masquer les modèles d'embeddings (`bge-m3`, `embeddinggemma`) du sélecteur de chat.
-- [ ] Monter `IMG_OPENWEBUI` 0.12.5 -> dernière version (0.13.x), après test en VM (migrations de base).
+## 2. Open WebUI — FAIT
+- [x] Modèle principal renommé « Mon agent principal » (`WEBUI_MAIN_MODEL_NAME` pour changer le libellé).
+- [x] Modèles d'embeddings masqués du sélecteur (`is_active=false` sur des modèles « workspace »).
+- [x] `IMG_OPENWEBUI` 0.12.5 → 0.13.5, testé en VM : migrations de base OK, scripts MCP et
+      renommage rejoués, **24/24 tests** de `test-stack.sh` au vert. Licence identique (sha256).
 
-## 3. Portainer
-- [ ] Créer le compte admin **automatiquement** à l'install (API `POST /api/users/admin/init`, pas besoin de Playwright),
-      mot de passe généré dans le .env (`PORTAINER_ADMIN_PASSWORD`) et affiché dans le récap.
-      Supprime l'écran « New Portainer installation » et le blocage « timed out » au bout de 5 min.
+## 3. Portainer / n8n — FAIT
+- [x] Compte admin Portainer créé automatiquement (`POST /api/users/admin/init` + en-tête `X-Setup-Token`
+      lu dans les logs). Fini l'écran « New Portainer installation » et le blocage « timed out » à 5 min.
+- [x] Compte propriétaire n8n créé automatiquement (`POST /rest/owner/setup`).
+- [x] Récap de fin d'install avec adresses **et** identifiants de chaque service (`./stack identifiants`).
 
-- [ ] Créer aussi le compte propriétaire **n8n** automatiquement (aujourd'hui : écran de création au 1er accès, l'install ne le fait pas).
-      Même principe que Portainer : mot de passe généré dans le .env, affiché dans le récap.
-- [x] Récap de fin d'install avec adresses + identifiants de chaque service (fait : scripts/show-credentials.sh, relançable par ./stack identifiants).
-      Affiche déjà PORTAINER_ADMIN_PASSWORD dès que cette variable existe dans le .env.
+## 4. SearXNG — FAIT
+- [x] Config perso de Kévin portée (272 moteurs, 176 désactivés) dans `config/searxng/settings.yml`.
+      `secret_key` neutralisé : il vient de `${SEARXNG_SECRET}` (l'env prime sur le yaml dans SearXNG).
+      `debug` et `enable_metrics` repassés à false (le fichier source était en mode dev).
+- [x] Vérifié en VM : healthy, recherche « meteo paris » → 40 résultats (google cse, brave).
 
-## 4. SearXNG
-- [ ] Reprendre la config de Kévin (Montage_docker_stack, 2710 lignes, 272 moteurs) **sans copier le fichier tel quel** :
-      il contient des secrets (secret_key, clés de moteurs). Garder la sélection de moteurs/formats, mettre les secrets en variables .env.
-
-## 5. Versions des images (latest ou figées ?)
-- [?] Recommandation : **ne pas mettre `latest`** (chaque client aurait une version différente, mises à jour non testées, retour arrière impossible).
-      À la place : versions figées dans versions.env + montée de version régulière testée en VM, puis `./stack update` chez les clients
-      (commande déjà présente : vérifie les nouvelles versions, option `--same-major-only`, retour arrière).
-      Option : un contrôle mensuel automatique qui propose les montées de version.
+## 5. Versions des images — décision appliquée
+- [x] **Pas de `latest`** : tout reste figé dans `versions.env`, avec le tag exact de chaque image.
+- [x] Montée de version outillée : `./stack update` (sauvegarde de `versions.env`, pull, recréation,
+      `test-stack.sh`, **rollback automatique** si le test de santé échoue) et `--dry-run` pour simuler.
+- [ ] Contrôle mensuel automatique : un job qui joue `./stack update --dry-run` et signale les
+      images plus récentes sans rien appliquer. À mettre en place côté DGX.
 
 ## 6. Reste de la session
-- [ ] Pousser les commits locaux sur GitHub (ed65d23 -> 7a4a1df, non poussés).
-- [ ] Tester la vraie génération d'image NVFP4 dans ComfyUI.
+- [x] Archive de transfert régénérée (`~/Docker_stack_universelle-transfer.tar.gz`, sans `data/` ni `.env`).
+- [x] `.gitignore` durci (`.env.*` sauf `.env.example`) + backup `.env` sorti du dossier du dépôt.
+- [x] Commits poussés sur `main` (branche de déploiement client).
+- [ ] **Génération d'image NVFP4 à tester en vrai** : l'image ComfyUI de la stack est
+      **linux/amd64 uniquement** (le DGX est arm64) → à tester sur une machine client x86_64
+      avec carte Blackwell. `BennyDaBall/Qwen-Image-2.1-NVFP4` (4,2 Go) est le modèle retenu ;
+      `./stack modele-image int8` reste le repli universel.
