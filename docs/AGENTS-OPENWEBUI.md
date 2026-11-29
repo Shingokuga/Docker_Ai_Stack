@@ -142,6 +142,14 @@ Deux fonctions, en Python standard, sans dépendance :
 
 Validé sur les **exemples HTML réels des skills** : 0 faux positif. Le contrôle est **partiel** et le dit : il ne remplace pas `npx hyperframes check --json` sur la machine de l'utilisateur.
 
+### Le récapitulatif de fin d'installation
+
+`install.sh` liste les agents créés dans le récapitulatif final (nom, bases, nombre de skills, outils), pour que le client sache ce qu'il a sous la main. La même commande, à la main :
+
+```bash
+python3 scripts/show-agents.py
+```
+
 ## Provenance des skills
 
 Les skills importes depuis OpenClaw ont deux origines distinctes :

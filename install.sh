@@ -847,6 +847,7 @@ create_webui_tools() {
 # -------------------------------------------------------
 create_webui_agents() {
     info "Creation des agents Open WebUI (bases de connaissances, skills, modele)..."
+    info "Cette etape indexe les connaissances dans Qdrant : plusieurs minutes sur CPU, bien plus rapide avec un GPU."
     if python3 scripts/create-webui-agents.py; then
         info "Test des agents..."
         python3 scripts/test-webui-agents.py || warn "Certains controles d'agents echouent : voir ./stack test-agents"
@@ -969,6 +970,9 @@ final_summary() {
 
     # Adresses + identifiants de chaque service
     bash scripts/show-credentials.sh || warn "Affichage des identifiants impossible : ils sont dans le fichier .env"
+
+    # Agents Open WebUI : modeles prets a l'emploi (bases, skills, suggestions)
+    python3 scripts/show-agents.py || true
 
     # Local domain /etc/hosts advice
     if [[ "$BASE_DOMAIN" != *.* ]] || [[ "$BASE_DOMAIN" == *.local ]]; then
