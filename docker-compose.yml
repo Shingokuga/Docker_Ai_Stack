@@ -105,6 +105,9 @@ services:
   ollama:
     image: ${IMG_OLLAMA:?IMG_OLLAMA manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : OLLAMA_MEM_LIMIT=6g, OLLAMA_CPUS=4
+    mem_limit: ${OLLAMA_MEM_LIMIT:-0}
+    cpus: ${OLLAMA_CPUS:-0}
     environment:
       TZ: ${TZ:-Europe/Paris}
       OLLAMA_HOST: 0.0.0.0:11434
@@ -212,6 +215,9 @@ services:
   bge-embed:
     image: ${IMG_LLAMA_CPU:?IMG_LLAMA_CPU manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : BGE_EMBED_MEM_LIMIT=6g, BGE_EMBED_CPUS=4
+    mem_limit: ${BGE_EMBED_MEM_LIMIT:-0}
+    cpus: ${BGE_EMBED_CPUS:-0}
     environment:
       TZ: ${TZ:-Europe/Paris}
     expose:
@@ -253,6 +259,9 @@ services:
   bge-rerank:
     image: ${IMG_LLAMA_CPU:?IMG_LLAMA_CPU manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : BGE_RERANK_MEM_LIMIT=6g, BGE_RERANK_CPUS=4
+    mem_limit: ${BGE_RERANK_MEM_LIMIT:-0}
+    cpus: ${BGE_RERANK_CPUS:-0}
     environment:
       TZ: ${TZ:-Europe/Paris}
     expose:
@@ -288,6 +297,9 @@ services:
   litellm:
     image: ${IMG_LITELLM:?IMG_LITELLM manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : LITELLM_MEM_LIMIT=6g, LITELLM_CPUS=4
+    mem_limit: ${LITELLM_MEM_LIMIT:-0}
+    cpus: ${LITELLM_CPUS:-0}
     depends_on:
       postgres:
         condition: service_healthy
@@ -339,6 +351,9 @@ services:
   open-webui:
     image: ${IMG_OPENWEBUI:?IMG_OPENWEBUI manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : OPENWEBUI_MEM_LIMIT=6g, OPENWEBUI_CPUS=4
+    mem_limit: ${OPENWEBUI_MEM_LIMIT:-0}
+    cpus: ${OPENWEBUI_CPUS:-0}
     depends_on:
       postgres:
         condition: service_healthy
@@ -502,6 +517,9 @@ services:
   docling-serve:
     image: ${IMG_DOCLING:?IMG_DOCLING manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : DOCLING_MEM_LIMIT=6g, DOCLING_CPUS=4
+    mem_limit: ${DOCLING_MEM_LIMIT:-0}
+    cpus: ${DOCLING_CPUS:-0}
     environment:
       TZ: ${TZ:-Europe/Paris}
       DOCLING_SERVE_ENABLE_UI: "true"
@@ -654,6 +672,9 @@ services:
   kokoro:
     image: ${IMG_KOKORO:?IMG_KOKORO manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : KOKORO_MEM_LIMIT=6g, KOKORO_CPUS=4
+    mem_limit: ${KOKORO_MEM_LIMIT:-0}
+    cpus: ${KOKORO_CPUS:-0}
     environment:
       TZ: ${TZ:-Europe/Paris}
       # Voix par défaut côté serveur (Open WebUI envoie aussi AUDIO_TTS_VOICE)
@@ -676,6 +697,9 @@ services:
   whisper:
     image: ${IMG_WHISPER:?IMG_WHISPER manquant (versions.env)}
     restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : WHISPER_MEM_LIMIT=6g, WHISPER_CPUS=4
+    mem_limit: ${WHISPER_MEM_LIMIT:-0}
+    cpus: ${WHISPER_CPUS:-0}
     # init: reaper PID 1 (le téléchargement du modèle tourne en tâche de fond du shell)
     init: true
     environment:

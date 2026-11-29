@@ -86,15 +86,17 @@ verify_prereqs() {
         warn "Vous n'êtes pas dans le groupe docker. Lancez bootstrap.sh ou : sudo usermod -aG docker $USER"
     fi
 
-    # FFmpeg (requis par HyperFrames / montage vidéo / audio)
-    if ! command -v ffmpeg >/dev/null 2>&1; then
+    # FFmpeg (requis par HyperFrames / montage vidéo / audio). Jamais bloquant : un avertissement suffit.
+    if ! command -v ffmpeg >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
         warn "ffmpeg non trouvé. Installation automatique..."
-        if ! sudo apt update -qq && sudo apt install -y ffmpeg; then
-            warn "Impossible d'installer ffmpeg. HyperFrames et les outils vidéo risquent de échouer."
-            warn "  Installation manuelle : sudo apt install ffmpeg -y"
-        fi
+        $SUDO apt-get update -qq >/dev/null 2>&1 || true
+        $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
     fi
-    ok "ffmpeg trouvé : $(ffmpeg -version 2>/dev/null | head -1)"
+    if command -v ffmpeg >/dev/null 2>&1; then
+        ok "ffmpeg trouvé : $(ffmpeg -version 2>/dev/null | head -1)"
+    else
+        warn "ffmpeg absent : HyperFrames et le montage vidéo ne fonctionneront pas. Installation manuelle : sudo apt install ffmpeg"
+    fi
 
     ok "Prérequis vérifiés"
 }
