@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""
+Test du dimensionnement des modeles vLLM : les valeurs de cache KV sont figees ici pour
+detecter toute regression (elles viennent des config.json des depots Hugging Face).
+
+  python3 scripts/test-vllm-models.py
+"""
+import sys, os
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from vllm_models import MODELS, choisir, vram_requise_go
+
+# Ko de cache KV par token et par sequence, mesure sur config.json de chaque depot.
+# 2 * kv_heads * head_dim * (couches a attention complete uniquement) : ces modeles sont
+# hybrides (Gated DeltaNet), une couche sur N porte tout le cache KV.
+KV_ATTENDU = {
+    "nvidia/Qwen3.8-27B-NVFP4-QAD": 32,
+    "thinkingmachines/Inkling-2-Mini": 48,
+    "cyankiwi/Qwen3.5-9B-AWQ-4bit": 16,
+    "cyankiwi/Qwen3.5-4B-AWQ-4bit": 16,
+}
+
+# Ce que la selection doit donner, en VRAM decimal (nvidia-smi rend des Mio).
+CASES = [
+    (16384, True, 'Qwen3.5-4B-AWQ-4bit'),      # RTX 5080, 16 Go
+    (32768, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 5090, 32 Go
+    (59599, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 60 Go
+    (98304, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX PRO 6000, 96 Go
+]
+
+
+def main():
+    echecs = 0
+    for repo, attendu in KV_ATTENDU.items():
+        reel = MODELS[repo]['kv_ko']
+        if reel != attendu:
+            print('ECHEC cache KV %s : %s Ko attendu, %s reel' % (repo, attendu, reel))
+            echecs += 1
+    for mio, comfyui, attendu in CASES:
+        vram = mio * 1048576 / 1e9
+        repo, ctx, part = choisir(vram, 32768, 3, comfyui)
+        obtenu = MODELS[repo]['dir'] if repo else None
+        if obtenu != attendu:
+            print('ECHEC selection %d Mio (comfyui=%s) : %s attendu, %s obtenu' % (mio, comfyui, attendu, obtenu))
+            echecs += 1
+        else:
+            print('OK  %6d Mio -> %-28s ctx %-6d part %.3f (%.1f Go requis)' % (
+                mio, obtenu, ctx, part, vram_requise_go(repo, ctx, 3)))
+    if echecs:
+        print('%d verification(s) en echec' % echecs)
+        return 1
+    print('Toutes les verifications passent')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

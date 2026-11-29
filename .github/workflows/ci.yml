@@ -41,6 +41,9 @@ jobs:
           done
           [ -f "stack" ] && shellcheck -S error "stack" && echo "shellcheck OK: stack"
 
+      - name: Model dimensioning (vLLM)
+        run: python3 scripts/test-vllm-models.py
+
       - name: Config-only install
         run: ./install.sh --config-only --yes
 

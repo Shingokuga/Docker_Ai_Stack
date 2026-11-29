@@ -4,7 +4,10 @@
 # Models selected by vLLM budget (GPU memory fraction).
 # Budget = VRAM * part. With ComfyUI: part=0.6; without: model min.
 # family = vLLM config (config/vllm/<family>.yaml).
-# kv_ko = KB KV cache per token per sequence (conservative).
+# kv_ko = KB de cache KV par token et par sequence.
+# Mesure sur config.json : 2 * kv_heads * head_dim * (couches a attention COMPLETE uniquement).
+# Ces modeles sont hybrides (Gated DeltaNet) : une couche sur N porte tout le cache KV.
+# Compter toutes les couches surestimait d un facteur 4 (ou sous-estimait).
 # vram_go = weights in VRAM (PLE offload for Qwen3.8-Local).
 # part_min = min GPU memory fraction this model needs.
 # comfyui_ok = False = cannot share GPU with ComfyUI.
@@ -19,7 +22,7 @@ MODELS = {
         "desc": "Qwen3.8 27B NVFP4 QAD NVIDIA MoE (mixture) 64 shards 13.2 Go",
         "poids_go": 13.19,
         "vram_go": 13.2,
-        "kv_ko": 8,
+        "kv_ko": 32,
         "part_min": 0.6,
         "comfyui_ok": True,
         "files": {
@@ -79,7 +82,7 @@ MODELS = {
         "desc": "Inkling 2 Mini MoE 26B 3.5B actif NVFP4 Apache-2.0 DSpark speculator",
         "poids_go": 20.16,
         "vram_go": 20.2,
-        "kv_ko": 192,
+        "kv_ko": 48,
         "part_min": 0.6,
         "comfyui_ok": True,
         "files": {
@@ -102,7 +105,7 @@ MODELS = {
         "desc": "Qwen3.5 9B AWQ 4 bits MTP",
         "poids_go": 9.07,
         "vram_go": 9.1,
-        "kv_ko": 64,
+        "kv_ko": 16,
         "part_min": 0.6,
         "comfyui_ok": True,
         "files": {
@@ -126,7 +129,7 @@ MODELS = {
         "desc": "Qwen3.5 4B AWQ 4 bits MTP petites cartes",
         "poids_go": 4.04,
         "vram_go": 4.0,
-        "kv_ko": 64,
+        "kv_ko": 16,
         "part_min": 0.6,
         "comfyui_ok": True,
         "files": {
