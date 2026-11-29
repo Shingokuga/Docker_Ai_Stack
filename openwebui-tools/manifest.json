@@ -247,14 +247,16 @@
     {
       "id": "whisper_diarization",
       "file": "whisper_diarization.py",
-      "name": "Diarisation (Pyannote)",
-      "description": "Separe et identifie les locuteurs dans un fichier audio via pyannote (token HF requis).",
+      "name": "Transcription + diarisation des locuteurs",
+      "description": "Transcrit un fichier audio ou video et distingue les locuteurs (qui parle quand).",
       "requires": [
-        "whisper"
+        "whisper",
+        "diarization"
       ],
       "valves": {
         "BASE_URL": "http://whisper:8000",
-        "MODELE": "env:WHISPER_MODEL"
+        "MODELE": "env:WHISPER_MODEL",
+        "DIAR_URL": "http://diarization:8010"
       },
       "smoke": null
     },

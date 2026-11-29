@@ -293,6 +293,42 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # ---------------- diarization (audio.cpp + Nemotron-3-Diarization GGUF, CPU) ----------------
+  # Qui parle quand : le modele ne transcrit pas, il decoupe les tours de parole.
+  # Le texte vient de Whisper ; l'outil fusionne les deux. Aucun token HF requis.
+  diarization:
+    image: ${IMG_DIARIZATION:?IMG_DIARIZATION manquant (versions.env)}
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    expose:
+      - "8010"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+    command:
+      - server
+      - --model
+      - /models/${DIARIZATION_GGUF:-nemotron-3-diarization-q8_0.gguf}
+      - --family
+      - nemotron_3_diar
+      - --task
+      - diar
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8010"
+      - --backend
+      - cpu
+      - --no-ui
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8010/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
+    networks: [ai_net]
+    logging: *default-logging
+
   # ---------------- LiteLLM (passerelle OpenAI-compatible) ----------------
   litellm:
     image: ${IMG_LITELLM:?IMG_LITELLM manquant (versions.env)}

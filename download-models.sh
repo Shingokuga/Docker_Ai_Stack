@@ -85,6 +85,8 @@ EXPECTED_HASHES["qwen_image_2.1_vae_bf16.safetensors"]="bb21f7473051e1ac368515dd
 # RAG : embeddings BGE-M3 (MIT) et reranker BGE-reranker-v2-m3 (Apache-2.0)
 EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
 EXPECTED_HASHES["bge-reranker-v2-m3-Q8_0.gguf"]="a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
+# Diarisation : Nemotron-3-Diarization en GGUF (audio.cpp), sans token Hugging Face
+EXPECTED_HASHES["nemotron-3-diarization-q8_0.gguf"]="9a737455bd10123bcf1e036d9a0b07b6e8c42e7d0dd1a5ee4141dc386db46d0b"
 
 # Vérifie l'intégrité SHA-256 d'un fichier. Retourne 0 si OK, 1 sinon.
 # Écrit un fichier <nom>.sha256 pour éviter de recalculer à chaque relance.
@@ -284,6 +286,34 @@ download_rag_models() {
 }
 
 # -------------------------------------------------------
+# Diarisation : Nemotron-3-Diarization (GGUF) — qui parle quand
+# -------------------------------------------------------
+download_diarization_model() {
+    local data_dir="$1"
+    local missing_count=0
+    local file="${DIARIZATION_GGUF:-nemotron-3-diarization-q8_0.gguf}"
+
+    info "Telechargement du modele de diarisation..."
+    if download_file "https://huggingface.co/audio-cpp/Nemotron-3-Diarization-GGUF/resolve/main/${file}" \
+        "${data_dir}/models/${file}" "Modele de diarisation (${file})"; then
+        ok "${file}"
+    else
+        missing_count=$((missing_count + 1))
+    fi
+
+    if [ ! -f "${data_dir}/models/${file}" ]; then
+        warn "Fichier de diarisation manquant: ${file}"
+        missing_count=$((missing_count + 1))
+    else
+        ok "Fichier de diarisation present: ${file}"
+    fi
+
+    echo ""
+    echo "📊 Modeles de diarisation manquants : $missing_count"
+    return $missing_count
+}
+
+# -------------------------------------------------------
 # ComfyUI: modèles Qwen-Image 2.1 (seulement si profil comfyui)
 # -------------------------------------------------------
 download_comfyui_models() {
@@ -462,6 +492,11 @@ main() {
         warn "HUGGING_FACE_TOKEN n'est pas défini dans .env."
         warn "  La diarisation sera indisponible jusqu'à ce que le token soit configuré."
         warn "  Obtenir un token : https://huggingface.co/settings/tokens"
+    fi
+
+    # Télécharger le modèle de diarisation (CPU, sans token HF)
+    if ! download_diarization_model "$data_dir"; then
+        warn "Modèle de diarisation manquant : la diarisation des locuteurs sera indisponible."
     fi
 
     # Télécharger les modèles ComfyUI (si profil activé)

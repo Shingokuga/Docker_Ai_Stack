@@ -151,6 +151,9 @@ def famille(tag):
 
 
 def controler(nom, ref, timeout):
+    # Image epinglee par empreinte (repo@sha256:...) : pas de tag a comparer, on ne la signale pas.
+    if "@sha256:" in ref:
+        return {"nom": nom, "actuel": ref, "statut": "epingle par empreinte", "candidats": [], "majeurs": []}
     registre, repo, tag = decomposer(ref)
     tags = tags_pour(registre, repo, timeout)
     if not tags:
