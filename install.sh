@@ -680,7 +680,11 @@ create_data_dirs() {
         # ComfyUI tourne en root dans cette image et les montages masquent les
         # droits de l image : les dossiers doivent rester accessibles en ecriture
         # par root ET par l utilisateur (download-models.sh ecrit en non-root).
-        $run_as chmod -R 777 "$DATA_DIR/comfyui" 2>/dev/null || true
+        # chown sur l utilisateur courant plutot que chmod 777 : on garde des
+        # droits restricts (seuls l utilisateur et root peuvent ecrire).
+        if [ "$(id -u)" -ne 0 ]; then
+            $run_as chown -R "$(id -u):$(id -g)" "$DATA_DIR/comfyui" 2>/dev/null || true
+        fi
     fi
 
     ok "Répertoires de données créés"
