@@ -431,6 +431,9 @@ create_env() {
     if [ $NO_GPU -eq 1 ]; then
         echo ""
         echo "Mode sans GPU : llama-server, whisper, kokoro, docling-serve, ollama, comfyui non démarrés"
+        echo "  Conséquence : pas de modèle de chat local, et les bases de connaissances des agents"
+        echo "  restent vides (le service d'embeddings bge-embed est réservé au GPU)."
+        echo "  Relancez « ./stack agents » sur une machine avec GPU pour les indexer."
         echo ""
     fi
 }

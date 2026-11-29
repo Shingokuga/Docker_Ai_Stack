@@ -103,6 +103,12 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       + `.github/workflows/versions.yml` (cron le 1er du mois, ouvre une issue).
 
 ## 11. Restes — a faire
+- [ ] **Limite assumée du mode `--no-gpu`** : le service d'embeddings (`bge-embed`) et le reranker sont
+      réservés au GPU, et le modèle de chat aussi. Sur une machine sans GPU, les agents sont bien crees
+      (prompt, skills, suggestions) mais **leurs bases de connaissances restent vides** et il n'y a pas de
+      modèle de chat local. La creation le signale clairement au lieu de ramer. A trancher : soit le client
+      a un GPU (stack complete, c'est le cas vise), soit il faut une voie CPU pour le chat ET les embeddings
+      (llama.cpp existe en image CPU : `ghcr.io/ggml-org/llama.cpp:server`).
 - [ ] **Modele de diarisation** : le nouveau modele HF n'est pas encore branche. La plomberie est prete
       (l'outil de transcription renvoie des segments horodates et le champ `speaker` quand le service
       le fournit) ; il reste a declarer le service et le modele.
