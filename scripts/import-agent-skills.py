@@ -171,6 +171,16 @@ def main():
             importes.append({"id": sid_web, "name": sid, "description": desc,
                              "kb": entree.get("kb", cfg.get("kb", "general")), "origin": "openclaw"})
             print("%-24s %-24s %2d fichier(s)  %s" % (agent_id, sid_web, len(fichiers), "DRY" if args.dry_run else "ok"))
+        # Supprimer les dossiers de skills obsoletes (renommage, skill retire de imports.json) :
+        # sans cela, un ancien dossier reste dans le depot et part dans l archive de transfert.
+        if not args.dry_run and os.path.isdir(dest_root):
+            attendus = {s["id"] for s in importes} | {s["id"] for s in own}
+            for nom in sorted(os.listdir(dest_root)):
+                chemin = os.path.join(dest_root, nom)
+                if os.path.isdir(chemin) and nom not in attendus:
+                    shutil.rmtree(chemin, ignore_errors=True)
+                    print("   dossier obsolete supprime : " + nom)
+
         index["skills"] = importes + own
         if not args.dry_run:
             os.makedirs(agent_dir, exist_ok=True)
