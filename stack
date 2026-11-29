@@ -1219,6 +1219,19 @@ cmd_upgrade() {
         return 0
     fi
 
+    # Espace disque : un pull interrompu par un disque plein laisse l'installation a moitie mise a jour.
+    local min_gb="${STACK_UPGRADE_MIN_GB:-10}" docker_root free_kb p
+    docker_root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
+    for p in "$docker_root" "$PWD"; do
+        free_kb=$(df -Pk "$p" 2>/dev/null | awk 'NR==2{print $4}')
+        if [ -n "$free_kb" ] && [ "$free_kb" -lt $((min_gb * 1024 * 1024)) ]; then
+            echo "❌ espace disque insuffisant sur $p : $((free_kb / 1024 / 1024)) Go libres, $min_gb Go requis. Rien n'a ete modifie." >&2
+            echo "   Liberez de la place (docker image prune -a supprime les images inutilisees), puis relancez." >&2
+            echo "   Seuil modifiable : STACK_UPGRADE_MIN_GB=<Go> ./stack upgrade" >&2
+            return 1
+        fi
+    done
+
     local backup_dir
     backup_dir=$(mktemp -d "${TMPDIR:-/tmp}/stack-upgrade-XXXXXX") || { echo "❌ repertoire de sauvegarde impossible" >&2; return 1; }
     cp .env "$backup_dir/env.snapshot" && cp versions.env "$backup_dir/versions.env.snapshot" || { echo "❌ sauvegarde impossible" >&2; return 1; }
@@ -1226,8 +1239,10 @@ cmd_upgrade() {
 
     upgrade_rollback() {
         echo "↩️  retour a la version precedente ($(git rev-parse --short "$old_head"))"
-        git reset --hard --quiet "$old_head"
-        cp "$backup_dir/env.snapshot" .env
+        git reset --hard --quiet "$old_head" \
+            || echo "❌ retour arriere du code impossible (disque plein ?) : liberez de la place puis lancez : git reset --hard $old_head" >&2
+        cp "$backup_dir/env.snapshot" .env \
+            || echo "❌ restauration du .env impossible : copiez a la main $backup_dir/env.snapshot vers .env" >&2
         "${dc[@]}" up -d --remove-orphans >/dev/null 2>&1 || true
         echo "❌ mise a jour annulee. Sauvegarde conservee : $backup_dir"
         return 1
@@ -1289,6 +1304,8 @@ cmd_upgrade() {
         upgrade_rollback; return 1
     fi
     rm -rf "$backup_dir"
+    # les images remplacees ne sont plus referencees : on les supprime (sinon le disque se remplit a chaque mise a jour)
+    docker image prune -f >/dev/null 2>&1 && echo "    🧹 anciennes images supprimees"
 
     if [ "$no_agents" -eq 1 ]; then
         echo "6/6 — outils et agents : saute (--no-agents). Pour les mettre a jour : ./stack outils && ./stack agents"
