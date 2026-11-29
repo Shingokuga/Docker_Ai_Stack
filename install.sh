@@ -469,7 +469,11 @@ create_env() {
     echo "Backend du chat : $LLM_BACKEND"
     if [ "$LLM_BACKEND" = "vllm" ]; then
         # vLLM : modèle safetensors choisi selon la carte (budget = 60 % de la VRAM), pas un GGUF.
-        echo "Modèle LLM : $(python3 scripts/download-vllm-model.py --dry-run 2>/dev/null | /usr/bin/grep 'Modele retenu' | /usr/bin/sed 's/^i  Modele retenu : //' || true)"
+        local vram_gb vllm_opts='--dry-run'
+        vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
+        [ -n "$vram_gb" ] && vllm_opts='$vllm_opts --vram-gb $vram_gb'
+        if [ "$COMFYUI_ENABLED" -eq 1 ]; then vllm_opts='$vllm_opts --comfyui'; else vllm_opts='$vllm_opts --no-comfyui'; fi
+        echo "Modèle LLM : $(python3 scripts/download-vllm-model.py $vllm_opts 2>/dev/null | /usr/bin/grep 'Modele retenu' | /usr/bin/sed 's/^i  Modele retenu : //' || true)"
         echo "(le GGUF $LLM_GGUF ne sert qu'au repli llama.cpp)"
     else
         echo "Modèle LLM : $LLM_GGUF"

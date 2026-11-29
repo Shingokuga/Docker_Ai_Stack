@@ -332,13 +332,14 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
-  # ---------------- vllm (serveur de chat NVIDIA, GPU) ----------------
-  # Backend du modele principal quand le profil "vllm" est actif (COMPOSE_PROFILES).
-  # Les options communes sont ici ; celles qui dependent du modele (parseurs, decodage speculatif)
-  # sont dans config/vllm/<famille>.yaml, la famille etant choisie avec le modele (VLLM_FAMILY) :
-  #   inkling : Inkling-2-Mini (recette officielle, speculator DSpark)
-  #   qwen    : Qwen3.5 (petites cartes, MTP)
-  # vLLM reserve VLLM_GPU_MEMORY_UTIL de la VRAM (0.6) ; ComfyUI garde le reste. Pas de CPU offload.
+# ---------------- vllm (serveur de chat NVIDIA, GPU) ----------------
+# Backend du modele principal quand le profil "vllm" est actif (COMPOSE_PROFILES).
+# Les options communes sont ici ; celles qui dependent du modele (parseurs, decodage speculatif)
+# sont dans config/vllm/<famille>.yaml, la famille etant choisie avec le modele (VLLM_FAMILY) :
+#   qwen38 : Qwen3.8-Flash-Next (conteneur local-inference-lab : vllm-b12x)
+#   inkling : Inkling-2-Mini (recette officielle, speculator DSpark) -> config/vllm/inkling.yaml
+#   qwen : Qwen3.5 (petites cartes, MTP) -> config/vllm/qwen.yaml
+# vLLM reserve VLLM_GPU_MEMORY_UTIL de la VRAM ; le reste va a ComfyUI. Pas de CPU offload.
   vllm:
     image: ${IMG_VLLM:?IMG_VLLM manquant (versions.env)}
     restart: unless-stopped
@@ -353,7 +354,7 @@ services:
       - ${DATA_DIR:-./data}/models:/models:ro
       - ./config/vllm:/vllm-config:ro
     command:
-      - /models/${VLLM_MODEL_DIR:-Inkling-2-Mini}
+      - /models/${VLLM_MODEL_DIR:-Qwen3.5-4B-AWQ-4bit}
       - --config
       - /vllm-config/${VLLM_FAMILY:-inkling}.yaml
       - --served-model-name
@@ -379,6 +380,133 @@ services:
       timeout: 10s
       retries: 15
       start_period: 600s
+    networks: [ai_net]
+    logging: *default-logging
+
+# ---------------- vllm-b12x (serveur Qwen3.8, NVIDIA RTX PRO / B12x) ----------------
+# Conteneur communautaire ghcr.io/local-inference-lab/vllm :release-10152026.
+# Qwen3.8-Flash-Next-FP4-Local (102,1 Go, MoE 512, PLE offload). Ne partage pas la carte.
+  vllm-b12x:
+    image: ${IMG_VLLM_B12X:?IMG_VLLM_B12X manquant (versions.env)}
+    restart: unless-stopped
+    profiles: ["vllm-b12x"]
+    # Ce profil remplace le profil vllm.
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      HF_TOKEN: ${HUGGING_FACE_TOKEN:-}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+      - qwen38-cache:/cache:rw
+    command:
+      - /bin/bash
+      - -c
+      - |
+        set -euo pipefail
+        export B12X_DENSE_SPLITK_TURBO=1
+        export B12X_DYNAMIC_DETERMINISTIC_OUTPUT=0
+        export B12X_DYNAMIC_DIRECT_EXPERT_SCALES=1
+        export B12X_DYNAMIC_SKIP_SPLIT_BARRIER_RESET=1
+        export B12X_DYNAMIC_SPLIT_COMPUTE_MAC=224
+        export B12X_DYNAMIC_SPLIT_FAST_PREPARE=1
+        export B12X_DYNAMIC_SPLIT_LOW_SMEM=1
+        export B12X_DYNAMIC_SPLIT_ROUTE_COMPUTE=1
+        export B12X_DYNAMIC_WORK_SOURCE=persistent_grid
+        export B12X_W4A16_A4_PREFILL=1
+        export B12X_DISK_BACKEND=io_uring
+        export B12X_MHC_PDL=1
+        export B12X_PCIE_ONESHOT_BLOCK_LIMIT=4
+        export B12X_PCIE_ONESHOT_PDL=1
+        export B12X_PCIE_ONESHOT_THREADS=512
+        export CUDA_BINARY_LOADER_THREAD_COUNT=8
+        export CUDA_DEVICE_ORDER=PCI_BUS_ID
+        export CUDA_MODULE_LOADING=LAZY
+        export CUTE_DSL_ARCH=sm_120a
+        export INSTANTTENSOR_BACKEND=BUFFERED
+        export NCCL_BUFFSIZE=2097152
+        export NCCL_CUMEM_ENABLE=0
+        export NCCL_IB_DISABLE=1
+        export NCCL_MAX_NCHANNELS=16
+        export NCCL_MIN_NCHANNELS=16
+        export NCCL_NET_PLUGIN=spcx
+        export NCCL_P2P_LEVEL=SYS
+        export NCCL_PROTO=LL,LL128,Simple
+        export OMP_NUM_THREADS=2
+        export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+        export SAFETENSORS_FAST_GPU=1
+        export TORCHINDUCTOR_LOOP_ORDERING_AFTER_FUSION=0
+        export TORCH_CUDA_ARCH_LIST=12.0a
+        export VLLM_B12X_DENSE_ACTIVATION_MODE=auto
+        export VLLM_B12X_MOE_FP4_FORCE_A16=1
+        export VLLM_CAUSAL_CONV1D_UPDATE_HOIST=1
+        export VLLM_COMPUTE_NANS_IN_LOGITS=0
+        export VLLM_DISABLED_KERNELS=MarlinFP8ScaledMMLinearKernel
+        export VLLM_ENABLE_PCIE_ALLREDUCE=1
+        export VLLM_GDN_SPEC_DECODE_METADATA_FASTPATH=1
+        export VLLM_LM_HEAD_A16=1
+        export VLLM_MEMORY_PROFILER_ESTIMATE_CUDAGRAPHS=0
+        export VLLM_MTP_NVFP4_LM_HEAD=1
+        export VLLM_MXFP8_LM_HEAD=0
+        export VLLM_PCIE_ALLREDUCE_BACKEND=b12x
+        export VLLM_PLE_CPU_OFFLOAD=1
+        export VLLM_QWEN3_8_FLASH_NEXT_HC_TP=0
+        export VLLM_QWEN3_8_FLASH_NEXT_MTP_COMPACT=1
+        export VLLM_QWEN3_8_FLASH_NEXT_OVERLAP=1
+        export VLLM_SSM_CONV_STATE_LAYOUT=DS
+        export VLLM_USE_FASTOKENS=1
+        export VLLM_USE_V2_MODEL_RUNNER=1
+        export VLLM_WORKER_MULTIPROC_METHOD=spawn
+        export TORCH_ALLOW_TF32_CUBLAS_OVERRIDE=1
+        export TORCH_NCCL_USE_COMM_NONBLOCKING=0
+        exec /usr/local/bin/lil-entrypoint \
+          nvidia/Qwen3.8-Flash-Next-FP4-Local \
+          --host 0.0.0.0 \
+          --port 8000 \
+          --async-scheduling \
+          --block-size 64 \
+          --compilation-config '{"cudagraph_mode":"FULL_AND_PIECEWISE","custom_ops":["all"]}' \
+          --decode-context-parallel-size 1 \
+          --dtype bfloat16 \
+          --enable-auto-tool-choice \
+          --enable-chunked-prefill \
+          --no-enable-flashinfer-autotune \
+          --enable-prefix-caching \
+          --enable-prompt-tokens-details \
+          --gdn-decode-kernel b12x \
+          --gpu-memory-utilization 0.975 \
+          --kv-cache-dtype fp8 \
+          --no-language-model-only \
+          --linear-backend b12x \
+          --load-format instanttensor \
+          --mamba-cache-mode align \
+          --mamba-ssm-cache-dtype auto \
+          --max-cudagraph-capture-size 64 \
+          --max-model-len 32768 \
+          --max-num-batched-tokens 6019 \
+          --max-num-seqs 4 \
+          --mm-encoder-tp-mode data \
+          --mm-processor-cache-gb 0.0 \
+          --moe-backend b12x \
+          --pipeline-parallel-size 1 \
+          --quantization modelopt_mixed \
+          --reasoning-parser qwen3 \
+          --speculative-config '{"method":"mtp","draft_sample_method":"probabilistic","rejection_sample_method":"standard","moe_backend":"b12x","num_speculative_tokens":3}' \
+          --tensor-parallel-size 1 \
+          --tool-call-parser qwen3_xml
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: ["gpu"]
+              driver: nvidia
+              count: -1
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 900s
     networks: [ai_net]
     logging: *default-logging
 

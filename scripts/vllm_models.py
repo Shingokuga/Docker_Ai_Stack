@@ -1,26 +1,70 @@
 #!/usr/bin/env python3
-# Modeles vLLM (serveur NVIDIA) : poids safetensors + empreinte SHA-256 de chaque fichier.
-# vLLM ne lit pas le GGUF : chaque modele est un depot Hugging Face de safetensors.
+# vLLM models: safetensors SHA-256 hashes + metadata
 #
-# Le modele est choisi sur le BUDGET vLLM (part de la carte reservee a vLLM, 60 %), pas sur la
-# VRAM brute : poids + cache KV (contexte x requetes concurrentes) + activations.
-# Du plus gros au plus petit : le premier qui tient est retenu.
-#
-# "famille" = jeu d options vLLM (config/vllm/<famille>.yaml) : Inkling n a ni les parseurs
-# ni le speculator des Qwen.
-#
-# KV_KO : Ko de cache KV par token et par sequence, ESTIMATION PRUDENTE (toutes les couches
-# comptees ; les modeles hybrides ou a fenetre glissante en utilisent moins en reel).
+# Models selected by vLLM budget (GPU memory fraction).
+# Budget = VRAM * part. With ComfyUI: part=0.6; without: model min.
+# family = vLLM config (config/vllm/<family>.yaml).
+# kv_ko = KB KV cache per token per sequence (conservative).
+# vram_go = weights in VRAM (PLE offload for Qwen3.8).
+# part_min = min GPU memory fraction this model needs.
+# comfyui_ok = False = cannot share GPU with ComfyUI.
 
 ACTIVATIONS_GO = 1.5
+PART_VLLM_AVEC_COMFYUI = 0.6
 
 MODELS = {
+    "nvidia/Qwen3.8-Flash-Next-FP4-Local": {
+        "dir": "Qwen3.8-Flash-Next-FP4-Local",
+        "family": "qwen38",
+        "desc": "Qwen3.8-Flash-Next FP4 (NVIDIA) MoE 512 experts MTP PLE offloaded to RAM",
+        "poids_go": 102.19,
+        "vram_go": 73.2,
+        "kv_ko": 12,
+        "part_min": 0.975,
+        "comfyui_ok": False,
+        "files": {
+            "chat_template.jinja": ("c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041", 8952),
+            "config.json": ("b50dbc52a0c83b0cd2a44a372c1fb6b5e0e6827d22f2611c97d4d030f92f6b28", 75217),
+            "generation_config.json": ("e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e", 202),
+            "merges.txt": ("a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d", 3353259),
+            "model.safetensors.index.json": ("5fa166bbb1cf25adda455117563efa72a2072272001f459eedece131ffc913e1", 47280974),
+            "preprocessor_config.json": ("27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516", 390),
+            "tensors/model-00001-of-00021.safetensors": ("ebf3648c5f4cd1f24e79789e7803498dc4e74cb52515cc515b2d22cf8161953b", 5000643504),
+            "tensors/model-00002-of-00021.safetensors": ("79a643fc5c024089cecd32ca27dc43e671cbec70ff3628b728909b7656ac43ec", 5002792096),
+            "tensors/model-00003-of-00021.safetensors": ("c45f942203db4c7f5a1071700b93b908495cc790271acddfff39091c2b953923", 5002927400),
+            "tensors/model-00004-of-00021.safetensors": ("071ab9cf963ca0f1a6a194b4cec485f5de18ef9804da915b2e6abd0eb0c707af", 5003194672),
+            "tensors/model-00005-of-00021.safetensors": ("f80d17870eb1d36917257494770984953476583c57737f61fdbd341c957b9715", 5003151448),
+            "tensors/model-00006-of-00021.safetensors": ("3e9183d4ebb267fa92429184d5132d302cb1a98fd049149e5d01dccd4ca65795", 5002892148),
+            "tensors/model-00007-of-00021.safetensors": ("aa1ad959c4d62e0bc4600fd0b57cc2939b463e9fb53dc01020e188552b52ce5a", 5002907708),
+            "tensors/model-00008-of-00021.safetensors": ("0b18844027be74b84b240f23bf3a744bc29b35de0bd384f41c40cd85e6339326", 5003103756),
+            "tensors/model-00009-of-00021.safetensors": ("2d0b6c66790c17f8b1fdcf442f541778c8f0a381aca26c11b9d7cfcf7c96f2f0", 5002976316),
+            "tensors/model-00010-of-00021.safetensors": ("3ed9bd73745aebf6dc136f437b67d6b9fc3d38d25ad84300b399164bc87a72b7", 5002834136),
+            "tensors/model-00011-of-00021.safetensors": ("4936ff28c6cc8b66653ddb9cae28bc284569a1a2f7116819a017dc1a0e517ed8", 5002685828),
+            "tensors/model-00012-of-00021.safetensors": ("dd7df5a6ff73e9960412243f744eab9ec35f4be40da5bb158dc4ba8796b33742", 5002912920),
+            "tensors/model-00013-of-00021.safetensors": ("28a455c8ea4ebaa847fb4cbed2bc1de9eff0b501dd3f848a3a3cfc38778e8500", 5003237060),
+            "tensors/model-00014-of-00021.safetensors": ("6941676e685abf9817d9c48a17fdeda20b2b72d16217555252aa4c602b7f98b8", 4845006312),
+            "tensors/model-00015-of-00021.safetensors": ("2a1129b5acfc24a45bf402aa63dcef08b531aedfdaf5233c65fd3d12dc303fdd", 4860574920),
+            "tensors/model-00016-of-00021.safetensors": ("635e97fbad78fa988647d407e2b58e55d551ef94d798c9b6fb5550de25e86429", 4950031028),
+            "tensors/model-00017-of-00021.safetensors": ("bf60d564d89a805b67f8be5f2847a1b1567a70dbc23d19754395c127568474ad", 4950030896),
+            "tensors/model-00018-of-00021.safetensors": ("c5bde22f9364e82eb25973456795592fdcb4b158bc2095898979a2566bf4c562", 4950030896),
+            "tensors/model-00019-of-00021.safetensors": ("da3dc3b4f428f5b9dd53362691043d0242f48d03adca9b7b553bd9f3a1e96350", 4950030904),
+            "tensors/model-00020-of-00021.safetensors": ("4978bb6b8480cfc02d3c8bc84ba86202889f5f10d090bb17c21fee663cea7683", 4950030904),
+            "tensors/model-00021-of-00021.safetensors": ("48203838f2c76921bddbf1cc51d20a23858c128821a21add55fa1778e5e25283", 2700016864),
+            "tokenizer.json": ("0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3", 12809320),
+            "tokenizer_config.json": ("b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27", 17928),
+            "video_preprocessor_config.json": ("7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13", 385),
+            "vocab.json": ("ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003", 6722759),
+        },
+    },
     "thinkingmachines/Inkling-2-Mini": {
         "dir": "Inkling-2-Mini",
         "family": "inkling",
-        "desc": "Inkling 2 Mini, MoE 26B (3,5B actifs), NVFP4, Apache-2.0, speculator DSpark inclus",
+        "desc": "Inkling 2 Mini MoE 26B 3.5B actif NVFP4 Apache-2.0 DSpark speculator",
         "poids_go": 20.16,
+        "vram_go": 20.2,
         "kv_ko": 192,
+        "part_min": 0.6,
+        "comfyui_ok": True,
         "files": {
             "chat_template.jinja": ("53a9035f3255945704b5857657cfb00c1165090c0641c4f782a0cbf268cc16dc", 6868),
             "config.json": ("a7a349601f0984c4abf999c480ef775d8567d21f5f84b4e8a3e035b44f288dc2", 2722),
@@ -38,9 +82,12 @@ MODELS = {
     "cyankiwi/Qwen3.5-9B-AWQ-4bit": {
         "dir": "Qwen3.5-9B-AWQ-4bit",
         "family": "qwen",
-        "desc": "Qwen3.5 9B AWQ 4 bits, tetes MTP",
+        "desc": "Qwen3.5 9B AWQ 4 bits MTP",
         "poids_go": 9.07,
+        "vram_go": 9.1,
         "kv_ko": 64,
+        "part_min": 0.6,
+        "comfyui_ok": True,
         "files": {
             "chat_template.jinja": ("a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715", 7756),
             "config.json": ("253e45b0c2b5716f70601423ed2b47cba6ec196ca036bf1a8d7bfe29e5901279", 12385),
@@ -59,9 +106,12 @@ MODELS = {
     "cyankiwi/Qwen3.5-4B-AWQ-4bit": {
         "dir": "Qwen3.5-4B-AWQ-4bit",
         "family": "qwen",
-        "desc": "Qwen3.5 4B AWQ 4 bits, tetes MTP, pour les petites cartes",
+        "desc": "Qwen3.5 4B AWQ 4 bits MTP petites cartes",
         "poids_go": 4.04,
+        "vram_go": 4.0,
         "kv_ko": 64,
+        "part_min": 0.6,
+        "comfyui_ok": True,
         "files": {
             "chat_template.jinja": ("a4aee8afcf2e0711942cf848899be66016f8d14a889ff9ede07bca099c28f715", 7756),
             "config.json": ("6ab1e4f1d1695f687accde679fee33835b848b1825f1948a3d558c1a399bb7dc", 11865),
@@ -77,8 +127,8 @@ MODELS = {
     },
 }
 
-# Du plus gros au plus petit
 ORDRE = (
+    "nvidia/Qwen3.8-Flash-Next-FP4-Local",
     "thinkingmachines/Inkling-2-Mini",
     "cyankiwi/Qwen3.5-9B-AWQ-4bit",
     "cyankiwi/Qwen3.5-4B-AWQ-4bit",
@@ -86,28 +136,37 @@ ORDRE = (
 
 
 def kv_go(repo, ctx, seqs):
-    # Cache KV en Go pour une longueur de contexte et un nombre de requetes concurrentes.
-    return MODELS[repo]["kv_ko"] * 1024.0 * ctx * seqs / (1024.0 ** 3)
+    return MODELS[repo]["kv_ko"] * 1024.0 * ctx * seqs / 1e9
 
 
 def vram_requise_go(repo, ctx, seqs):
-    # VRAM necessaire : poids + cache KV + activations.
-    return MODELS[repo]["poids_go"] + kv_go(repo, ctx, seqs) + ACTIVATIONS_GO
+    return MODELS[repo]["vram_go"] + kv_go(repo, ctx, seqs) + ACTIVATIONS_GO
 
 
-def choisir(vram_go, ctx, seqs, fraction):
-    # Plus gros modele qui tient dans le budget vLLM. Renvoie (repo, ctx) ou (None, 0).
-    budget = vram_go * fraction
-    # 1re passe : chaque modele, du plus gros au plus petit, au contexte demande puis a 16K
-    # (en dessous de 16K un agent n est plus utilisable : mieux vaut un modele plus petit).
+def part_vllm(repo, comfyui):
+    if comfyui:
+        return PART_VLLM_AVEC_COMFYUI
+    return max(PART_VLLM_AVEC_COMFYUI, MODELS[repo]["part_min"])
+
+
+def choisir(vram_go, ctx, seqs, comfyui=True, fraction=None):
     for repo in ORDRE:
+        m = MODELS[repo]
+        if comfyui and not m["comfyui_ok"]:
+            continue
+        part = part_vllm(repo, comfyui)
+        if fraction is not None and not comfyui:
+            part = max(part, fraction)
+        budget = vram_go * part
         for c in sorted({ctx, 16384}, reverse=True):
             if c <= ctx and vram_requise_go(repo, c, seqs) <= budget:
-                return repo, c
-    # 2e passe : dernier recours, contexte reduit.
+                return repo, c, part
     for repo in ORDRE:
-        for c in (16384, 8192, 4096, 2048):
-            if vram_requise_go(repo, c, seqs) <= budget:
-                return repo, c
-    return None, 0
-
+        m = MODELS[repo]
+        if comfyui and not m["comfyui_ok"]:
+            continue
+        part = part_vllm(repo, comfyui)
+        for c in (8192, 4096, 2048):
+            if vram_requise_go(repo, c, seqs) <= vram_go * part:
+                return repo, c, part
+    return None, 0, 0

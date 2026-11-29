@@ -451,13 +451,47 @@ main() {
         repo_gguf="DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF"
     fi
 
-    # Mode --select-only : écrire LLM_GGUF et LLM_MMPROJ dans .env, ne pas télécharger
+    # Mode --select-only : le modele vLLM (safetensors) est choisi par Python ;
+    # le GGUF (repli llama.cpp) aussi. On ecrit tout dans .env, pas de telechargement.
     if [ "$select_only" = 1 ]; then
-        write_env "LLM_GGUF" "$llm_gguf"
-        write_env "LLM_MMPROJ" "$llm_mmproj"
-        info "Mode --select-only: aucun téléchargement"
-        ok "LLM_GGUF=${llm_gguf}"
-        ok "LLM_MMPROJ=${llm_mmproj}"
+        local backend
+        backend=$(read_env "LLM_BACKEND" "llamacpp")
+        local vram_gb
+        vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
+        local vllm_opts="--dry-run"
+        if [ -n "$vram_gb" ]; then vllm_opts="$vllm_opts --vram-gb $vram_gb"; fi
+        if echo "$compose_profiles" | /usr/bin/grep -q "comfyui"; then vllm_opts="$vllm_opts --comfyui"; else vllm_opts="$vllm_opts --no-comfyui"; fi
+        if [ "$backend" = "vllm" ]; then
+            if ! python3 scripts/download-vllm-model.py $vllm_opts > /dev/null 2>&1; then
+                die "Echec de la selection du modele vLLM."
+            fi
+            info "Mode --select-only: aucun telechargement"
+            local vllm_dir vllm_family max_model_len
+            vllm_dir=$(read_env "VLLM_MODEL_DIR" "")
+            vllm_family=$(read_env "VLLM_FAMILY" "")
+            max_model_len=$(read_env "VLLM_MAX_MODEL_LEN" "")
+            [ -n "$vllm_dir" ] && ok "VLLM_MODEL_DIR=$vllm_dir"
+            [ -n "$vllm_family" ] && ok "VLLM_FAMILY=$vllm_family"
+            [ -n "$max_model_len" ] && ok "VLLM_MAX_MODEL_LEN=$max_model_len"
+        fi
+        if [ -z "$llm_gguf" ]; then
+            if [ "$gpu_tier" = "L" ]; then
+                llm_gguf="Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"
+            else
+                llm_gguf="Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf"
+            fi
+            write_env "LLM_GGUF" "$llm_gguf"
+            ok "LLM_GGUF (repli llama.cpp)=${llm_gguf}"
+        fi
+        if [ -z "$llm_mmproj" ]; then
+            if [ "$gpu_tier" = "L" ]; then
+                llm_mmproj="mmproj-qwen38-27b-F16.gguf"
+            else
+                llm_mmproj="mmproj-qwen35-9b-F16.gguf"
+            fi
+            write_env "LLM_MMPROJ" "$llm_mmproj"
+            ok "LLM_MMPROJ (repli llama.cpp)=${llm_mmproj}"
+        fi
         exit 0
     fi
 

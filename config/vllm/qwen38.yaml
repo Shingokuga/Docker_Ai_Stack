@@ -1,0 +1,3 @@
+# vLLM options pour Qwen3.8-Flash-Next-FP4-Local (conteneur local-inference-lab)
+# Les surcharges se font via variables d'environnement (PROFILE, etc.)
+# dans le conteneur ghcr.io/local-inference-lab/vllm:release-10152026

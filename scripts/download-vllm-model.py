@@ -2,21 +2,22 @@
 """
 Telecharge le modele vLLM (safetensors) adapte a la carte.
 
-Choix du modele : calcule sur le BUDGET vLLM (60 % de la carte, l autre 40 % va a ComfyUI),
-pas sur la VRAM brute. Sont comptes les poids, le cache KV (longueur de contexte x nombre de
-requetes concurrentes) et ~1,5 Go d activations. Voir scripts/vllm_models.py.
+Le modele est choisi sur le BUDGET vLLM de la carte (voir scripts/vllm_models.py) :
+  - ComfyUI actif  : vLLM garde 60 %, ComfyUI 40 % -> Inkling, ou un Qwen3.5 sur les petites cartes
+  - ComfyUI absent : un modele plus gros peut prendre la carte (Qwen3.8-Flash-Next, 97,5 %)
+Sont comptes : les poids en VRAM, le cache KV (contexte x requetes) et 1,5 Go d activations.
 
-Chaque fichier est verifie par SHA-256 (empreintes figees dans vllm_models.py) ; un fichier
-deja present et valide n est pas retelecharge. La revision du depot est figee elle aussi.
+Chaque fichier est verifie par SHA-256 ; un fichier deja present et valide n est pas retelecharge.
 
 Usage :
-  python3 scripts/download-vllm-model.py             # detection automatique de la carte
-  python3 scripts/download-vllm-model.py --vram-gb 16 # VRAM forcee
-  python3 scripts/download-vllm-model.py --all        # tous les modeles (tests)
+  python3 scripts/download-vllm-model.py              # carte et ComfyUI detectes
+  python3 scripts/download-vllm-model.py --dry-run    # indique le choix sans telecharger
+  python3 scripts/download-vllm-model.py --vram-gb 96 --no-comfyui
 """
 import argparse
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 
@@ -24,7 +25,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vllm_models import MODELS, choisir, vram_requise_go
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PART_VLLM = 0.6
 CTX_PAR_DEFAUT = 32768
 REQUETES_PAR_DEFAUT = 3
 
@@ -65,20 +65,42 @@ def lire_env(key, defaut=""):
     return defaut
 
 
+def ecrire_env(cle, valeur):
+    chemin = os.path.join(ROOT, ".env")
+    if not os.path.isfile(chemin):
+        return
+    with open(chemin, encoding="utf-8") as f:
+        lignes = f.read().splitlines()
+    trouve = False
+    for i, l in enumerate(lignes):
+        if l.startswith(cle + "="):
+            lignes[i] = cle + "=" + valeur
+            trouve = True
+    if not trouve:
+        lignes.append(cle + "=" + valeur)
+    with open(chemin, "w", encoding="utf-8") as f:
+        f.write(chr(10).join(lignes) + chr(10))
+
+
 def vram_go():
-    """VRAM de la carte, en Go (0 si inconnue)."""
+    # VRAM de la carte en Go DECIMAUX (nvidia-smi donne des Mio : x 1,048576).
     r = subprocess.run(["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
                        capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip():
         try:
-            return int(r.stdout.strip().splitlines()[0]) / 1024.0
+            return int(r.stdout.strip().splitlines()[0]) * 1048576 / 1e9
         except ValueError:
             pass
     return 0.0
 
 
+def comfyui_actif():
+    return "comfyui" in [p.strip() for p in lire_env("COMPOSE_PROFILES", "").split(",")]
+
+
 def telecharger(url, dest, attendu, taille):
-    """Telecharge un fichier et verifie son SHA-256 (reprend si partiel)."""
+    # Telecharge un fichier et verifie son SHA-256 (reprend si partiel).
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
     if os.path.isfile(dest):
         if os.path.getsize(dest) == taille and sha256(dest) == attendu:
             return True
@@ -98,16 +120,27 @@ def telecharger(url, dest, attendu, taille):
     return True
 
 
+def deja_la(dest, attendu, taille):
+    return os.path.isfile(dest) and os.path.getsize(dest) == taille and sha256(dest) == attendu
+
+
 def telecharger_modele(repo, data_dir):
     spec = MODELS[repo]
     cible = os.path.join(data_dir, "models", spec["dir"])
     os.makedirs(cible, exist_ok=True)
     info("Modele vLLM : " + repo)
-    info("Poids : %.1f Go dans %s" % (spec["poids_go"], cible))
+    info("Poids : %.1f Go sur disque dans %s" % (spec["poids_go"], cible))
+    a_telecharger = [(n, h, t) for n, (h, t) in sorted(spec["files"].items())
+                     if not (os.path.isfile(os.path.join(cible, n)) and os.path.getsize(os.path.join(cible, n)) == t)]
+    besoin = sum(t for _, _, t in a_telecharger)
+    libre = shutil.disk_usage(cible).free
+    if besoin > libre * 0.95:
+        err("Espace disque insuffisant : %.1f Go a telecharger, %.1f Go libres." % (besoin / 1e9, libre / 1e9))
+        return 1
     echecs = []
     for nom, (attendu, taille) in sorted(spec["files"].items()):
         dest = os.path.join(cible, nom)
-        if os.path.isfile(dest) and os.path.getsize(dest) == taille and sha256(dest) == attendu:
+        if deja_la(dest, attendu, taille):
             continue
         url = "https://huggingface.co/%s/resolve/main/%s" % (repo, nom)
         if telecharger(url, dest, attendu, taille):
@@ -121,28 +154,26 @@ def telecharger_modele(repo, data_dir):
     return 0
 
 
-def ecrire_env(cle, valeur):
-    chemin = os.path.join(ROOT, ".env")
-    if not os.path.isfile(chemin):
-        return
-    with open(chemin, encoding="utf-8") as f:
-        lignes = f.read().splitlines()
-    trouve = False
-    for i, l in enumerate(lignes):
-        if l.startswith(cle + "="):
-            lignes[i] = cle + "=" + valeur
-            trouve = True
-    if not trouve:
-        lignes.append(cle + "=" + valeur)
-    with open(chemin, "w", encoding="utf-8") as f:
-        f.write(chr(10).join(lignes) + chr(10))
+def appliquer_profil(famille):
+    # qwen38 tourne dans un conteneur communautaire (service vllm-b12x) ; les autres dans le service vllm.
+    profils = [p.strip() for p in lire_env("COMPOSE_PROFILES", "").split(",") if p.strip()]
+    cible = "vllm-b12x" if famille == "qwen38" else "vllm"
+    autre = "vllm" if cible == "vllm-b12x" else "vllm-b12x"
+    nouveau = [cible if p == autre else p for p in profils]
+    if cible not in nouveau:
+        nouveau.insert(0, cible)
+    ecrire_env("COMPOSE_PROFILES", ",".join(dict.fromkeys(nouveau)))
+    # llama.cpp et un autre vLLM ne doivent pas tourner en meme temps.
+    return cible
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--vram-gb", type=float, help="VRAM de la carte en Go (detectee sinon)")
+    ap.add_argument("--vram-gb", type=float, help="VRAM de la carte en Go decimaux (detectee sinon)")
     ap.add_argument("--ctx", type=int, default=CTX_PAR_DEFAUT, help="longueur de contexte visee")
     ap.add_argument("--seqs", type=int, default=REQUETES_PAR_DEFAUT, help="requetes concurrentes")
+    ap.add_argument("--no-comfyui", action="store_true", help="suppose ComfyUI absent")
+    ap.add_argument("--comfyui", action="store_true", help="suppose ComfyUI actif")
     ap.add_argument("--all", action="store_true", help="telecharge tous les modeles (tests)")
     ap.add_argument("--dry-run", action="store_true", help="indique le modele retenu sans rien telecharger")
     args = ap.parse_args()
@@ -152,36 +183,39 @@ def main():
         data_dir = os.path.join(ROOT, data_dir)
     os.makedirs(os.path.join(data_dir, "models"), exist_ok=True)
 
-    vram = args.vram_gb if args.vram_gb else vram_go()
-    if not vram:
-        warn("VRAM de la carte inconnue : estimation d apres le palier GPU_TIER du .env")
-        palier = lire_env("GPU_TIER", "M").upper()
-        vram = {"S": 8.0, "M": 16.0, "L": 48.0}.get(palier, 16.0)
-
-    info("VRAM detectee : %.0f Go — budget vLLM : %.1f Go (%.0f %% reserve a ComfyUI)" % (vram, vram * PART_VLLM, (1 - PART_VLLM) * 100))
-
     if args.all:
         rc = 0
         for repo in MODELS:
             rc = rc or telecharger_modele(repo, data_dir)
         return rc
 
-    repo, ctx = choisir(vram, args.ctx, args.seqs, PART_VLLM)
+    vram = args.vram_gb if args.vram_gb else vram_go()
+    if not vram:
+        warn("VRAM de la carte inconnue : estimation d apres le palier GPU_TIER du .env")
+        palier = lire_env("GPU_TIER", "M").upper()
+        vram = {"S": 8.0, "M": 16.0, "L": 48.0}.get(palier, 16.0)
+    comfyui = True if args.comfyui else (False if args.no_comfyui else comfyui_actif())
+
+    info("VRAM : %.1f Go, ComfyUI %s" % (vram, "actif" if comfyui else "absent"))
+    repo, ctx, part = choisir(vram, args.ctx, args.seqs, comfyui)
     if not repo:
-        err("Aucun modele ne tient dans %.1f Go de budget vLLM (VRAM %.0f Go)." % (vram * PART_VLLM, vram))
+        err("Aucun modele ne tient sur %.1f Go de VRAM%s." % (vram, " (ComfyUI actif : vLLM n a que 60 %)" if comfyui else ""))
         err("Le backend vLLM n est pas possible sur cette carte : utilisez llama.cpp (--no-gpu).")
         return 1
 
-    info("Modele retenu : %s (%.1f Go de poids, contexte %d, %d requetes concurrentes)" % (repo, MODELS[repo]["poids_go"], ctx, args.seqs))
-    info("VRAM requise : %.1f Go / budget %.1f Go" % (vram_requise_go(repo, ctx, args.seqs), vram * PART_VLLM))
+    spec = MODELS[repo]
+    info("Modele retenu : %s (%.1f Go sur disque, %.1f Go en VRAM, contexte %d, %d requetes concurrentes)" % (repo, spec["poids_go"], spec["vram_go"], ctx, args.seqs))
+    info("VRAM requise : %.1f Go / budget %.1f Go (%.1f %% de la carte)" % (vram_requise_go(repo, ctx, args.seqs), vram * part, part * 100))
     if args.dry_run:
         return 0
     rc = telecharger_modele(repo, data_dir)
     if rc == 0:
-        ecrire_env("VLLM_MODEL_DIR", MODELS[repo]["dir"])
-        ecrire_env("VLLM_FAMILY", MODELS[repo]["family"])
+        ecrire_env("VLLM_MODEL_DIR", spec["dir"])
+        ecrire_env("VLLM_FAMILY", spec["family"])
         ecrire_env("VLLM_MAX_MODEL_LEN", str(ctx))
-        ok("VLLM_MODEL_DIR=%s et VLLM_MAX_MODEL_LEN=%d ecrits dans .env" % (MODELS[repo]["dir"], ctx))
+        ecrire_env("VLLM_GPU_MEMORY_UTIL", "%.3f" % part if part > 0.6 else "0.6")
+        service = appliquer_profil(spec["family"])
+        ok("VLLM_MODEL_DIR=%s, famille %s, service %s, part de la carte %.3f (ecrits dans .env)" % (spec["dir"], spec["family"], service, part))
     return rc
 
 
