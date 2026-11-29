@@ -425,6 +425,8 @@ main() {
     info "LLM_MMPROJ: ${llm_mmproj:-<non défini>}"
 
     # Détermination des fichiers selon le GPU tier (si non déjà définis)
+    # On écrit dans .env ICI : le bloc --select-only plus loin ne réécrit que si la variable
+    # est vide, donc sans cette écriture .env gardait LLM_GGUF vide et la validation échouait.
     if [ -z "$llm_gguf" ]; then
         if [ "$gpu_tier" = "L" ]; then
             llm_gguf="Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"
@@ -433,6 +435,7 @@ main() {
         fi
         info "LLM_GGUF défini automatiquement: $llm_gguf"
     fi
+    write_env "LLM_GGUF" "$llm_gguf"
 
     if [ -z "$llm_mmproj" ]; then
         if [ "$gpu_tier" = "L" ]; then
@@ -442,6 +445,7 @@ main() {
         fi
         info "LLM_MMPROJ défini automatiquement: $llm_mmproj"
     fi
+    write_env "LLM_MMPROJ" "$llm_mmproj"
 
     # Déterminer le repo Hugging Face selon le GPU tier
     local repo_gguf
@@ -460,6 +464,7 @@ main() {
         vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
         # --select : le script choisit le modele et ecrit le .env (aucun telechargement ici).
         local vllm_opts=""
+        # if et non [ ] && : sous set -e, un test vide termine le script
         if [ -n "$vram_gb" ]; then vllm_opts="$vllm_opts --vram-gb $vram_gb"; fi
         if echo "$compose_profiles" | /usr/bin/grep -q "comfyui"; then vllm_opts="$vllm_opts --comfyui"; else vllm_opts="$vllm_opts --no-comfyui"; fi
         if [ "$backend" = "vllm" ]; then
@@ -470,7 +475,7 @@ main() {
             if ! python3 scripts/download-vllm-model.py $vllm_opts --select > "$vllm_log" 2>&1; then
                 warn "Selection du modele vLLM impossible :"
                 while IFS= read -r ligne; do
-                    [ -n "$ligne" ] && warn "  $ligne"
+                    if [ -n "$ligne" ]; then warn "  $ligne"; fi
                 done < "$vllm_log"
                 rm -f "$vllm_log"
                 die "Echec de la selection du modele vLLM."

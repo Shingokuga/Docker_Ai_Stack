@@ -332,7 +332,9 @@ ask_config() {
         elif [ "${ENABLE_VLLM:-}" = "0" ] || [ "${ENABLE_VLLM:-}" = "false" ]; then
             LLM_BACKEND="llamacpp"
         else
-            LLM_BACKEND="$env_llm_backend"
+            # .env peut ne pas encore exister (première installation) : on retombe sur
+            # llamacpp. Sans ce défaut, LLM_BACKEND restait vide, et COMPOSE_PROFILES aussi.
+            LLM_BACKEND="${env_llm_backend:-llamacpp}"
         fi
     else
         info "Backend du modele de chat :"
@@ -471,7 +473,8 @@ create_env() {
         # vLLM : modèle safetensors choisi selon la carte (budget = 60 % de la VRAM), pas un GGUF.
         local vram_gb vllm_opts='--dry-run'
         vram_gb=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1 | awk '{print $1 * 1048576 / 1e9}' 2>/dev/null || echo "")
-        [ -n "$vram_gb" ] && vllm_opts='$vllm_opts --vram-gb $vram_gb'
+        # if et non [ ] && : sous set -e, un test vide termine le script
+        if [ -n "$vram_gb" ]; then vllm_opts='$vllm_opts --vram-gb $vram_gb'; fi
         if [ "$COMFYUI_ENABLED" -eq 1 ]; then vllm_opts='$vllm_opts --comfyui'; else vllm_opts='$vllm_opts --no-comfyui'; fi
         echo "Modèle LLM : $(python3 scripts/download-vllm-model.py $vllm_opts 2>/dev/null | /usr/bin/grep 'Modele retenu' | /usr/bin/sed 's/^i  Modele retenu : //' || true)"
         echo "(le GGUF $LLM_GGUF ne sert qu'au repli llama.cpp)"
