@@ -1,8 +1,8 @@
 """
-title: Transcription audio (Whisper)
+title: Transcription audio + diarisation (Whisper)
 author: Stack Universelle AI
 version: 1.0.0
-description: Transcrit en texte un fichier audio ou video accessible par adresse, via Whisper (speaches, local).
+description: Transcrit en texte un fichier audio ou video accessible par adresse, via Whisper (speaches, local). Produit des segments horodates + identification des locuteurs quand la diarisation est active (token HF requis pour pyannote/speaker-diarization-3.1).
 requirements: httpx, pydantic
 """
 

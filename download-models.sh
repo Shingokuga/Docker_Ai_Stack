@@ -447,6 +447,17 @@ main() {
         die "Certains fichiers GGUF RAG manquent."
     fi
 
+    # Diarisation : pyannote/speaker-diarization-3.1 (gated — nécessite un token HF)
+    # Le modèle est chargé à la lecture par whisper.cpp / pipeline audio.
+    # Aucun fichier à pré-télécharger : c'est un pipeline qui charge les sous-modèles à la volée.
+    # L'utilisateur doit définir HUGGING_FACE_TOKEN dans .env et accepter les conditions sur HF.
+    info "Diarisation : pyannote/speaker-diarization-3.1 (gated, token HF requis)"
+    if [ -z "${HUGGING_FACE_TOKEN:-}" ]; then
+        warn "HUGGING_FACE_TOKEN n'est pas défini dans .env."
+        warn "  La diarisation sera indisponible jusqu'à ce que le token soit configuré."
+        warn "  Obtenir un token : https://huggingface.co/settings/tokens"
+    fi
+
     # Télécharger les modèles ComfyUI (si profil activé)
     if ! download_comfyui_models "$data_dir" "$compose_profiles"; then
         warn "Certains fichiers ComfyUI manquent."
@@ -458,6 +469,7 @@ main() {
     echo "  Vision: $llm_mmproj"
     echo "  Embeddings RAG: bge-m3-q8_0.gguf (1024 dims)"
     echo "  Reranker RAG: bge-reranker-v2-m3-Q8_0.gguf"
+    echo "  Diarisation: pyannote/speaker-diarization-3.1 (gated, token HF requis)"
 }
 
 # Run main only if executed directly (not sourced)

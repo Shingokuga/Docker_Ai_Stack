@@ -233,8 +233,8 @@
     {
       "id": "whisper_transcription",
       "file": "whisper_transcription.py",
-      "name": "Transcription audio (Whisper)",
-      "description": "Transcrit un fichier audio ou video en texte.",
+      "name": "Transcription + Diarisation (Whisper)",
+      "description": "Transcrit un fichier audio ou video en texte, avec identification des locuteurs.",
       "requires": [
         "whisper"
       ],
