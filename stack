@@ -1408,9 +1408,14 @@ cmd_clean() {
         local racine
         racine="$(pwd)"
         echo "   ✅ suppression du depot ($racine)"
-        # bash lit le script au fur et a mesure : on le supprime apres la sortie du script.
-        ( sleep 1; rm -rf "$racine" ) >/dev/null 2>&1 &
-        disown 2>/dev/null || true
+        # Suppression SYNCHRONE. Un rm differe (sleep puis rm) effacait la nouvelle extraction lancee
+        # juste apres (course observee en VM). On sort du dossier avant de le supprimer : bash garde le
+        # script ouvert, et la branche clean se termine par exit.
+        cd "$(dirname "$racine")" || return 1
+        if ! rm -rf "$racine"; then
+            echo "   ⚠️  suppression incomplete de $racine (fichiers non supprimables)" >&2
+            return 1
+        fi
     else
         echo "   ✅ depot conserve (ajoutez --all pour le supprimer aussi)"
     fi
