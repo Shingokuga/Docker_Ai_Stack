@@ -438,8 +438,8 @@ SERVICE_IMG_MAP=(
     "ollama=IMG_OLLAMA"
     "ollama-init=IMG_OLLAMA"
     "llama-server=IMG_LLAMA"
-    "bge-embed=IMG_LLAMA"
-    "bge-rerank=IMG_LLAMA"
+    "bge-embed=IMG_LLAMA_CPU"
+    "bge-rerank=IMG_LLAMA_CPU"
     "litellm=IMG_LITELLM"
     "open-webui=IMG_OPENWEBUI"
     "n8n=IMG_N8N"
@@ -468,6 +468,7 @@ IMG_REDIS
 IMG_QDRANT
 IMG_OLLAMA
 IMG_LLAMA
+IMG_LLAMA_CPU
 IMG_LITELLM
 IMG_OPENWEBUI
 IMG_N8N
@@ -1089,6 +1090,59 @@ open(".env","w").write("".join(lines))'
     echo "✅ Terminé. Les workflows utilisent qwen_image_2.1.safetensors, rien d'autre à changer."
 }
 
+# Services sans GPU (meme regle que install.sh --no-gpu) : sert a limiter pull/up en mode sans GPU.
+non_gpu_services() {
+    # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
+    docker compose --env-file versions.env --env-file .env --profile comfyui config --format json 2>/dev/null | python3 -c '
+import json, sys
+
+raw = sys.stdin.read()
+try:
+    config = json.loads(raw)
+except json.JSONDecodeError as e:
+    sys.stderr.write(f"parse error: {e}\n")
+    sys.exit(1)
+
+services = config.get("services", {})
+
+def has_gpu(svc):
+    try:
+        devices = svc["deploy"]["resources"]["reservations"]["devices"]
+    except (KeyError, TypeError):
+        return False
+    return len(devices) > 0
+
+# Identify direct GPU services
+gpu_services = set()
+for name, svc in services.items():
+    if has_gpu(svc):
+        gpu_services.add(name)
+
+# Transitively mark services that depend on GPU services
+marked = set(gpu_services)
+changed = True
+while changed:
+    changed = False
+    for name, svc in services.items():
+        if name in marked:
+            continue
+        deps = svc.get("depends_on", {})
+        if isinstance(deps, list):
+            dep_names = deps
+        else:
+            dep_names = list(deps.keys())
+        for dep in dep_names:
+            if dep in marked:
+                marked.add(name)
+                changed = True
+                break
+
+result = sorted(s for s in services if s not in marked)
+for s in result:
+    print(s)
+'
+}
+
 # ./stack upgrade — met a jour UNE installation (cliente ou la tienne) vers la derniere version du depot.
 # Un seul geste : code (git) + images (pull) + conteneurs + outils/agents Open WebUI + test de sante.
 # Idempotent. Rollback automatique (code, versions.env, .env) si le test de sante echoue.
@@ -1198,11 +1252,11 @@ cmd_upgrade() {
     changed=$(git diff --name-only "$old_head" HEAD)
 
     echo "3/6 — images (versions figees dans versions.env) et modeles"
-    # installation sans GPU : on ne tire et ne (re)demarre que les services qui existent deja
-    # (les images GPU sont lourdes, et certaines n'existent pas pour toutes les architectures)
+    # installation sans GPU : on ne tire et ne (re)demarre que les services sans GPU
+    # (llama-server, comfyui) : leurs images sont lourdes et inutiles sans carte
     local -a existing=()
     if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
-        while IFS= read -r line; do [ -n "$line" ] && existing+=("$line"); done < <("${dc[@]}" ps --services -a 2>/dev/null)
+        while IFS= read -r line; do [ -n "$line" ] && existing+=("$line"); done < <(non_gpu_services)
     fi
     local pull_log
     pull_log=$(mktemp "${TMPDIR:-/tmp}/stack-pull-XXXXXX")
@@ -1214,7 +1268,9 @@ cmd_upgrade() {
     fi
     rm -f "$pull_log"
     if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
-        echo "    mode sans GPU : aucun telechargement de modele (comme a l'installation)"
+        bash download-models.sh --rag-only >/dev/null 2>&1 \
+            && echo "    ✅ modeles RAG a jour (mode sans GPU : pas de modele de chat)" \
+            || echo "    ⚠️  modeles RAG incomplets : relancez ./stack upgrade"
     elif [ -f download-models.sh ]; then
         bash download-models.sh >/dev/null 2>&1 \
             && echo "    ✅ modeles a jour" \

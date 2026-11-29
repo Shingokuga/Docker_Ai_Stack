@@ -437,6 +437,12 @@ main() {
         exit $?
     fi
 
+    # Mode --rag-only : seulement embeddings + reranker (CPU, utile aussi sans GPU)
+    if [ "${1:-}" = "--rag-only" ]; then
+        download_rag_models "$data_dir"
+        exit $?
+    fi
+
     # Télécharger les modèles GGUF
     if ! download_gguf "$data_dir" "$repo_gguf" "$llm_gguf" "$llm_mmproj" "$gpu_tier"; then
         die "Certains fichiers GGUF manquent."
@@ -448,8 +454,8 @@ main() {
     fi
 
     # Diarisation : pyannote/speaker-diarization-3.1 (gated — nécessite un token HF)
-    # Le modèle est chargé à la lecture par whisper.cpp / pipeline audio.
-    # Aucun fichier à pré-télécharger : c'est un pipeline qui charge les sous-modèles à la volée.
+    # NON BRANCHE : speaches (Whisper) ne fait pas de diarisation, et aucun service pyannote n'existe encore
+    # dans la stack. Ici on ne fait que signaler le prerequis (token HF + acceptation des conditions).
     # L'utilisateur doit définir HUGGING_FACE_TOKEN dans .env et accepter les conditions sur HF.
     info "Diarisation : pyannote/speaker-diarization-3.1 (gated, token HF requis)"
     if [ -z "${HUGGING_FACE_TOKEN:-}" ]; then

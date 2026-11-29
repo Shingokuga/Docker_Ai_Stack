@@ -105,7 +105,6 @@ services:
   ollama:
     image: ${IMG_OLLAMA:?IMG_OLLAMA manquant (versions.env)}
     restart: unless-stopped
-    <<: *gpu
     environment:
       TZ: ${TZ:-Europe/Paris}
       OLLAMA_HOST: 0.0.0.0:11434
@@ -209,11 +208,10 @@ services:
     #   cpus: 8.0
 
   # ---------------- bge-embed (llama.cpp, BGE-M3, embeddings denses 1024 dims) ----------------
-  # Pooling "cls" = mode officiel de BAAI/bge-m3 (1_Pooling/config.json). -ngl 0 = CPU (VRAM libre).
+  # Pooling "cls" = mode officiel de BAAI/bge-m3 (1_Pooling/config.json). Image CPU : la VRAM reste au LLM et a ComfyUI.
   bge-embed:
-    image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
+    image: ${IMG_LLAMA_CPU:?IMG_LLAMA_CPU manquant (versions.env)}
     restart: unless-stopped
-    <<: *gpu
     environment:
       TZ: ${TZ:-Europe/Paris}
     expose:
@@ -233,7 +231,7 @@ services:
       - --port
       - "8080"
       - -ngl
-      - "${RAG_NGL:-0}"
+      - "0"
       - --ctx-size
       - "8192"
       - --batch-size
@@ -253,9 +251,8 @@ services:
   # ---------------- bge-rerank (llama.cpp, BGE-reranker-v2-m3, endpoint /v1/rerank) ----------------
   # --reranking + --pooling rank : active l'endpoint /rerank (format {model, query, documents[], top_n}).
   bge-rerank:
-    image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
+    image: ${IMG_LLAMA_CPU:?IMG_LLAMA_CPU manquant (versions.env)}
     restart: unless-stopped
-    <<: *gpu
     environment:
       TZ: ${TZ:-Europe/Paris}
     expose:
@@ -275,7 +272,7 @@ services:
       - --port
       - "8080"
       - -ngl
-      - "${RAG_NGL:-0}"
+      - "0"
       - --ctx-size
       - "4096"
     healthcheck:
@@ -501,11 +498,10 @@ services:
     #   mem_limit: 2g
     #   cpus: 2.0
 
-  # ---------------- docling-serve (extraction de documents, GPU CUDA 12.6) ----------------
+  # ---------------- docling-serve (extraction de documents, CPU) ----------------
   docling-serve:
     image: ${IMG_DOCLING:?IMG_DOCLING manquant (versions.env)}
     restart: unless-stopped
-    <<: *gpu
     environment:
       TZ: ${TZ:-Europe/Paris}
       DOCLING_SERVE_ENABLE_UI: "true"
@@ -658,7 +654,6 @@ services:
   kokoro:
     image: ${IMG_KOKORO:?IMG_KOKORO manquant (versions.env)}
     restart: unless-stopped
-    <<: *gpu
     environment:
       TZ: ${TZ:-Europe/Paris}
       # Voix par défaut côté serveur (Open WebUI envoie aussi AUDIO_TTS_VOICE)
@@ -681,7 +676,6 @@ services:
   whisper:
     image: ${IMG_WHISPER:?IMG_WHISPER manquant (versions.env)}
     restart: unless-stopped
-    <<: *gpu
     # init: reaper PID 1 (le téléchargement du modèle tourne en tâche de fond du shell)
     init: true
     environment:

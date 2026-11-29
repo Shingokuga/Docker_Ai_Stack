@@ -440,10 +440,9 @@ create_env() {
 
     if [ $NO_GPU -eq 1 ]; then
         echo ""
-        echo "Mode sans GPU : llama-server, whisper, kokoro, docling-serve, ollama, comfyui non démarrés"
-        echo "  Conséquence : pas de modèle de chat local, et les bases de connaissances des agents"
-        echo "  restent vides (le service d'embeddings bge-embed est réservé au GPU)."
-        echo "  Relancez « ./stack agents » sur une machine avec GPU pour les indexer."
+        echo "Mode sans GPU : seuls llama-server (modèle de chat) et comfyui (images) ne sont pas démarrés."
+        echo "  Whisper, Kokoro, Docling, embeddings et reranker tournent sur CPU : bases de connaissances,"
+        echo "  transcription et voix restent disponibles. Il n'y a simplement pas de modèle de chat local."
         echo ""
     fi
 }
@@ -615,7 +614,8 @@ download_models() {
     $SUDO chown "$(id -u):$(id -g)" "$data_dir" "$data_dir/models"
 
     if [ $NO_GPU -eq 1 ]; then
-        info "Mode --no-gpu : aucun téléchargement de modèle GPU"
+        info "Mode --no-gpu : pas de modèle de chat ; téléchargement des modèles RAG (CPU)"
+        bash download-models.sh --rag-only || warn "Modèles RAG incomplets : relancez bash install.sh"
         return 0
     fi
     if [ -f download-models.sh ]; then
