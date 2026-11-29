@@ -1114,6 +1114,15 @@ case "${1:-}" in
     comptes|accounts)
         exec bash scripts/init-accounts.sh
         ;;
+    cles-api|api-keys)
+        exec python3 scripts/init-api-keys.py
+        ;;
+    outils|tools)
+        python3 scripts/init-api-keys.py && exec python3 scripts/create-webui-tools.py "${@:2}"
+        ;;
+    test-outils|test-tools)
+        exec python3 scripts/test-webui-tools.py "${@:2}"
+        ;;
 esac
 
 # Default: pass through to docker compose

@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""create-webui-tools.py — Cree dans Open WebUI un outil par service ACTIF de la stack.
+
+Enchaine apres install.sh (et relancable : ./stack outils). Idempotent :
+- un outil existant est mis a jour (le code suit le depot) ;
+- les valves deja renseignees par l'administrateur ne sont PAS ecrasees (seules les valves vides
+  sont remplies depuis .env) ; les valves listees dans "refresh" sont toujours recalculees ;
+- les outils sont partages en lecture avec tous les utilisateurs et actives sur le modele principal.
+
+Sources : openwebui-tools/*.py (un fichier par outil) + openwebui-tools/manifest.json.
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS_DIR = os.path.join(ROOT, "openwebui-tools")
+MAIN_MODEL_ID = "chat"
+ONLY = [a for a in sys.argv[1:] if not a.startswith("-")]
+
+
+def info(m): print("ℹ  " + m)
+def ok(m): print("✅ " + m)
+def warn(m): print("⚠️  " + m)
+def err(m): print("❌ " + m, file=sys.stderr)
+
+
+def read_env():
+    env = {}
+    with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
+        for ligne in f:
+            ligne = ligne.rstrip("\n")
+            if ligne and not ligne.startswith("#") and "=" in ligne:
+                k, v = ligne.split("=", 1)
+                env[k] = v
+    return env
+
+
+def compose(*args):
+    return subprocess.run(
+        ["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", *args],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+
+
+def active_services():
+    r = compose("ps", "--services", "--status", "running")
+    return set(r.stdout.split())
+
+
+def container_ip(service):
+    cid = compose("ps", "-q", service).stdout.split()
+    if not cid:
+        return None
+    r = subprocess.run(
+        ["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", cid[0]],
+        capture_output=True, text=True,
+    )
+    return r.stdout.strip() or None
+
+
+class WebUI:
+    def __init__(self, base, token):
+        self.base, self.token = base, token
+
+    def call(self, method, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(
+            self.base + path, data=data, method=method,
+            headers={"Authorization": "Bearer " + self.token, "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                raw = r.read().decode("utf-8", "replace")
+                return r.status, (json.loads(raw) if raw else None)
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode("utf-8", "replace")
+            try:
+                return e.code, json.loads(raw)
+            except ValueError:
+                return e.code, {"detail": raw[:300]}
+        except (urllib.error.URLError, OSError) as e:
+            return 0, {"detail": str(e)}
+
+
+def login(base, email, password):
+    """Open WebUI limite les connexions (429) : on patiente et on reessaie plutot que d'echouer."""
+    import time
+    for essai in range(8):
+        req = urllib.request.Request(
+            base + "/api/v1/auths/signin", method="POST",
+            data=json.dumps({"email": email, "password": password}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.loads(r.read())["token"]
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or essai == 7:
+                raise
+            info("Open WebUI limite les connexions (429) : nouvel essai dans 30 s...")
+            time.sleep(30)
+
+
+def resolve(valeur, env, active, manifest):
+    """env:VAR | tpl:...{VAR}... | special:health | litteral"""
+    if valeur == "special:health":
+        svc = {lab: url for name, (lab, url) in manifest["health_services"].items() if name in active}
+        return json.dumps(svc)
+    if valeur.startswith("env:"):
+        return env.get(valeur[4:], "")
+    if valeur.startswith("tpl:"):
+        out = valeur[4:]
+        for k, v in env.items():
+            out = out.replace("{" + k + "}", v)
+        return out
+    return valeur
+
+
+def main():
+    env = read_env()
+    with open(os.path.join(TOOLS_DIR, "manifest.json"), encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    active = active_services()
+    if "open-webui" not in active:
+        err("Open WebUI n'est pas demarre : outils non crees. Relance ./stack outils plus tard.")
+        return 1
+    ip = container_ip("open-webui")
+    if not ip:
+        err("Adresse du conteneur open-webui introuvable.")
+        return 1
+    base = "http://" + ip + ":8080"
+    try:
+        token = login(base, env.get("WEBUI_ADMIN_EMAIL", ""), env.get("WEBUI_ADMIN_PASSWORD", ""))
+    except (urllib.error.URLError, KeyError, ValueError, OSError) as e:
+        err("Connexion a Open WebUI impossible (" + str(e) + "). Verifie WEBUI_ADMIN_EMAIL / WEBUI_ADMIN_PASSWORD.")
+        return 1
+    api = WebUI(base, token)
+
+    code, existants = api.call("GET", "/api/v1/tools/")
+    ids_existants = {t["id"] for t in (existants or [])} if code == 200 else set()
+
+    info("Services actifs : " + ", ".join(sorted(s for s in active if not s.endswith("-init"))))
+    crees, majs, ignores, problemes, ids_actifs = [], [], [], [], []
+
+    for t in manifest["tools"]:
+        if ONLY and t["id"] not in ONLY:
+            continue
+        manquants = [s for s in t["requires"] if s not in active]
+        if manquants:
+            ignores.append((t["name"], "service inactif : " + ", ".join(manquants)))
+            continue
+        with open(os.path.join(TOOLS_DIR, t["file"]), encoding="utf-8") as f:
+            source = f.read()
+        corps = {
+            "id": t["id"], "name": t["name"], "content": source,
+            "meta": {"description": t["description"]},
+            "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}],
+        }
+        if t["id"] in ids_existants:
+            code, rep = api.call("POST", "/api/v1/tools/id/" + t["id"] + "/update", corps)
+            verbe = "mis a jour"
+        else:
+            code, rep = api.call("POST", "/api/v1/tools/create", corps)
+            verbe = "cree"
+        if code != 200 or not isinstance(rep, dict) or "id" not in rep:
+            problemes.append((t["name"], "creation refusee (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:200]))
+            continue
+
+        # valves : on ne remplit que les valves vides, sauf celles marquees "refresh"
+        code, actuelles = api.call("GET", "/api/v1/tools/id/" + t["id"] + "/valves")
+        actuelles = actuelles if (code == 200 and isinstance(actuelles, dict)) else {}
+        nouvelles, vides = dict(actuelles), []
+        for cle, brut in t.get("valves", {}).items():
+            valeur = resolve(brut, env, active, manifest)
+            if not valeur:
+                vides.append(cle)
+                continue
+            if cle in t.get("refresh", []) or actuelles.get(cle) in (None, ""):
+                nouvelles[cle] = valeur
+        if nouvelles != actuelles:
+            code, _ = api.call("POST", "/api/v1/tools/id/" + t["id"] + "/valves/update", nouvelles)
+            if code != 200:
+                problemes.append((t["name"], "valves non enregistrees (" + str(code) + ")"))
+        (crees if verbe == "cree" else majs).append(t["name"])
+        ids_actifs.append(t["id"])
+        if vides:
+            problemes.append((t["name"], "valve(s) sans valeur dans .env : " + ", ".join(vides)))
+
+    # activation sur le modele principal (en conservant ce qui est deja configure)
+    if ids_actifs:
+        code, liste = api.call("GET", "/api/v1/models/all")
+        items = liste if isinstance(liste, list) else (liste or {}).get("data", [])
+        modele = next((m for m in items if m.get("id") == MAIN_MODEL_ID), None)
+        if modele:
+            meta = dict(modele.get("meta") or {})
+            deja = list(meta.get("toolIds") or [])
+            meta["toolIds"] = deja + [i for i in ids_actifs if i not in deja]
+            maj = {"id": modele["id"], "name": modele.get("name") or modele["id"], "meta": meta, "params": modele.get("params") or {}}
+            if modele.get("base_model_id"):
+                maj["base_model_id"] = modele["base_model_id"]
+            code, _ = api.call("POST", "/api/v1/models/model/update", maj)
+            if code == 200:
+                ok("Outils actives sur le modele principal « " + str(maj["name"]) + " »")
+            else:
+                problemes.append(("modele principal", "activation des outils refusee (" + str(code) + ")"))
+        else:
+            warn("Modele principal '" + MAIN_MODEL_ID + "' introuvable : outils crees mais non actives par defaut.")
+
+    print("")
+    if crees:
+        ok(str(len(crees)) + " outil(s) cree(s) : " + ", ".join(crees))
+    if majs:
+        ok(str(len(majs)) + " outil(s) mis a jour : " + ", ".join(majs))
+    for nom, raison in ignores:
+        info("ignore : " + nom + " (" + raison + ")")
+    for nom, raison in problemes:
+        warn(nom + " : " + raison)
+    return 1 if any("refusee" in r or "non enregistrees" in r for _, r in problemes) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

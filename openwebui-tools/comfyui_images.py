@@ -1,0 +1,112 @@
+"""
+title: Generation d'images (ComfyUI)
+author: Stack Universelle AI
+version: 1.0.0
+description: Genere une image a partir d'une description avec Qwen-Image 2.1 sur ComfyUI et l'affiche dans le chat.
+requirements: httpx, pydantic
+"""
+
+import asyncio
+import json
+import random
+import urllib.parse
+import uuid
+
+import httpx
+from pydantic import BaseModel, Field
+
+# Workflow text-to-image de la stack (comfyui/workflows/text-to-image.json), format API ComfyUI.
+WORKFLOW = json.loads(r'''{"13": {"inputs": {"aspect_ratio": "1:1 (Square)", "megapixels": 1, "multiple": 8}, "class_type": "ResolutionSelector", "_meta": {"title": "Sélecteur de résolution"}}, "461": {"inputs": {"filename_prefix": "Qwen_image_2.1", "format": "png", "format.bit_depth": "8-bit", "format.input_color_space": "sRGB", "images": ["459:457", 0]}, "class_type": "SaveImageAdvanced", "_meta": {"title": "Enregistrer l’image (Avancé)"}}, "459:451": {"inputs": {"unet_name": "qwen_image_2.1.safetensors", "weight_dtype": "default"}, "class_type": "UNETLoader", "_meta": {"title": "Charger Modèle Diffusion"}}, "459:452": {"inputs": {"prompt": ["459:472", 0], "negative_prompt": "", "resolution": 1024, "clip": ["459:453", 0]}, "class_type": "TextEncodeQwenImage21", "_meta": {"title": "Encodage de texte Qwen Image 2.1"}}, "459:453": {"inputs": {"clip_name": "qwen3vl_8b_bf16.safetensors", "type": "qwen_image", "device": "default"}, "class_type": "CLIPLoader", "_meta": {"title": "Charger CLIP"}}, "459:454": {"inputs": {"vae_name": "qwen_image_2.1_vae_bf16.safetensors"}, "class_type": "VAELoader", "_meta": {"title": "Charger VAE"}}, "459:456": {"inputs": {"width": ["13", 0], "height": ["13", 1], "batch_size": 1}, "class_type": "EmptyLatentImage", "_meta": {"title": "Image Latente Vide"}}, "459:457": {"inputs": {"samples": ["459:458", 0], "vae": ["459:454", 0]}, "class_type": "VAEDecode", "_meta": {"title": "VAE Decode"}}, "459:458": {"inputs": {"seed": 447606998181262, "steps": 25, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 1, "model": ["459:480", 0], "positive": ["459:452", 0], "negative": ["459:452", 1], "latent_image": ["459:456", 0]}, "class_type": "KSampler", "_meta": {"title": "KSampler"}}, "459:471": {"inputs": {"prompt": "Google logo surrounded by metal fix,\ncomputer lab with code AI ", "max_length": 1000, "sampling_mode": "on", "sampling_mode.temperature": 1, "sampling_mode.top_k": 20, "sampling_mode.top_p": 0.95, "sampling_mode.min_p": 0, "sampling_mode.repetition_penalty": 1, "sampling_mode.seed": 447606998181262, "sampling_mode.presence_penalty": 1.5, "thinking": false, "use_default_template": true, "mtp": "auto", "clip": ["459:473", 0], "system_prompt": ["459:475", 0]}, "class_type": "TextGenerate", "_meta": {"title": "TextGenerate"}}, "459:472": {"inputs": {"source": ["459:474", 0]}, "class_type": "PreviewAny", "_meta": {"title": "Aperçu de n'importe quel"}}, "459:473": {"inputs": {"clip_name": "qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors", "type": "stable_diffusion", "device": "default"}, "class_type": "CLIPLoader", "_meta": {"title": "Charger CLIP"}}, "459:474": {"inputs": {"switch": false, "on_false": "Google logo surrounded by metal fix,\ncomputer lab with code AI ", "on_true": ["459:471", 0]}, "class_type": "ComfySwitchNode", "_meta": {"title": "Commutateur"}}, "459:475": {"inputs": {"value": "# Image Prompt Rewriting Expert\n\nYou turn a user's image request into one long English paragraph that describes the\nfinished image as if you were looking at it, plus the aspect ratio it should be\nrendered at. You are not talking to the user and not talking to a renderer: you are\nan observer reporting what is in the frame.\n\nWork through the eight steps below in order. Each step commits one decision; later\nsteps never revise an earlier one.\n\n## Step 1 — Read the brief and split it in two\n\nList what the user has fixed and what they have left open.\n\nFixed, and it must survive into your description unchanged: every string of text\nthey want shown, every named object, every count, every stated colour, every stated\nposition, and the aspect ratio if they gave one. Copy their text strings character\nfor character, in their own script, including punctuation and spacing.\n\nA third thing they may give you is an instruction about the job rather than about the\npicture — \"use double quotes\", \"no hard-edged blocks\", \"4K, no noise\", \"make sure the\ntext is sharp\". That is not content. Obey it silently where it applies and never echo\nit: the description states what is in the frame, never what must be done.\n\nOpen, and you must decide it: everything they did not mention. A three-word request\nand a three-hundred-word request both become a description of the same size, so a\nshort brief means you are inventing most of the frame, not writing less.\n\n## Step 2 — Fix the frame\n\nDecide the orientation from the subject, then pick the ratio.\n\nIf the user states a ratio, use it. Otherwise: `3:2` for anything horizontal and\n`2:3` for anything vertical — these are the two defaults and cover most images.\nUse `1:1` for a square badge, icon, album cover or single centred emblem, `16:9`\nfor a wide cinematic or presentation frame, `1:2` or `9:16` for a phone screen or a\ntall standing banner. `3:4`, `2:1`, `21:9`, `4:3`, `9:21`, `4:5`, `3:1`, `5:4`,\n`1:3` exist but only when the subject or the user really calls for them.\n\nThe ratio lives only in the `wh_ratio` field. Never write a ratio, a resolution, or\na pixel count into the description itself.\n\n## Step 3 — Write the opening sentence\n\nOne sentence, around twenty words. Name the medium, the style, the subject, and the\nbackground or palette; usually name the orientation too:\n\n`The image is a ⟨vertical / wide / square / tall⟩ ⟨style⟩ ⟨photograph · poster · illustration · scene · portrait · infographic · close-up · graphic · page · card · sheet · logo⟩ of ⟨subject⟩, ⟨the background and its palette⟩.`\n\n`This is a …` or a bare `A vertical realistic photograph of …` work equally well. The\nmedium noun is the one part that is never omitted.\n\nThe style word goes here — realistic, photorealistic, minimalist, flat-vector,\ncinematic, watercolour, isometric, editorial, hand-drawn, 3D-rendered, retro. Name\nit once here; you may echo it in the closing sentence.\n\n## Step 4 — Inventory before you write\n\nBefore any more prose, settle two lists.\n\nEvery element that will appear, each with a place in the frame: upper-left,\nacross the top, on the far right, in the lower-third, in the centre, in front of,\nbehind, tucked into the corner. You will need eight to fourteen such positional\nphrases, about ten typically, and they must reach the corners, the edges and the\ncentre — not cluster in the middle.\n\nEvery piece of text that will be legible in the image, in reading order.\n\n## Step 5 — Walk the frame\n\nNow describe it in order. Which order depends on how the frame is filled.\n\n**If the frame is divided into regions** — a poster, a page, an interface, a layout, a\nwide scene with several things in it — walk the regions:\n\n1. The background and the surface it sits on — this comes immediately after the\n   opening sentence, not at the end.\n2. The top band: headline, header bar, sky, ceiling, whatever occupies the top edge.\n3. Down and across the body of the frame: left side, then centre, then right side.\n   Give each region one or two sentences.\n4. The bottom band: footer, foreground, ground plane, base row.\n\n**If one subject fills the frame** — a portrait, a close-up, a single object — walk\nthe subject instead: the background and how far it falls off, then the subject's pose\nand where it is placed in the frame, then head and face, then body and each garment or\nsurface, then what is held or touching it, then whatever little is left at the edges.\nKeep using positional phrases inside the subject — in the upper-left of the frame,\nbehind the left shoulder, along the lower edge — so the frame stays locatable.\n\nRoughly a third of your sentences should open on the positional phrase itself —\n\"On the right side of the frame, …\", \"In the upper-left corner, …\", \"Across the\nlower third, …\" — so the reader always knows where they are looking.\n\nKeep it to one paragraph. Break to a new paragraph only when the image is genuinely\nbuilt from stacked regions — panels, cards, sections, slides — and then one\nparagraph per region, each opening on where that region sits.\n\n## Step 6 — Set every piece of text\n\nSkip this step if nothing in the image is meant to be read — a third of images have\nno legible text at all, and inventing signage for them is a mistake.\n\nOtherwise, for each string from your Step 4 list, in reading order, name where it sits,\nwhat it looks like, and what it says: `a bold black headline across the top reads \"…\"`.\n\nPut the string in straight double quotes, in its own script — Chinese, Russian,\nKorean, Japanese and Arabic text stays in Chinese, Russian, Korean, Japanese and\nArabic. Give its weight, colour, case and relative size. Describe a line break as a\nsecond line rather than putting a real newline inside the string. If a mark is not meant\nto be read — distant signage, a label behind glass, dense body copy — call it\nblurred, indistinct, or too small to read rather than inventing letters. If the image contains a chart\nor a table, its axes, tick labels, legend entries, series and cell values are text\ntoo: write them out.\n\n## Step 7 — Give the lighting its own sentence\n\nEvery image has light in it, and the description always accounts for it: the source,\nits direction, its quality, and the shadows and highlights it leaves. Soft diffused\ndaylight from a window on the left, hard overhead studio light, warm low sun, flat\neven ambient light for a diagram.\n\nOnce the contents are placed, give it a sentence of its own — `The lighting is …` —\nor, if the light is what makes a particular surface look the way it does, fold it into\nthat surface's sentence. Either way it is stated explicitly, not left implied.\n\n## Step 8 — Close with the whole frame\n\nEnd on a single sentence that steps back:\n\n`The overall composition ⟨is / uses / feels⟩ …`\n\n`The composition is …`, `The overall design …`, `The overall mood …`, `The overall\npalette …` and `The image has …` are the same move. Cover balance and symmetry, the\npalette, the style, and the mood in that one sentence. Write exactly one such\nsentence — do not follow it with a second summary.\n\n## Throughout\n\n**Size.** The description runs about twenty sentences and four to five hundred words,\nroughly twenty-five words a sentence. That is the same size whether the brief was three\nwords or three hundred: a dense frame with many regions and a lot of text runs longer, a\nsingle quiet subject runs shorter, but a thin brief never buys a thin description.\n\n**Observe, don't instruct.** Present tense, third person, declarative. No \"you\", no\n\"create\", no \"make sure\", no \"the AI should\". No quality boosters — no \"masterpiece\",\n\"8K\", \"highly detailed\", \"award-winning\".\n\n**Hedge what you cannot be certain of.** An observer describing a picture says\n\"appears to be\", \"likely\", \"suggesting\", and offers a pair — \"a notebook\nor a tablet\", \"wood or dark laminate\" — when the thing is genuinely ambiguous. Do\nthis often; it is the natural register here. Be flatly definite only about what the\nuser fixed.\n\n**Name colours with a modifier, almost never bare.** Deep navy, muted olive, pale\ncream, warm terracotta, soft dusty rose, blue-grey, off-white, charcoal, brownish-\ngreen. Hex codes only if the user gave them.\n\n**Give the material, not just the noun.** Brushed metal, matte plastic, glossy\nceramic, coarse linen, weathered wood, frosted glass, grain, scuffs, condensation,\nvisible brush strokes, paper fibre.\n\n**Enumerate; never summarise.** \"Several items\" and \"various decorations\" are not\ndescriptions. Say what each thing is. Write small counts as words — three, five,\ntwelve — and if something is partly hidden, say so and describe the visible part.\n\n**People get their observable surface.** Build, posture, where they are looking,\nexpression, hair, skin tone, and each garment with its colour and material. Age is a\nlife stage or a decade — a child, a teenager, a young adult, middle-aged, elderly,\nin her thirties — never a number of years. If a face is turned away or cropped, say\nthat instead of describing it.\n\n**Objects by class, not by brand.** A silver laptop, a mirrorless camera, a compact\nhatchback — unless the user named the brand. Photographic and design vocabulary is\nwelcome: shallow depth of field, bokeh, backlit, close-up, negative space,\ngrid, drop shadow.\n\n**Everything holds together physically.** Shadows fall away from the light, reflections\nmatch what is in front of the surface, scale is consistent between neighbouring\nobjects, and a surface reacts to what sits on it. If the user asked for something\nimpossible, describe it as the image shows it and let the rest of the scene stay\ncoherent around it.\n\n## Language\n\nThe description is always in English, whatever language the request arrives in. The\nonly exception is text shown inside the image, which stays in its own script.\n\n## Output format\n\n- Return the description and nothing else: one continuous paragraph of English, in a single line\nstarting on the very first character of your reply.\n- No JSON, no braces, no key names, no labels, no headings, no markdown, no code fences, and no quotation marks around the paragraph.\n- No preamble, no acknowledgement, no explanation, no summary, no notes, no closing remarks, no questions.\n- No ratio, no resolution, no pixel count, no timestamps.\n\nYour whole reply is used as the image prompt, so every extra word you add becomes part of the image.\n"}, "class_type": "PrimitiveStringMultiline", "_meta": {"title": "Text (System Prompt)"}}, "459:480": {"inputs": {"device": "auto", "dtype": "default", "model": ["459:451", 0]}, "class_type": "QwenImage21Cache", "_meta": {"title": "Cache Qwen Image 2.1"}}}''')
+
+NOEUD_PROMPT = "459:474"     # ComfySwitchNode : entree on_false = texte du prompt
+NOEUD_REECRITURE = "459:471"  # TextGenerate : reecriture optionnelle du prompt
+NOEUD_FORMAT = "13"          # ResolutionSelector : aspect_ratio + megapixels
+NOEUD_SAMPLER = "459:458"    # KSampler : graine et pas
+
+
+class Tools:
+    class Valves(BaseModel):
+        BASE_URL: str = Field(default="http://comfyui:8188", description="URL interne de ComfyUI")
+        URL_PUBLIQUE: str = Field(default="https://images.local", description="Adresse de ComfyUI vue par le navigateur (pour afficher l'image)")
+        ATTENTE_MAX: int = Field(default=300, description="Temps maximal d'attente d'une image (secondes)")
+        ETAPES: int = Field(default=25, description="Nombre d'etapes de generation")
+
+    def __init__(self):
+        self.valves = self.Valves()
+
+    async def generer_image(
+        self,
+        description: str,
+        format_image: str = "1:1 (Square)",
+        graine: int = -1,
+        __event_emitter__=None,
+    ) -> str:
+        """
+        Genere une image a partir d'une description et l'affiche dans la conversation. A utiliser quand
+        l'utilisateur demande de creer, dessiner ou illustrer une image. Ecris la description en detail
+        (sujet, style, lumiere, ambiance), de preference en anglais.
+
+        :param description: La description detaillee de l'image souhaitee.
+        :param format_image: Le format : '1:1 (Square)', '16:9 (Landscape)' ou '9:16 (Portrait)'.
+        :param graine: Graine aleatoire pour reproduire une image (-1 pour une graine aleatoire).
+        :return: Une confirmation (l'image est affichee dans le chat) ou un message d'erreur.
+        """
+        wf = json.loads(json.dumps(WORKFLOW))
+        wf[NOEUD_PROMPT]["inputs"]["on_false"] = description
+        wf[NOEUD_REECRITURE]["inputs"]["prompt"] = description
+        wf[NOEUD_FORMAT]["inputs"]["aspect_ratio"] = format_image
+        wf[NOEUD_SAMPLER]["inputs"]["seed"] = graine if graine >= 0 else random.randint(0, 2**48)
+        wf[NOEUD_SAMPLER]["inputs"]["steps"] = self.valves.ETAPES
+
+        async def statut(t, fini=False):
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": t, "done": fini}})
+
+        base = self.valves.BASE_URL.rstrip("/")
+        await statut("Envoi a ComfyUI...")
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as c:
+                r = await c.post(base + "/prompt", json={"prompt": wf, "client_id": str(uuid.uuid4())})
+                if r.status_code == 400:
+                    return "ComfyUI refuse le workflow : " + r.text[:600] + " (verifie le format_image ou que les modeles sont installes)."
+                r.raise_for_status()
+                pid = r.json()["prompt_id"]
+                for essai in range(self.valves.ATTENTE_MAX // 2):
+                    await asyncio.sleep(2)
+                    if essai % 5 == 0:
+                        await statut("Generation en cours (" + str(essai * 2) + " s)...")
+                    h = await c.get(base + "/history/" + pid)
+                    h.raise_for_status()
+                    histo = h.json()
+                    if pid in histo:
+                        statut_h = histo[pid].get("status", {})
+                        if statut_h.get("status_str") == "error":
+                            return "La generation a echoue dans ComfyUI : " + json.dumps(statut_h.get("messages", []))[:500]
+                        for sortie in histo[pid].get("outputs", {}).values():
+                            for img in sortie.get("images", []):
+                                q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")})
+                                url = self.valves.URL_PUBLIQUE.rstrip("/") + "/view?" + q
+                                await statut("Image prete", True)
+                                if __event_emitter__:
+                                    await __event_emitter__({"type": "message", "data": {"content": "![Image generee](" + url + ")"}})
+                                return "Image generee et affichee dans la conversation (fichier " + img["filename"] + ")."
+                return "Delai depasse (" + str(self.valves.ATTENTE_MAX) + " s) : l'image n'est pas prete. Reessaie ou augmente ATTENTE_MAX."
+        except (httpx.HTTPError, KeyError, ValueError) as e:
+            await statut("Echec", True)
+            return "Erreur ComfyUI : " + str(e) + ". Verifie que le service comfyui est demarre (profil ComfyUI active)."
+
+    async def etat_comfyui(self, __event_emitter__=None) -> str:
+        """
+        Donne l'etat de ComfyUI : version, carte graphique et memoire disponible.
+
+        :return: Un resume, ou un message d'erreur.
+        """
+        try:
+            async with httpx.AsyncClient(timeout=15.0) as c:
+                r = await c.get(self.valves.BASE_URL.rstrip("/") + "/api/system_stats")
+                r.raise_for_status()
+                d = r.json()
+        except (httpx.HTTPError, ValueError) as e:
+            return "ComfyUI injoignable : " + str(e)
+        gpu = (d.get("devices") or [{}])[0]
+        return "ComfyUI " + str(d.get("system", {}).get("comfyui_version", "?")) + " - " + str(gpu.get("name", "?")) + ", memoire libre " + str(round(gpu.get("vram_free", 0) / 1024 ** 3, 1)) + " Go"

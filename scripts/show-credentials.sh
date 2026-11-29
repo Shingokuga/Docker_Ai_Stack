@@ -42,7 +42,13 @@ row "Interface"    "$(url api)/ui   (identifiant : admin, mot de passe : la clé
 
 head "n8n (automatisation)"
 row "Adresse"      "$(url automatisation)"
-row "Compte"       "à créer au 1er accès : vous choisissez l'email et le mot de passe du propriétaire"
+NP=$(env_get N8N_ADMIN_PASSWORD)
+if [ -n "$NP" ]; then
+    row "Email"        "$(env_get N8N_ADMIN_EMAIL)"
+    row "Mot de passe" "$NP"
+else
+    row "Compte"       "à créer au 1er accès : vous choisissez l'email et le mot de passe du propriétaire"
+fi
 
 head "Portainer (administration Docker)"
 row "Adresse"      "$(url admin)"

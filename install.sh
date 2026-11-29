@@ -827,6 +827,21 @@ init_accounts() {
 }
 
 # -------------------------------------------------------
+# h4) Outils Open WebUI : un outil par service actif (cles API + creation + test)
+# -------------------------------------------------------
+create_webui_tools() {
+    info "Creation des outils Open WebUI (un par service actif)..."
+    python3 scripts/init-api-keys.py || warn "Cles API Portainer/n8n non creees : relancez ./stack cles-api"
+    if python3 scripts/create-webui-tools.py; then
+        info "Test des outils..."
+        python3 scripts/test-webui-tools.py || warn "Certains outils echouent : voir ./stack test-outils"
+    else
+        warn "Outils non crees automatiquement : relancez ./stack outils"
+    fi
+    return 0
+}
+
+# -------------------------------------------------------
 # i) Configuration de Open WebUI
 # -------------------------------------------------------
 wait_webui() {
@@ -991,6 +1006,7 @@ main() {
     trust_local_ca
     init_accounts
     configure_webui
+    create_webui_tools
     final_summary
 }
 

@@ -1,0 +1,318 @@
+{
+  "_doc": "Un outil Open WebUI par service actif. requires = services compose qui doivent tourner. valves : 'env:VAR' = valeur du .env, 'tpl:...{VAR}...' = gabarit, sinon valeur litterale. smoke = appel de test sans effet de bord.",
+  "tools": [
+    {
+      "id": "stack_health",
+      "file": "stack_health.py",
+      "name": "Supervision de la stack",
+      "description": "Verifie en un appel que tous les services actifs repondent.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "SERVICES": "special:health"
+      },
+      "refresh": [
+        "SERVICES"
+      ],
+      "smoke": {
+        "method": "etat_de_la_stack",
+        "args": {}
+      }
+    },
+    {
+      "id": "searxng_search",
+      "file": "searxng_search.py",
+      "name": "Recherche web (SearXNG)",
+      "description": "Recherche sur le web via SearXNG (sans pistage).",
+      "requires": [
+        "searxng"
+      ],
+      "valves": {
+        "BASE_URL": "http://searxng:8080"
+      },
+      "smoke": {
+        "method": "rechercher_web",
+        "args": {
+          "requete": "open source",
+          "nombre": 2
+        }
+      }
+    },
+    {
+      "id": "litellm_gateway",
+      "file": "litellm_gateway.py",
+      "name": "Passerelle LLM (LiteLLM)",
+      "description": "Modeles, sante, reranking, embeddings et consommation.",
+      "requires": [
+        "litellm"
+      ],
+      "valves": {
+        "BASE_URL": "http://litellm:4000",
+        "MASTER_KEY": "env:LITELLM_MASTER_KEY"
+      },
+      "smoke": {
+        "method": "lister_modeles",
+        "args": {}
+      }
+    },
+    {
+      "id": "qdrant_vectors",
+      "file": "qdrant_vectors.py",
+      "name": "Base vectorielle (Qdrant)",
+      "description": "Collections du RAG et recherche semantique.",
+      "requires": [
+        "qdrant",
+        "litellm"
+      ],
+      "valves": {
+        "BASE_URL": "http://qdrant:6333",
+        "API_KEY": "env:QDRANT_API_KEY",
+        "EMBED_URL": "http://litellm:4000",
+        "EMBED_KEY": "env:LITELLM_MASTER_KEY"
+      },
+      "smoke": {
+        "method": "lister_collections",
+        "args": {}
+      }
+    },
+    {
+      "id": "langfuse_tracing",
+      "file": "langfuse_tracing.py",
+      "name": "Suivi des appels IA (Langfuse)",
+      "description": "Derniers appels traces, usage et cout par jour.",
+      "requires": [
+        "langfuse-web"
+      ],
+      "valves": {
+        "BASE_URL": "http://langfuse-web:3000",
+        "PUBLIC_KEY": "env:LANGFUSE_INIT_PROJECT_PUBLIC_KEY",
+        "SECRET_KEY": "env:LANGFUSE_INIT_PROJECT_SECRET_KEY"
+      },
+      "smoke": {
+        "method": "derniers_appels",
+        "args": {
+          "limite": 3
+        }
+      }
+    },
+    {
+      "id": "n8n_automation",
+      "file": "n8n_automation.py",
+      "name": "Automatisations (n8n)",
+      "description": "Workflows n8n : liste, activation, executions, webhooks.",
+      "requires": [
+        "n8n"
+      ],
+      "valves": {
+        "BASE_URL": "http://n8n:5678",
+        "API_KEY": "env:N8N_API_KEY"
+      },
+      "smoke": {
+        "method": "lister_workflows",
+        "args": {}
+      }
+    },
+    {
+      "id": "portainer_docker",
+      "file": "portainer_docker.py",
+      "name": "Administration Docker (Portainer)",
+      "description": "Conteneurs, journaux, espace disque, redemarrage.",
+      "requires": [
+        "portainer"
+      ],
+      "valves": {
+        "BASE_URL": "http://portainer:9000",
+        "API_KEY": "env:PORTAINER_API_KEY"
+      },
+      "smoke": {
+        "method": "lister_conteneurs",
+        "args": {}
+      }
+    },
+    {
+      "id": "rustfs_storage",
+      "file": "rustfs_storage.py",
+      "name": "Stockage de fichiers (S3)",
+      "description": "Buckets et fichiers du stockage S3 local.",
+      "requires": [
+        "s3"
+      ],
+      "valves": {
+        "ENDPOINT": "http://s3:9000",
+        "ACCESS_KEY": "env:S3_ROOT_USER",
+        "SECRET_KEY": "env:S3_ROOT_PASSWORD"
+      },
+      "smoke": {
+        "method": "lister_buckets",
+        "args": {}
+      }
+    },
+    {
+      "id": "ollama_models",
+      "file": "ollama_models.py",
+      "name": "Modeles Ollama",
+      "description": "Modeles installes, charges en memoire, telechargement.",
+      "requires": [
+        "ollama"
+      ],
+      "valves": {
+        "BASE_URL": "http://ollama:11434"
+      },
+      "smoke": {
+        "method": "lister_modeles",
+        "args": {}
+      }
+    },
+    {
+      "id": "llama_server",
+      "file": "llama_server.py",
+      "name": "Serveur LLM (llama.cpp)",
+      "description": "Etat du serveur d'inference et du modele principal.",
+      "requires": [
+        "llama-server"
+      ],
+      "valves": {
+        "BASE_URL": "http://llama-server:8080"
+      },
+      "smoke": {
+        "method": "etat_serveur",
+        "args": {}
+      }
+    },
+    {
+      "id": "docling_documents",
+      "file": "docling_documents.py",
+      "name": "Lecture de documents (Docling)",
+      "description": "Convertit un document en Markdown.",
+      "requires": [
+        "docling-serve"
+      ],
+      "valves": {
+        "BASE_URL": "http://docling-serve:5001"
+      },
+      "smoke": {
+        "method": "etat_service",
+        "args": {}
+      }
+    },
+    {
+      "id": "comfyui_images",
+      "file": "comfyui_images.py",
+      "name": "Generation d'images (ComfyUI)",
+      "description": "Genere des images avec Qwen-Image 2.1.",
+      "requires": [
+        "comfyui"
+      ],
+      "valves": {
+        "BASE_URL": "http://comfyui:8188",
+        "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}"
+      },
+      "smoke": {
+        "method": "etat_comfyui",
+        "args": {}
+      }
+    },
+    {
+      "id": "kokoro_voice",
+      "file": "kokoro_voice.py",
+      "name": "Synthese vocale (Kokoro)",
+      "description": "Lit un texte a voix haute.",
+      "requires": [
+        "kokoro"
+      ],
+      "valves": {
+        "BASE_URL": "http://kokoro:8880",
+        "VOIX_PAR_DEFAUT": "env:KOKORO_VOICE_DEFAULT"
+      },
+      "smoke": {
+        "method": "lister_voix",
+        "args": {}
+      }
+    },
+    {
+      "id": "whisper_transcription",
+      "file": "whisper_transcription.py",
+      "name": "Transcription audio (Whisper)",
+      "description": "Transcrit un fichier audio ou video en texte.",
+      "requires": [
+        "whisper"
+      ],
+      "valves": {
+        "BASE_URL": "http://whisper:8000",
+        "MODELE": "env:WHISPER_MODEL"
+      },
+      "smoke": null
+    }
+  ],
+  "health_services": {
+    "open-webui": [
+      "open-webui",
+      "http://open-webui:8080/health"
+    ],
+    "litellm": [
+      "litellm",
+      "http://litellm:4000/health/liveliness"
+    ],
+    "llama-server": [
+      "llama-server",
+      "http://llama-server:8080/health"
+    ],
+    "bge-embed": [
+      "bge-embed",
+      "http://bge-embed:8080/health"
+    ],
+    "bge-rerank": [
+      "bge-rerank",
+      "http://bge-rerank:8080/health"
+    ],
+    "ollama": [
+      "ollama",
+      "http://ollama:11434/api/tags"
+    ],
+    "qdrant": [
+      "qdrant",
+      "http://qdrant:6333/healthz"
+    ],
+    "n8n": [
+      "n8n",
+      "http://n8n:5678/healthz"
+    ],
+    "langfuse-web": [
+      "langfuse",
+      "http://langfuse-web:3000/api/public/health"
+    ],
+    "searxng": [
+      "searxng",
+      "http://searxng:8080/healthz"
+    ],
+    "portainer": [
+      "portainer",
+      "http://portainer:9000/api/system/status"
+    ],
+    "s3": [
+      "s3",
+      "http://s3:9000/health"
+    ],
+    "clickhouse": [
+      "clickhouse",
+      "http://clickhouse:8123/ping"
+    ],
+    "docling-serve": [
+      "docling",
+      "http://docling-serve:5001/health"
+    ],
+    "kokoro": [
+      "kokoro",
+      "http://kokoro:8880/health"
+    ],
+    "whisper": [
+      "whisper",
+      "http://whisper:8000/health"
+    ],
+    "comfyui": [
+      "comfyui",
+      "http://comfyui:8188/api/system_stats"
+    ]
+  }
+}
