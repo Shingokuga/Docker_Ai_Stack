@@ -912,11 +912,14 @@ services:
     #   cpus: 2.0
 
   # ---------------- ComfyUI (génération d'images) ----------------
-  # Image communautaire yanwk/comfyui-boot: pré-installée avec les dépendances GPU,
-  # custom nodes et workflow UI. Les modèles sont fournis via le volume /models
-  # (téléchargés par download-models.sh). Exposé uniquement via Caddy (lot B).
+  # Image communautaire yanwk/comfyui-boot : ComfyUI est installé dans /root/ComfyUI
+  # (WorkingDir=/root, cmd `python3.14 ./ComfyUI/main.py ... ${CLI_ARGS}`).
+  # Les modèles sont donc montés sur /root/ComfyUI/models : c'est le dossier que
+  # ComfyUI scanne. Monter sur /models ne fonctionne PAS (ComfyUI l'ignore).
+  # Les arguments de démarrage passent par CLI_ARGS (COMFYUI_START_COMMAND est
+  # ignoré par l'image).
   comfyui:
-    image: yanwk/comfyui-boot:nightly-20261030-b1aa558
+    image: ${IMG_COMFYUI:?IMG_COMFYUI manquant (versions.env)}
     container_name: comfyui
     profiles: ["comfyui"]
     restart: unless-stopped
@@ -929,16 +932,19 @@ services:
       COMFYUI_GROUP: comfyui
       COMFYUI_USER_ID: "1000"
       COMFYUI_GROUP_ID: "1000"
-      COMFYUI_START_COMMAND: "python /comfyui/main.py --listen 0.0.0.0 --port 8188 --disable-smart-memory"
+      # L image démarre déjà ComfyUI sur 0.0.0.0:8188 : seuls les flags utiles
+      # se passent par CLI_ARGS.
+      CLI_ARGS: "--disable-smart-memory"
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /etc/timezone:/etc/timezone:ro
-      - ${DATA_DIR:-./data}/comfyui/models:/models
-      - ${DATA_DIR:-./data}/comfyui/user:/comfyui/user
-      - ${DATA_DIR:-./data}/comfyui/input:/comfyui/input
-      - ${DATA_DIR:-./data}/comfyui/output:/comfyui/output
-      - ${DATA_DIR:-./data}/comfyui/temp:/tmp/comfyui
-      - ${DATA_DIR:-./data}/comfyui/custom_nodes:/comfyui/custom_nodes
+      # Chemins réels de ComfyUI dans cette image (/root/ComfyUI)
+      - ${DATA_DIR:-./data}/comfyui/models:/root/ComfyUI/models
+      - ${DATA_DIR:-./data}/comfyui/user:/root/ComfyUI/user
+      - ${DATA_DIR:-./data}/comfyui/input:/root/ComfyUI/input
+      - ${DATA_DIR:-./data}/comfyui/output:/root/ComfyUI/output
+      - ${DATA_DIR:-./data}/comfyui/temp:/root/ComfyUI/temp
+      - ${DATA_DIR:-./data}/comfyui/custom_nodes:/root/ComfyUI/custom_nodes
     expose:
       - "8188"
     <<: *gpu

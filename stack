@@ -448,6 +448,7 @@ SERVICE_IMG_MAP=(
     "searxng=IMG_SEARXNG"
     "portainer=IMG_PORTAINER"
     "caddy=IMG_CADDY"
+    "comfyui=IMG_COMFYUI"
     "obscura=IMG_OBSCURA"
     "obscura-mcp=IMG_OBSCURA"
     "kokoro=IMG_KOKORO"

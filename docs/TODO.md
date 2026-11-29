@@ -38,7 +38,20 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       compare chaque image de `versions.env` aux tags des registres et signale les versions
       plus récentes. Aucun changement appliqué, aucun conteneur touché.
 
-## 6. Reste de la session
+## 6. Modèle principal — Inkling-2-Mini (à faire)
+- [ ] Remplacer le modèle principal (actuellement Qwen3.5-9B, alias `chat`) par **Inkling-2-Mini**
+      (`https://huggingface.co/unsloth/Inkling-2-Mini-GGUF`, licence Apache-2.0, ~2,4 k downloads).
+      Quantifs disponibles : UD-IQ1_M (8,0 Go) … UD-Q4_K_M (16,6 Go) … UD-Q8_K_XL (22,9 Go).
+- [ ] **⚠️ BLOQUANT VÉRIFIÉ** : l'architecture du GGUF est `inkling2_loop`, qui n'existe que dans la
+      PR llama.cpp **#32695 (ouverte, non mergée)** — l'image `ghcr.io/ggml-org/llama.cpp:server-cuda-b11206`
+      utilisée par la stack contient **0 occurrence de « inkling »** dans son binaire `llama-server`.
+      → impossible de le charger en l'état : il faut une image llama.cpp buildée depuis la PR,
+      ou attendre le merge. **Décision à prendre avant de|下载.**
+- [ ] Le modèle principal affiche un mauvais libellé (« OpenRouter », « Claude Sonnet 4 ») dans les
+      interfaces : le nom vient du catalogue de l'UI, pas de la stack. Le renommage du modèle
+      (`Mon agent principal`) et le changement de modèle ci-dessus règlent le fond du problème.
+
+## 7. Reste de la session
 - [x] Archive de transfert régénérée (`~/Docker_stack_universelle-transfer.tar.gz`, sans `data/` ni `.env`).
 - [x] `.gitignore` durci (`.env.*` sauf `.env.example`) + backup `.env` sorti du dossier du dépôt.
 - [x] Commits poussés sur `main` (branche de déploiement client).

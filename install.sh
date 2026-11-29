@@ -661,15 +661,26 @@ create_data_dirs() {
     $run_as mkdir -p "$DATA_DIR/s3"
     $run_as chown -R 10001:10001 "$DATA_DIR/s3"
 
-    # ComfyUI : ne créer ses dossiers que si le profil est activé
+    # ComfyUI : ne créer ses dossiers que si le profil est activé.
+    # Les chemins de montage correspondent à ceux lus par ComfyUI (/root/ComfyUI/...).
     local COMPOSE_PROFILES="$(get_env COMPOSE_PROFILES)"
     if [[ "$COMPOSE_PROFILES" == *"comfyui"* ]]; then
+        $run_as mkdir -p "$DATA_DIR/comfyui/models"
+        # Le montage remplace tout /root/ComfyUI/models : on recreate la structure
+        # standard attendue par ComfyUI (sinon les sous-dossiers de modeles
+        # manquants et les loaders ne trouvent rien).
+        for d in audio_encoders background_removal checkpoints clip clip_vision configs controlnet detection diffusers diffusion_models embeddings frame_interpolation geometry_estimation gligen hypernetworks latent_upscale_models loras model_patches optical_flow photomaker style_models text_encoders unet upscale_models vae vae_approx; do
+            $run_as mkdir -p "$DATA_DIR/comfyui/models/$d"
+        done
         $run_as mkdir -p "$DATA_DIR/comfyui/custom_nodes"
         $run_as mkdir -p "$DATA_DIR/comfyui/input"
-        $run_as mkdir -p "$DATA_DIR/comfyui/models"
         $run_as mkdir -p "$DATA_DIR/comfyui/output"
         $run_as mkdir -p "$DATA_DIR/comfyui/temp"
         $run_as mkdir -p "$DATA_DIR/comfyui/user"
+        # ComfyUI tourne en root dans cette image et les montages masquent les
+        # droits de l image : les dossiers doivent rester accessibles en ecriture
+        # par root ET par l utilisateur (download-models.sh ecrit en non-root).
+        $run_as chmod -R 777 "$DATA_DIR/comfyui" 2>/dev/null || true
     fi
 
     ok "Répertoires de données créés"
