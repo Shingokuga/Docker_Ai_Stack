@@ -7,24 +7,39 @@
 #   (le tokenizer ne contient pas les jetons de raisonnement : <think>).
 #
 # Usage :
-#   bash scripts/reparer-modele.sh [--ctx 256000] [--archive /chemin/archive.tar.gz]
+#   bash scripts/reparer-modele.sh [--ctx 256000] [--archive /chemin/archive.tar.gz] [--url http://...]
 #
 # --archive   archive de la stack a extraire par-dessus l installation existante
 #             (les fichiers .env et data/ ne sont pas dans l archive : ils sont conserves).
+# --url       telecharge l archive depuis cette URL puis l extrait (equivalent de --archive).
 set -u
 
 CTX=256000
 ARCHIVE=""
+URL=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --ctx) CTX="$2"; shift 2 ;;
     --archive) ARCHIVE="$2"; shift 2 ;;
+    --url) URL="$2"; shift 2 ;;
     *) echo "option inconnue : $1" >&2; exit 2 ;;
   esac
 done
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 echo "=== repertoire : $(pwd) ==="
+
+if [ -n "$URL" ]; then
+  echo "=== telechargement de l archive depuis $URL ==="
+  dest="$HOME/Docker_stack_universelle-transfer.tar.gz"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fSL --max-time 600 -o "$dest" "$URL" || { echo "echec du telechargement" >&2; exit 1; }
+  else
+    wget -q -O "$dest" "$URL" || { echo "echec du telechargement" >&2; exit 1; }
+  fi
+  echo "   archive : $(du -h "$dest" | cut -f1)"
+  ARCHIVE="$dest"
+fi
 
 if [ -n "$ARCHIVE" ]; then
   echo "=== extraction de l archive par-dessus (.env et data/ conserves) ==="
