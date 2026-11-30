@@ -1273,7 +1273,7 @@ services:
       - ${DATA_DIR:-./data}/models:/models:ro
       - ./config/vllm:/vllm-config:ro
     networks:
-      - stack
+      - ai_net
     depends_on:
       - litellm
 
