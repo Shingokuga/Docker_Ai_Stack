@@ -135,6 +135,38 @@ dessous, le moteur refuse de démarrer (`ValueError: ... KV cache is needed`).
 Passer à 256000 tokens demanderait ~74 Go de cache KV : ne tient pas sur une carte de
 86 Go, poids compris.
 
+### Exposer Inkling dans Open WebUI et OpenClaw
+
+**Open WebUI** : LiteLLM expose Inkling sous le nom `inkling` (`config/litellm/config.yaml`),
+donc il apparait automatiquement dans le selecteur de modeles d'Open WebUI — qui lit ses
+modeles dans LiteLLM (`OPENAI_API_BASE_URL`). Rien d'autre a faire.
+
+**OpenClaw** : le provider se declare dans `~/.openclaw/openclaw.json` :
+
+```json
+"inkling": {
+  "baseUrl": "http://<serveur>:8001/v1",
+  "api": "openai-completions",
+  "apiKey": "no-api-key",
+  "models": [
+    { "id": "inkling", "name": "Inkling-2-Mini-NVFP4", "api": "openai-completions",
+      "reasoning": true, "input": ["text"], "contextWindow": 65536, "maxTokens": 32768 }
+  ]
+}
+```
+
+Trois reglages sont indispensables, sinon le modele reste invisible (verifie : provider
+declare + allowlist + alias, et le modele n apparait toujours pas dans le selecteur) :
+
+1. **Allowlist** — `"inkling/*"` dans `agents.defaults.modelPolicy.allow`, **et** dans le
+   `modelPolicy.allow` de chaque agent qui en possede un (`agents.entries.<id>.modelPolicy`) :
+   une politique propre a un agent **prime** sur le defaut, et suffit a masquer le modele.
+2. **Alias** — `agents.defaults.models["inkling/inkling"].alias = "inkling"`, sans quoi le
+   modele n'apparait pas dans le selecteur (`openclaw models aliases list` pour verifier).
+3. **Fallback** — `"inkling/inkling"` dans `agents.defaults.model.fallbacks` et dans celui de
+   chaque agent : le modele prend alors le relais automatiquement quand le modele principal
+   est eteint (c'est le cas pendant un usage en alternance Qwen / Inkling).
+
 ## Prérequis
 
 - Ubuntu 22.04 ou 24.04
