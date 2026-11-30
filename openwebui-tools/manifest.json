@@ -275,6 +275,52 @@
           "texte": "---\nformat: 1920x1080\nduration: 4s\n---\n## Frame 1 - Test\n- duration: 4s\n"
         }
       }
+    },
+    {
+      "id": "fileshed",
+      "file": "Fileshed.py",
+      "name": "Fileshed (workspace persistant)",
+      "description": "Espace de travail persistant et sandboxé pour l'LLM : fichiers, SQLite, archives, conversion media, liens de téléchargement.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "network_mode": "disabled",
+        "quota_per_user_mb": 1000,
+        "max_file_size_mb": 300
+      },
+      "smoke": {
+        "method": "shed_exec",
+        "args": {
+          "zone": "storage",
+          "cmd": "ls"
+        }
+      }
+    },
+    {
+      "id": "visual_toolkit_v4",
+      "file": "visual_toolkit_v4.py",
+      "name": "Visuals Toolkit V4",
+      "description": "18 types de visualisations interactives : tables, charts Plotly, heatmaps, timelines, flowcharts, trees, dashboards, KPI grids, gauges, Gantt, Sankey, radar, waterfall, funnels, candlesticks.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "allow_external_cdn": true,
+        "max_rows": 250,
+        "max_cols": 60
+      },
+      "smoke": {
+        "method": "render_table",
+        "args": {
+          "rows": [
+            {
+              "a": 1,
+              "b": 2
+            }
+          ]
+        }
+      }
     }
   ],
   "health_services": {
