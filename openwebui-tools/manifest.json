@@ -440,6 +440,48 @@
         }
       },
       "type": "action"
+    },
+    {
+      "id": "export_to_gmail",
+      "file": "export_to_gmail.py",
+      "type": "action",
+      "name": "Export GMAIL",
+      "description": "Ouvre une fenêtre de composition Gmail pour le dernier message assistant, avec génération optionnelle du sujet/corps par LLM.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "use_llm_email_generation": true,
+        "default_to": "",
+        "default_cc": "",
+        "default_bcc": "",
+        "max_body_chars": 15000,
+        "debug": false
+      },
+      "smoke": {
+        "method": "export_gmail",
+        "args": {}
+      }
+    },
+    {
+      "id": "export_to_docx",
+      "file": "export_to_docx.py",
+      "type": "action",
+      "name": "Export DOCX",
+      "description": "Exporte un message d'assistant en fichier .docx via un template DOCX personnalisable, avec support des tableaux, images, blocs de code et diagrammes Mermaid.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "template_url": "",
+        "filename_prefix": "export",
+        "body_placeholder": "{{ BODY_CONTENT }}",
+        "request_timeout_s": 30
+      },
+      "smoke": {
+        "method": "export_docx",
+        "args": {}
+      }
     }
   ],
   "health_services": {
