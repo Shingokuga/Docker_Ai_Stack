@@ -36,6 +36,7 @@ jobs:
         run: |
           python3 -m py_compile diarization/server.py diarization/compat.py && echo "py_compile OK: diarization"
           for f in scripts/*.py; do
+            [ -f "$f" ] || continue
             python3 -m py_compile "$f" || { echo "py_compile failed on $f"; exit 1; }
           done
           echo "py_compile OK: scripts/*.py"
@@ -48,6 +49,12 @@ jobs:
             echo "shellcheck OK: $f"
           done
           [ -f "stack" ] && shellcheck -S error "stack" && echo "shellcheck OK: stack"
+
+      # Le controle du backend de chat de test-stack.sh etait Trompe : le motif de
+      # recherche utilisait un antislash-t, que grep lit comme la LETTRE t. La CI ne
+      # l attrapait pas car elle tourne en --no-gpu (controle saute) et sans runner GPU.
+      - name: Test du test de demarrage
+        run: python3 scripts/test-test-stack.py
 
       - name: Model dimensioning (vLLM)
         run: python3 scripts/test-vllm-models.py
