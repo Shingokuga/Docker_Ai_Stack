@@ -25,7 +25,7 @@ import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from webui_common import (GRANT_ALL_READ, ROOT, connect, err, info, items, ok, probe, probe_embeddings, read_env, warn)  # noqa: E402
+from webui_common import (GRANT_ALL_READ, ROOT, attendre_embeddings, connect, err, info, items, ok, probe, probe_embeddings, read_env, warn)  # noqa: E402
 
 AGENTS_DIR = os.path.join(ROOT, "openwebui-agents")
 ICON_SVG = (
@@ -309,9 +309,10 @@ def main():
 
         kb_ids = {}
         # Sans service d embeddings, indexer une base echoue fichier par fichier (chaque echec attend
-        # le timeout). On le verifie une fois pour toutes et on cree l agent sans ses bases plutot
-        # que de laisser l installation trainer.
-        embeddings_ok = probe_embeddings(env)
+        # le timeout). On attend le demarrage du service (LiteLLM : migrations Prisma, plusieurs
+        # minutes) puis on verifie une fois pour toutes : on cree l agent sans ses bases plutot que
+        # de laisser l installation trainer.
+        embeddings_ok = attendre_embeddings(env)
         if not embeddings_ok:
             warn("Service d embeddings indisponible : pas de (re)indexation des bases de connaissances. Les bases deja existantes restent rattachees a l agent ; relancez ./stack agents quand le service embeddings est demarre.")
         for kid in agent.get("knowledge", []):

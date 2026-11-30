@@ -160,6 +160,29 @@ def probe_embeddings(env, delai=25):
         return False
 
 
+def attendre_embeddings(env, delai=25, secondes=600):
+    """Attend que la chaine d embeddings reponde.
+
+    LiteLLM applique ses migrations Prisma au premier demarrage : le service met plusieurs minutes
+    a repondre (et redemarre en boucle tant que la migration n est pas finie). Sans attente,
+    l indexation echoue base par base (chaque echec attend le timeout) ou pire : les agents sont
+    crees SANS leurs bases, ce qui vide silencieusement leurs connaissances.
+
+    Retourne True si la chaine a repondu, False au bout du delai.
+    """
+    waited = 0
+    while True:
+        if probe_embeddings(env, delai=delai):
+            return True
+        if waited >= secondes:
+            return False
+        if waited == 0:
+            info("Service d embeddings pas encore pret (LiteLLM demarre et applique ses migrations) : "
+                 "attente jusqu a %d s..." % secondes)
+        time.sleep(10)
+        waited += 10
+
+
 def items(reponse):
     """Les listes d'Open WebUI sont soit un tableau, soit {items: [...]} / {data: [...]}."""
     if isinstance(reponse, list):
