@@ -86,8 +86,11 @@ EXPECTED_HASHES["qwen_image_2.1_vae_bf16.safetensors"]="bb21f7473051e1ac368515dd
 EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
 EXPECTED_HASHES["bge-reranker-v2-m3-Q8_0.gguf"]="a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
 # Inkling 2 Mini (Thinking Machines Lab, Apache 2.0) — repli non-Blackwell (16 GB)
-EXPECTED_HASHES["Inkling-2-Mini-UD-Q4_K_M.gguf"]="TODO_VERIFIER"
-EXPECTED_HASHES["mmproj-inkling2mini-F16.gguf"]="TODO_VERIFIER"
+# Pas de somme de reference encore : la verification SHA-256 est desactivee pour ces
+# deux fichiers (un hash placeholder ferait echouer la verification et bouclerait le
+# telechargement). AVERRIR une fois les sommes publiees par le depot HF.
+EXPECTED_HASHES["Inkling-2-Mini-UD-Q4_K_M.gguf"]=""
+EXPECTED_HASHES["mmproj-inkling2mini-F16.gguf"]=""
 
 # Vérifie l'intégrité SHA-256 d'un fichier. Retourne 0 si OK, 1 sinon.
 # Écrit un fichier <nom>.sha256 pour éviter de recalculer à chaque relance.
