@@ -95,6 +95,13 @@ for line in sys.stdin:
     fi
 }
 
+# Presence d un service dans CONTAINER_DATA (colonnes separees par une tabulation).
+# awk avec un separateur explicite : un octet tabulation ecrit en dur dans le source
+# est invisible et fragile (un editeur ou sed -i peut le perdre), et la forme
+# deux-slash-t passee a grep designe la lettre t, pas une tabulation.
+service_present() {
+    awk -F'\t' -v svc="$1" '$1 == svc { found = 1 } END { print found + 0 }' <<< "$CONTAINER_DATA"
+}
 # 2. Attendre que tous les conteneurs soient stables (healthy)
 info "Attente stabilisation conteneurs (max ${WAIT_SECONDS}s)..."
 ELAPSED=0
@@ -193,7 +200,7 @@ fi
 if [ "$NO_GPU" = "1" ]; then
     # En mode sans GPU, docling-serve et comfyui sont optionnels
     for service in docling-serve comfyui; do
-        has_service=$(/usr/bin/grep -c "^${service}	" <<< "$CONTAINER_DATA" || true)
+        has_service=$(service_present "$service")
         if [ "$has_service" -eq 0 ]; then
             info "Service $service : ignoré (service non démarré, mode sans GPU)"
         fi
@@ -201,7 +208,7 @@ if [ "$NO_GPU" = "1" ]; then
 else
     # En mode GPU, tous les services doivent être présents
     for service in docling-serve comfyui; do
-        has_service=$(/usr/bin/grep -c "^${service}	" <<< "$CONTAINER_DATA" || true)
+        has_service=$(service_present "$service")
         if [ "$has_service" -eq 0 ]; then
             TOTAL=$((TOTAL + 1))
             fail "Service $service : service absent"
@@ -221,12 +228,13 @@ if [ "$NO_GPU" != "1" ]; then
         *,vllm,*) chat_service="vllm" ;;
     esac
     if [ -n "$chat_service" ]; then
-        has_chat=$(/usr/bin/grep -c "^${chat_service}\\t" <<< "$CONTAINER_DATA" || true)
+        has_chat=$(service_present "$chat_service")
         if [ "$has_chat" -eq 0 ]; then
             TOTAL=$((TOTAL + 1))
             fail "Backend de chat $chat_service (profil : $COMPOSE_PROFILES) : service absent"
             FAIL=$((FAIL + 1))
         else
+            TOTAL=$((TOTAL + 1))
             ok "Backend de chat $chat_service : present"
             PASS=$((PASS + 1))
         fi
@@ -301,14 +309,14 @@ if command -v curl >/dev/null 2>&1; then
     for site_name in $SITE_NAMES; do
         # Skip documents/images if their backend services aren't running
         if [ "$site_name" = "documents" ]; then
-            has_service=$(/usr/bin/grep -c "^docling-serve	" <<< "$CONTAINER_DATA" || true)
+            has_service=$(service_present "docling-serve")
             if [ "$has_service" -eq 0 ]; then
                 info "HTTP documents : ignoré (docling-serve non démarré)"
                 continue
             fi
         fi
         if [ "$site_name" = "images" ]; then
-            has_service=$(/usr/bin/grep -c "^comfyui	" <<< "$CONTAINER_DATA" || true)
+            has_service=$(service_present "comfyui")
             if [ "$has_service" -eq 0 ]; then
                 info "HTTP images : ignoré (comfyui non démarré)"
                 continue
