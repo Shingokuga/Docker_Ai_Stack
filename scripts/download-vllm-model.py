@@ -168,8 +168,18 @@ def telecharger(url, dest, attendu, taille):
     return True
 
 
-def deja_la(dest, attendu, taille):
-    return os.path.isfile(dest) and os.path.getsize(dest) == taille and sha256(dest) == attendu
+def deja_la(dest, attendu, taille, sha_alternatif=None):
+    """Le fichier est-il deja la, avec la bonne empreinte ?
+
+    sha_alternatif : empreinte acceptée en plus de celle du manifeste. Utilisé pour
+    model.safetensors.index.json, que le graft MTP modifie (il doit pointer vers le
+    shard de graft) : son empreinte diffère alors du manifeste, sans quoi le fichier
+    serait retéléchargé à chaque installation, puis re-grafté.
+    """
+    if not (os.path.isfile(dest) and os.path.getsize(dest) == taille):
+        return False
+    s = sha256(dest)
+    return s == attendu or (sha_alternatif is not None and s == sha_alternatif)
 
 
 def verifier_index_poids(cible):
@@ -241,9 +251,17 @@ def telecharger_modele(repo, data_dir):
         err("Espace disque insuffisant : %.1f Go a telecharger, %.1f Go libres." % (besoin / 1e9, libre / 1e9))
         return 1
     echecs = []
+    # L index des poids peut avoir ete modifie par le graft MTP : son empreinte
+    # differe alors du manifeste. Le sidecar note par le graft permet de l accepter,
+    # sans quoi l index serait retelecharge a chaque installation.
+    sha_graft = None
+    sidecar = os.path.join(cible, '.mtp-graft.sha256')
+    if os.path.isfile(sidecar):
+        with open(sidecar, encoding='utf-8') as f:
+            sha_graft = f.read().strip() or None
     for nom, (attendu, taille) in sorted(spec["files"].items()):
         dest = os.path.join(cible, nom)
-        if deja_la(dest, attendu, taille):
+        if deja_la(dest, attendu, taille, sha_graft if nom.endswith('.index.json') else None):
             continue
         url = "https://huggingface.co/%s/resolve/main/%s" % (repo, nom)
         if telecharger(url, dest, attendu, taille):

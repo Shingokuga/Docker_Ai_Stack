@@ -33,6 +33,7 @@ REPO_QAD = 'nvidia/Qwen3.8-27B-NVFP4-QAD'
 REPO_QAD_PR = 'refs/pr/3'
 GRAFT = 'model-mtp-graft.safetensors'
 INDEX = 'model.safetensors.index.json'
+SIDECAR = '.mtp-graft.sha256'
 
 MANQUANTS = [
     'mtp.fc.weight',
@@ -149,6 +150,12 @@ def main():
     with open(chemin_index, 'w', encoding='utf-8') as f:
         json.dump(index, f, indent=2, sort_keys=True)
     info('index mis a jour (sauvegarde : ' + os.path.basename(sauvegarde) + ')')
+
+    # L index modifie n a plus l empreinte du manifeste : sans ce sidecar, le
+    # telechargement le retelechargerait a chaque installation, puis le re-grafferait.
+    # On note donc son empreinte pour que la verification sache l accepter.
+    with open(SIDECAR, 'w', encoding='utf-8') as f:
+        f.write(sha256(chemin_index) + '\n')
 
     # controle : le graft contient bien les quatre tenseurs
     try:

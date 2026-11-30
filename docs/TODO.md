@@ -196,3 +196,12 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
       annonce déjà la durée de l'indexation ; il faut la même chose pour les
       téléchargements de modèles (par fichier et total), pour que le client sache à
       quoi s'attendre.
+
+- [ ] **Verification sha256 des poids a chaque installation (~5 min)** : mesure sur le
+      serveur du proprietaire, `download-vllm-model.py` relit les 64 shards (19 Go) pour
+      controler leurs empreintes a chaque execution : ~74 Go lus (4 passes), 5 min sur NVMe.
+      C est l etape longue la moins visible de l installation. Pistes :
+      - sidecar de verification (empreinte + taille + mtime par fichier), comme le
+        cache d apt ou de pip : on ne relit que ce qui a change ;
+      - ou verification par lot, en arriere-plan, pendant que la stack demarre.
+      A traiter avec l option d installation rapide (section ci-dessus).
