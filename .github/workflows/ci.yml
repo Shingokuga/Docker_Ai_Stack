@@ -55,6 +55,9 @@ jobs:
       - name: Test du prompt des agents (bases de connaissances)
         run: python3 scripts/test-agents-prompt.py
 
+      - name: Test de la repartition VRAM (vLLM / ComfyUI)
+        run: python3 scripts/test-vllm-vram.py
+
       - name: Config-only install
         run: ./install.sh --config-only --yes
 

@@ -1183,7 +1183,8 @@ services:
       # (--cache-none) : ComfyUI ne retient pas la carte entre deux generations.
       CLI_ARGS: "--disable-smart-memory --cache-none"
       # Part de VRAM laissee a ComfyUI : VLLM_COMFYUI_VRAM_SHARE (0.4 par defaut, donc ComfyUI
-      # garde 40 % et vLLM 60 %). Calcule au demarrage a partir de la VRAM reelle de la carte.
+      # garde 40 % et vLLM 60 %). Ecrit dans le .env par la selection du modele, en meme temps que
+      # VLLM_GPU_MEMORY_UTIL : les deux parts font toujours 1,0.
       VLLM_COMFYUI_VRAM_SHARE: ${VLLM_COMFYUI_VRAM_SHARE:-0.4}
     # L image lance deja ComfyUI (WORKDIR=/root, cmd `python3.14 ./ComfyUI/main.py ... ${CLI_ARGS}`).
     # On reprend ce lancement inchange : la part de VRAM de ComfyUI est garantie par vLLM

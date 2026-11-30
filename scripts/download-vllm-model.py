@@ -112,6 +112,39 @@ def comfyui_actif():
     return "comfyui" in [p.strip() for p in lire_env("COMPOSE_PROFILES", "").split(",")]
 
 
+def part_manuelle():
+    """Part de VRAM imposee par le client dans .env (VLLM_GPU_MEMORY_UTIL), ou None.
+
+    Un reglage manuel plus petit que ce que le modele exige est refuse (il ne demarrerait pas),
+    un reglage plus grand est respecte : ComfyUI recoit alors la part restante.
+    """
+    brut = lire_env("VLLM_GPU_MEMORY_UTIL", "").strip()
+    if not brut:
+        return None
+    try:
+        valeur = float(brut.replace(",", "."))
+    except ValueError:
+        return None
+    if not (0.05 <= valeur <= 1.0):
+        return None
+    return valeur
+
+
+def decider_util(part, manuel=None):
+    """(util vLLM, part ComfyUI, avertissement) : les deux parts font toujours 1,0.
+
+    part : part calculee par le choix du modele (0,6 avec ComfyUI, part_min sinon).
+    manuel : valeur du .env, si elle est exploitable.
+    """
+    if manuel is None:
+        return part, round(1.0 - part, 3), None
+    if manuel + 1e-9 < part:
+        return part, round(1.0 - part, 3), (
+            "VLLM_GPU_MEMORY_UTIL=%.3f dans le .env est trop petit pour ce modele (il exige %.3f) : "
+            "la valeur calculee est conservee." % (manuel, part))
+    return round(manuel, 3), round(1.0 - manuel, 3), None
+
+
 def telecharger(url, dest, attendu, taille):
     # Telecharge un fichier et verifie son SHA-256 (reprend si partiel).
     os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -241,9 +274,16 @@ def main():
             warn("Contexte demande %d tokens trop grand pour cette carte : %d retenu (modele %s). "
                  "Pour un autre compromis, ajustez VLLM_MAX_MODEL_LEN dans .env." % (args.ctx, ctx, spec["dir"]))
         ecrire_env("VLLM_MAX_MODEL_LEN", str(ctx))
-        ecrire_env("VLLM_GPU_MEMORY_UTIL", "%.3f" % part if part > 0.6 else "0.6")
+        # Les deux parts (vLLM / ComfyUI) sont ecrites ensemble : elles doivent toujours faire 1,0.
+        # Un reglage manuel de VLLM_GPU_MEMORY_UTIL dans le .env est respecte s il est compatible.
+        util, part_comfyui, avert = decider_util(part if part > 0.6 else 0.6, part_manuelle())
+        if avert:
+            warn(avert)
+        ecrire_env("VLLM_GPU_MEMORY_UTIL", "%.3f" % util)
+        ecrire_env("VLLM_COMFYUI_VRAM_SHARE", "%.3f" % part_comfyui)
         service = appliquer_profil(spec["family"])
-        ok("VLLM_MODEL_DIR=%s, famille %s, service %s, part de la carte %.3f (ecrits dans .env)" % (spec["dir"], spec["family"], service, part))
+        ok("VLLM_MODEL_DIR=%s, famille %s, service %s, vLLM %.1f %% / ComfyUI %.1f %% de la carte (ecrits dans .env)"
+           % (spec["dir"], spec["family"], service, util * 100, part_comfyui * 100))
     return rc
 
 
