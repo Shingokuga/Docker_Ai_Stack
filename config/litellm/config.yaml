@@ -19,11 +19,13 @@ model_list:
   # Inkling-2-Mini (service vllm-inkling, profil vllm-inkling). Tourne en alternance avec
   # le modele principal : les deux ne tiennent pas en VRAM en meme temps (./stack llm inkling|qwen).
   # Expose sous son propre nom pour qu Open WebUI puisse le selectionner explicitement.
-  # LLM_INKLING_API_BASE est ecrit dans le .env a l installation (http://vllm-inkling:8001/v1).
+  # URL en dur (et non os.environ/) : le nom de service est stable dans le compose, et surtout
+  # un simple "docker compose restart litellm" suffit a recharger ce fichier — pas de recreation
+  # du conteneur, donc le port LAN publie reste intact. Changer l URL ici si inkling tourne ailleurs.
   - model_name: inkling
     litellm_params:
       model: openai/inkling
-      api_base: os.environ/LLM_INKLING_API_BASE
+      api_base: http://vllm-inkling:8001/v1
       api_key: none
 
   # Embeddings multilingues BGE-M3 (1024 dims, llama.cpp) — passthrough OpenAI-compatible.
