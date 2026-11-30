@@ -1,5 +1,12 @@
 name: CI
 
+# Un seul run a la fois : le job demarrage monte une stack complete (45 min de timeout).
+# Sans ce groupe, deux runs se disputent les runners GitHub et le job demarrage avance
+# au ralenti ou reste en file d attente indefiniment.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   push:
     branches: [ '**' ]

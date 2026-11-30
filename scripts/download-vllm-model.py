@@ -201,6 +201,32 @@ def verifier_index_poids(cible):
     return manquants
 
 
+def greffer_mtp(repo, cible):
+    """Greffe les tenseurs MTP manquants (checkpoint NVIDIA incomplet).
+
+    Certains checkpoints Qwen3.8 NVFP4 de NVIDIA declarent mtp_num_hidden_layers dans
+    config.json mais ne fournissent pas les quatre tenseurs du head MTP. vLLM charge le
+    modele sans avertissement, laisse ces poids non initialises : le drafter ne propose
+    jamais un bon jeton, l acceptation du decodage speculatif tombe a zero et le debit
+    est degrade d un tiers.
+
+    On delega a scripts/graft-mtp-head.py, qui telecharge le shard de graft publie dans
+    la revision refs/pr/3 du depot Hugging Face et met l index a jour. Sans impact si le
+    modele n a pas de head MTP ou si le graft est deja en place.
+    """
+    if repo != "nvidia/Qwen3.8-27B-NVFP4-QAD":
+        return
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graft-mtp-head.py")
+    if not os.path.isfile(script):
+        return
+    rc = subprocess.run([sys.executable, script, cible, "--applier"],
+                       capture_output=True, text=True)
+    for ligne in (rc.stdout or "").splitlines():
+        print("    " + ligne, flush=True)
+    if rc.returncode != 0:
+        warn("Greffe MTP non applique : le decodage speculatif restera inactif.")
+
+
 def telecharger_modele(repo, data_dir):
     spec = MODELS[repo]
     cible = os.path.join(data_dir, "models", spec["dir"])
@@ -232,6 +258,9 @@ def telecharger_modele(repo, data_dir):
     if manquants:
         err("Modele incomplet : %d shard(s) manquant(s). Relancez le telechargement." % len(manquants))
         return 1
+    # Le head MTP peut manquer dans le checkpoint (4 tenseurs). Sans eux, le decodage
+    # speculatif ne propose jamais un bon jeton : acceptation a zero et debit degrade.
+    greffer_mtp(repo, cible)
     ok("Modele pret : " + cible)
     return 0
 

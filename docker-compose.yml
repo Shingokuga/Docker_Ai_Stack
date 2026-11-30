@@ -1178,10 +1178,18 @@ services:
       COMFYUI_GROUP_ID: "1000"
       # L image démarre déjà ComfyUI sur 0.0.0.0:8188 : seuls les flags utiles
       # se passent par CLI_ARGS.
-      # Dechargement memoire : les modeles sont renvoyes en RAM des que la VRAM manque
-      # (--disable-smart-memory), et les resultats de noeuds ne sont pas conserves
-      # (--cache-none) : ComfyUI ne retient pas la carte entre deux generations.
-      CLI_ARGS: "--disable-smart-memory --cache-none"
+      # --vram-headroom : marge reservee (Go) pour les autres acteurs de la carte.
+      #   vLLM occupe 60 % de la carte, ComfyUI doit laisser legerement de la place
+      #   pour ne pas se heurter a une erreur d allocation quand un modele est charge.
+      # On NE passe pas --disable-smart-memory : ce flag desactive precisement la
+      # gestion intelligente de la memoire, donc ComfyUI ne peut plus renvoyer ses
+      # modeles en RAM quand la VRAM manque -> OutOfMemoryError alors que de la VRAM
+      # est libre. C etait exactement le symptome observe (33 Go libres, echec quand
+      # meme). Les resultats de noeuds ne sont pas conserves (--cache-none) : ComfyUI
+      # ne retient pas la carte entre deux generations.
+      CLI_ARGS: "--cache-none --vram-headroom ${COMFYUI_VRAM_HEADROOM:-2}"
+      # Marge VRAM (Go) laissee libre par ComfyUI pour vLLM et le systeme.
+      COMFYUI_VRAM_HEADROOM: ${COMFYUI_VRAM_HEADROOM:-2}
       # Part de VRAM laissee a ComfyUI : VLLM_COMFYUI_VRAM_SHARE (0.4 par defaut, donc ComfyUI
       # garde 40 % et vLLM 60 %). Ecrit dans le .env par la selection du modele, en meme temps que
       # VLLM_GPU_MEMORY_UTIL : les deux parts font toujours 1,0.
