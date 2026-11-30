@@ -87,7 +87,7 @@ class WebUI:
         )
         return self._send(req, timeout)
 
-    def upload(self, filename, contenu, params="", metadata=None, timeout=300):
+    def upload(self, filename, contenu, params="", metadata=None, timeout=300, content_type="text/markdown"):
         """POST multipart /api/v1/files/ (octets bruts). metadata : dict JSON optionnel."""
         frontiere = "----ustack" + uuid.uuid4().hex
         morceaux = []
@@ -99,7 +99,7 @@ class WebUI:
         if metadata is not None:
             champ("metadata", json.dumps(metadata))
         morceaux.append(("--" + frontiere + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\""
-                         + filename.replace("\"", "") + "\"\r\nContent-Type: text/markdown\r\n\r\n").encode()
+                         + filename.replace("\"", "") + "\"\r\nContent-Type: " + content_type + "\r\n\r\n").encode()
                         + contenu + b"\r\n")
         morceaux.append(("--" + frontiere + "--\r\n").encode())
         req = urllib.request.Request(

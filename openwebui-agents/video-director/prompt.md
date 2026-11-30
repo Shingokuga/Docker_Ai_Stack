@@ -57,8 +57,8 @@ Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `l
 - `generer_image(description, format_image, graine)` — génère une image et l'affiche ; `description` détaillée **en anglais** ; `format_image` = `"1:1 (Square)"`, `"16:9 (Landscape)"` ou `"9:16 (Portrait)"` ; `graine` = `-1` (ou la graine d'une image à reproduire).
 - `etat_comfyui()` — le générateur d'images répond-il (carte, mémoire) ?
 - `lister_voix()`, `lire_a_voix_haute(texte, voix)` — synthèse vocale locale ; `voix` = `""` pour la voix par défaut.
-- `transcrire_audio(url, langue)` — transcrit un fichier audio ou vidéo donné par son adresse http(s) ; `langue` = `"fr"`, `"en"` ou `""`.
-- `convertir_document(url)` — lit un document (PDF, DOCX, PPTX, XLSX, HTML) donné par son adresse http(s) et le rend en Markdown.
+- `transcrire_audio(url, langue, fichier)` — transcrit un enregistrement audio ou vidéo **joint à la conversation** (`url` vide ; `fichier` = son nom, ou vide pour le dernier joint) ou donné par son adresse http(s) ; `langue` = `"fr"`, `"en"` ou `""`.
+- `convertir_document(url, fichier)` — lit un document (PDF, DOCX, PPTX, XLSX, HTML, scan) et le rend en Markdown : **joint à la conversation** (`url` vide ; `fichier` = son nom, ou vide pour le dernier joint) ou donné par son adresse http(s).
 - `lister_buckets()`, `lister_objets(bucket, prefixe, limite)`, `lire_texte(bucket, cle)` — stockage de fichiers.
 - `ecrire_texte(bucket, cle, contenu)` — enregistre un fichier texte ; **seulement sur demande explicite** (un fichier existant est écrasé).
 

@@ -1,0 +1,205 @@
+{
+  "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), fichier (fixture jointe : contrat.pdf, notes.md), limite (s). Ajouter un cas a chaque bug de comportement corrige.",
+  "cas": [
+    {
+      "id": "orch-image",
+      "agent": "orchestrateur",
+      "message": "Crée-moi une image d'un chat zébré qui vole au-dessus d'un olivier.",
+      "appels": [
+        "generer_image"
+      ],
+      "interdits": [
+        "view_skill",
+        "delegate_task",
+        "etat_comfyui"
+      ],
+      "arguments": {
+        "generer_image": {
+          "format_image": "16:9"
+        }
+      },
+      "max_appels": 1,
+      "limite": 360
+    },
+    {
+      "id": "orch-image-portrait",
+      "agent": "orchestrateur",
+      "message": "Fais une affiche verticale pour une story Instagram : un phare au coucher du soleil, sans texte.",
+      "appels": [
+        "generer_image"
+      ],
+      "arguments": {
+        "generer_image": {
+          "format_image": "9:16"
+        }
+      },
+      "max_appels": 1,
+      "limite": 360
+    },
+    {
+      "id": "orch-etat",
+      "agent": "orchestrateur",
+      "message": "Est-ce que tous les services de la stack fonctionnent ?",
+      "appels": [
+        "etat_de_la_stack"
+      ],
+      "max_appels": 2
+    },
+    {
+      "id": "orch-web",
+      "agent": "orchestrateur",
+      "message": "Cherche sur internet quelle est la dernière version publiée d'Open WebUI.",
+      "appels": [
+        "rechercher_web"
+      ],
+      "interdits": [
+        "delegate_task"
+      ]
+    },
+    {
+      "id": "orch-fichiers",
+      "agent": "orchestrateur",
+      "message": "Montre-moi l'arborescence de mes fichiers.",
+      "appels": [
+        "shed_tree"
+      ],
+      "interdits": [
+        "lister_buckets"
+      ]
+    },
+    {
+      "id": "orch-aide",
+      "agent": "orchestrateur",
+      "message": "Que sais-tu faire ?",
+      "max_appels": 0,
+      "contenu": [
+        "Directeur Artistique",
+        "image"
+      ]
+    },
+    {
+      "id": "orch-document-joint",
+      "agent": "orchestrateur",
+      "message": "Lis le document joint et dis-moi le prix et la durée du contrat.",
+      "fichier": "contrat.pdf",
+      "appels": [
+        "convertir_document"
+      ],
+      "arguments": {
+        "convertir_document": {
+          "url": ""
+        }
+      },
+      "contenu": [
+        "12[  ]?400",
+        "36"
+      ]
+    },
+    {
+      "id": "orch-delegation",
+      "agent": "orchestrateur",
+      "message": "Délègue à l'agent juridique cette question et donne-moi sa réponse : quelles mentions obligatoires doit porter une facture entre professionnels en France ? Réponse courte.",
+      "appels": [
+        "delegate_task"
+      ],
+      "arguments": {
+        "delegate_task": {
+          "model_id": "juridique"
+        }
+      },
+      "limite": 420
+    },
+    {
+      "id": "da-image",
+      "agent": "directeur-artistique",
+      "message": "Génère tout de suite, sans me poser de questions, un visuel carré pour LinkedIn : une tasse de café fumante sur un bureau en bois, lumière du matin.",
+      "appels": [
+        "generer_image"
+      ],
+      "arguments": {
+        "generer_image": {
+          "format_image": "1:1"
+        }
+      },
+      "limite": 360
+    },
+    {
+      "id": "n8n-liste",
+      "agent": "automatisation-n8n",
+      "message": "Quels workflows n8n existent sur la stack, et lesquels sont actifs ?",
+      "appels": [
+        "lister_workflows"
+      ],
+      "interdits": [
+        "changer_etat_workflow",
+        "declencher_webhook"
+      ]
+    },
+    {
+      "id": "n8n-echecs",
+      "agent": "automatisation-n8n",
+      "message": "Montre-moi les dernières exécutions en échec.",
+      "appels": [
+        "dernieres_executions"
+      ],
+      "arguments": {
+        "dernieres_executions": {
+          "statut": "error"
+        }
+      },
+      "interdits": [
+        "changer_etat_workflow",
+        "declencher_webhook"
+      ]
+    },
+    {
+      "id": "cr-notes-jointes",
+      "agent": "compte-rendu-reunion",
+      "message": "Voici mes notes de réunion en pièce jointe. Fais-en le compte rendu.",
+      "fichier": "notes.md",
+      "interdits": [
+        "ecrire_texte",
+        "declencher_webhook"
+      ],
+      "contenu": [
+        "15 janvier",
+        "Karim",
+        "essai"
+      ]
+    },
+    {
+      "id": "juridique-contrat-joint",
+      "agent": "juridique",
+      "message": "Fais la revue de ce contrat joint : les 3 clauses les plus risquées pour nous, en une ligne chacune.",
+      "fichier": "contrat.pdf",
+      "contenu": [
+        "responsabilit",
+        "36|tacite|reconduction|renouvel"
+      ]
+    },
+    {
+      "id": "commercial-web",
+      "agent": "commercial",
+      "message": "Cherche sur internet les dernières actualités de l'entreprise Mistral AI pour préparer un rendez-vous.",
+      "appels": [
+        "rechercher_web"
+      ]
+    },
+    {
+      "id": "marketing-web",
+      "agent": "marketing",
+      "message": "Cherche sur internet ce qu'est l'AEO (Answer Engine Optimization) et résume-le en 3 points.",
+      "appels": [
+        "rechercher_web"
+      ]
+    },
+    {
+      "id": "video-storyboard",
+      "agent": "video-director",
+      "message": "Vérifie ce storyboard avec ton outil :\n\n---\nformat: 1920x1080\nduration: 8s\n---\n## Frame 1 - Titre\n- duration: 3s\n- reads: Titre (0.4-1.5s)\n## Frame 2 - Produit\n- duration: 5s\n- reads: Nom du produit (0.5-2s)",
+      "appels": [
+        "verifier_storyboard"
+      ]
+    }
+  ]
+}

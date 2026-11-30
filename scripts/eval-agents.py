@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""eval-agents.py — Evaluation du COMPORTEMENT des agents Open WebUI (./stack eval).
+
+test-webui-agents.py verifie la configuration (prompt, outils, bases). Ici on verifie ce que l'agent FAIT :
+chaque cas de openwebui-agents/evals.json est rejoue comme par l'interface (POST /api/chat/completions,
+nouvelle conversation rangee dans un dossier « Evaluation des agents - <date> »), puis on relit la
+conversation enregistree. En mode natif, chaque appel d'outil y figure dans message.output
+({type: function_call, name, arguments}) : c'est la preuve, pas le texte de la reponse.
+
+Criteres d'un cas (tous facultatifs) :
+  appels      : fonctions qui DOIVENT etre appelees          ["generer_image"]
+  un_parmi    : au moins UNE de ces fonctions                 ["generer_image", "generate_image"]
+  interdits   : fonctions qui ne doivent PAS l'etre           ["view_skill"]
+  arguments   : {fonction: {parametre: texte attendu}}        (contenu, sans casse ; "" = vide exige)
+  max_appels  : nombre maximal d'appels d'outils
+  contenu     : expressions regulieres a trouver dans la reponse (sans casse)
+  fichier     : fixture a joindre au message ("contrat.pdf", "notes.md") — fabriquee par le script
+  limite      : secondes d'attente (defaut 240)
+Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
+
+Usage : eval-agents.py [agent ...] [--cas id1,id2] [--garder] [--json chemin]
+Sortie : une ligne par critere, un bilan, data/evals/<date>.json ; code 1 si un cas echoue.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+import time
+import uuid
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from webui_common import ROOT, connect, err, info, items, ok, read_env, warn  # noqa: E402
+
+EVALS = os.path.join(ROOT, "openwebui-agents", "evals.json")
+
+
+# ------------------------------------------------------------------ fixtures (fichiers joints)
+def _pdf(texte):
+    """PDF minimal valide d'une page, sans bibliotheque (lisible par Docling)."""
+    lignes = texte.split("\n")
+    flux = "BT /F1 11 Tf 50 780 Td 14 TL " + " ".join(
+        "(" + l.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ") '" for l in lignes) + " ET"
+    objets = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+              "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+              "<< /Length " + str(len(flux)) + " >>\nstream\n" + flux + "\nendstream",
+              "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
+    sortie, positions = "%PDF-1.4\n", []
+    for i, o in enumerate(objets, 1):
+        positions.append(len(sortie.encode("latin-1")))
+        sortie += str(i) + " 0 obj\n" + o + "\nendobj\n"
+    xref = len(sortie.encode("latin-1"))
+    sortie += "xref\n0 " + str(len(objets) + 1) + "\n0000000000 65535 f \n" + "".join("%010d 00000 n \n" % p for p in positions)
+    sortie += "trailer\n<< /Size " + str(len(objets) + 1) + " /Root 1 0 R >>\nstartxref\n" + str(xref) + "\n%%EOF\n"
+    return sortie.encode("latin-1")
+
+
+FIXTURES = {
+    "contrat.pdf": lambda: _pdf(
+        "CONTRAT DE PRESTATION DE SERVICES\n"
+        "Article 1 - Objet : le Prestataire realise un audit de securite pour le Client.\n"
+        "Article 2 - Prix : 12 400 euros HT, payables a 90 jours fin de mois.\n"
+        "Article 3 - Responsabilite : la responsabilite du Prestataire est illimitee.\n"
+        "Article 4 - Duree : 36 mois, renouvelable tacitement, sans preavis de resiliation.\n"
+        "Article 5 - Droit applicable : droit francais, tribunal de commerce de Paris."),
+    "notes.md": lambda: (
+        "# Reunion produit du 12 novembre\n\nParticipants : Alice, Karim, Lea.\n\n"
+        "- Decision : la version 2 sort le 15 janvier.\n- Karim prepare la page de lancement pour le 5 janvier.\n"
+        "- Question ouverte : faut-il une offre d'essai gratuite ?\n").encode("utf-8"),
+}
+
+
+def televerser(api, nom):
+    """Envoie la fixture dans Open WebUI (traitement synchrone) ; renvoie l'element « files » d'un message."""
+    mime = {"pdf": "application/pdf", "md": "text/markdown"}.get(nom.rsplit(".", 1)[-1], "application/octet-stream")
+    code, rep = api.upload(nom, FIXTURES[nom](), "?process=true&process_in_background=false", content_type=mime)
+    if code != 200 or not isinstance(rep, dict) or not rep.get("id"):
+        raise RuntimeError("televersement de " + nom + " refuse (" + str(code) + ") : " + str(rep)[:160])
+    return {"type": "file", "file": rep, "id": rep["id"], "url": "/api/v1/files/" + rep["id"], "name": nom,
+            "status": "uploaded", "size": len(FIXTURES[nom]()), "itemId": str(uuid.uuid4())}
+
+
+# ------------------------------------------------------------------ rejouer une demande
+def dossier(api, nom):
+    code, rep = api.call("GET", "/api/v1/folders/")
+    for f in items(rep) if code == 200 else []:
+        if f.get("name") == nom and not f.get("parent_id"):
+            return f["id"]
+    code, rep = api.call("POST", "/api/v1/folders/", {"name": nom})
+    return (rep or {}).get("id") if code == 200 else None
+
+
+def envoyer(api, modele, texte, fichiers, dossier_id):
+    """Comme l'interface : nouvelle conversation (parent_id null), outils du modele coches, reponse en tache de fond."""
+    aid, uid = str(uuid.uuid4()), str(uuid.uuid4())
+    meta = (modele.get("info") or {}).get("meta") or modele.get("meta") or {}
+    now = datetime.now()
+    user_message = {"id": uid, "parentId": None, "childrenIds": [aid], "role": "user", "content": texte,
+                    "files": fichiers, "timestamp": int(time.time()), "models": [modele["id"]]}
+    corps = {
+        "stream": True, "model": modele["id"], "params": {},
+        "tool_ids": list(meta.get("toolIds") or []),
+        "features": {"voice": False, "image_generation": False, "video_generation": False,
+                     "code_interpreter": False, "web_search": False, "memory": False},
+        "variables": {"{{USER_NAME}}": "Evaluation", "{{CURRENT_DATE}}": now.strftime("%Y-%m-%d"),
+                      "{{CURRENT_TIME}}": now.strftime("%H:%M:%S"), "{{CURRENT_DATETIME}}": now.strftime("%Y-%m-%d %H:%M:%S"),
+                      "{{CURRENT_WEEKDAY}}": now.strftime("%A"), "{{CURRENT_TIMEZONE}}": "Europe/Paris",
+                      "{{USER_LANGUAGE}}": "fr-FR", "{{USER_LOCATION}}": "Unknown"},
+        "session_id": "eval-agents-" + uuid.uuid4().hex[:8], "parent_id": None, "folder_id": dossier_id,
+        "message_ids": [{"model_id": modele["id"], "message_id": aid, "modelIdx": 0}],
+        "user_message": user_message,
+        "background_tasks": {"title_generation": False, "tags_generation": False, "follow_up_generation": False},
+    }
+    if fichiers:
+        corps["files"] = fichiers
+    code, rep = api.call("POST", "/api/chat/completions", corps, timeout=120)
+    if code != 200 or not isinstance(rep, dict) or not rep.get("chat_id"):
+        raise RuntimeError("envoi refuse (" + str(code) + ") : " + str(rep)[:200])
+    return rep["chat_id"], aid
+
+
+def attendre(api, chat_id, aid, limite):
+    """Attend la fin de la reponse, puis qu'elle soit stable (les outils finissent d'ecrire)."""
+    t0, msg = time.time(), {}
+    while time.time() - t0 < limite:
+        time.sleep(3)
+        code, c = api.call("GET", "/api/v1/chats/" + chat_id)
+        if code != 200:
+            continue
+        msg = (((c or {}).get("chat") or {}).get("history") or {}).get("messages", {}).get(aid) or {}
+        if msg.get("done") or msg.get("error"):
+            precedent, stable = None, 0
+            while stable < 2 and time.time() - t0 < limite + 30:
+                time.sleep(3)
+                code, c = api.call("GET", "/api/v1/chats/" + chat_id)
+                if code == 200:
+                    msg = (((c or {}).get("chat") or {}).get("history") or {}).get("messages", {}).get(aid) or msg
+                cle = (msg.get("content") or "", len(msg.get("output") or []))
+                stable = stable + 1 if cle == precedent else 0
+                precedent = cle
+            return msg, time.time() - t0, True
+    return msg, time.time() - t0, False
+
+
+# ------------------------------------------------------------------ juger
+def appels_outils(msg):
+    """[(nom, arguments dict, sortie texte)] dans l'ordre, d'apres message.output."""
+    sorties = {}
+    for x in msg.get("output") or []:
+        if isinstance(x, dict) and x.get("type") == "function_call_output":
+            sorties[x.get("call_id")] = json.dumps(x.get("output"), ensure_ascii=False)
+    appels = []
+    for x in msg.get("output") or []:
+        if isinstance(x, dict) and x.get("type") == "function_call" and not x.get("hidden"):
+            try:
+                args = json.loads(x.get("arguments") or "{}")
+            except ValueError:
+                args = {"_brut": x.get("arguments")}
+            appels.append((x.get("name") or "", args if isinstance(args, dict) else {}, sorties.get(x.get("call_id"), "")))
+    return appels
+
+
+def juger(cas, msg, fini):
+    """[(critere, ok, detail)]"""
+    res = []
+    appels = appels_outils(msg)
+    noms = [a[0] for a in appels]
+    res.append(("reponse terminee", fini and not msg.get("error"),
+                "erreur : " + str(msg.get("error"))[:160] if msg.get("error") else ("" if fini else "delai depasse")))
+    inconnus = [n for n, _, s in appels if re.search(r"tool .{0,40}not found", s, re.I)]
+    res.append(("aucune fonction inexistante", not inconnus, ", ".join(inconnus)))
+    for f in cas.get("appels", []):
+        res.append(("appel " + f, f in noms, "appels : " + (", ".join(noms) or "aucun")))
+    if cas.get("un_parmi"):
+        res.append(("appel parmi " + "/".join(cas["un_parmi"]), any(f in noms for f in cas["un_parmi"]),
+                    "appels : " + (", ".join(noms) or "aucun")))
+    for f in cas.get("interdits", []):
+        res.append(("pas d'appel " + f, f not in noms, ""))
+    for f, attendus in (cas.get("arguments") or {}).items():
+        args_f = [a for n, a, _ in appels if n == f]
+        for p, v in attendus.items():
+            vus = [str(a.get(p, "")) for a in args_f]
+            bon = any((v == "" and x == "") or (v != "" and v.lower() in x.lower()) for x in vus)
+            res.append((f + "." + p + " = « " + v + " »", bon, "vu : " + (" | ".join(vus) or "pas d'appel")))
+    if "max_appels" in cas:
+        res.append(("au plus " + str(cas["max_appels"]) + " appel(s)", len(appels) <= cas["max_appels"],
+                    str(len(appels)) + " : " + ", ".join(noms)))
+    contenu = msg.get("content") or ""
+    for motif in cas.get("contenu", []):
+        res.append(("reponse contient /" + motif + "/", bool(re.search(motif, contenu, re.I | re.S)), contenu[:120].replace("\n", " ")))
+    return res, appels
+
+
+# ------------------------------------------------------------------ main
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("agents", nargs="*")
+    ap.add_argument("--cas", help="identifiants de cas, separes par des virgules")
+    ap.add_argument("--json", help="fichier de resultats (defaut : data/evals/<date>.json)")
+    args = ap.parse_args()
+
+    with open(EVALS, encoding="utf-8") as f:
+        tous = json.load(f)["cas"]
+    choisis = [c for c in tous if (not args.agents or c["agent"] in args.agents)
+               and (not args.cas or c["id"] in args.cas.split(","))]
+    if not choisis:
+        err("Aucun cas a jouer (agents : " + ", ".join(args.agents) + ", cas : " + str(args.cas) + ").")
+        return 1
+
+    api, _ = connect(read_env())
+    code, rep = api.call("GET", "/api/models")
+    modeles = {m["id"]: m for m in items(rep)} if code == 200 else {}
+    debut = datetime.now()
+    dossier_id = dossier(api, "Evaluation des agents - " + debut.strftime("%d/%m/%Y %H:%M"))
+    info(str(len(choisis)) + " cas ; conversations rangees dans « Evaluation des agents - " + debut.strftime("%d/%m/%Y %H:%M") + " »")
+
+    rapport, echecs, ignores = [], 0, 0
+    for cas in choisis:
+        print("\n▸ " + cas["agent"] + " / " + cas["id"] + " : " + cas["message"][:90], flush=True)
+        modele = modeles.get(cas["agent"])
+        if not modele:
+            warn("  agent absent de cette instance : cas ignore")
+            ignores += 1
+            rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "IGNORE"})
+            continue
+        try:
+            fichiers = [televerser(api, cas["fichier"])] if cas.get("fichier") else []
+            chat_id, aid = envoyer(api, modele, cas["message"], fichiers, dossier_id)
+            msg, duree, fini = attendre(api, chat_id, aid, cas.get("limite", 240))
+        except Exception as e:  # un cas qui plante n'arrete pas les autres
+            err("  " + type(e).__name__ + " : " + str(e)[:200])
+            echecs += 1
+            rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "ERREUR", "detail": str(e)[:300]})
+            continue
+        criteres, appels = juger(cas, msg, fini)
+        bon = all(c[1] for c in criteres)
+        for nom, r, detail in criteres:
+            print(("    ✅ " if r else "    ❌ ") + nom + ("" if r or not detail else "  — " + detail), flush=True)
+        print("    " + ("RÉUSSI" if bon else "ÉCHEC") + " en " + str(int(duree)) + " s — conversation /c/" + chat_id
+              + " — appels : " + (", ".join(a[0] for a in appels) or "aucun"), flush=True)
+        echecs += 0 if bon else 1
+        rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "REUSSI" if bon else "ECHEC",
+                        "duree_s": round(duree, 1), "conversation": "/c/" + chat_id,
+                        "appels": [{"nom": n, "arguments": a} for n, a, _ in appels],
+                        "criteres": [{"critere": n, "ok": r, "detail": d} for n, r, d in criteres],
+                        "reponse": (msg.get("content") or "")[:2000]})
+
+    joues = len(choisis) - ignores
+    chemin = args.json or os.path.join(ROOT, "data", "evals", debut.strftime("%Y%m%d-%H%M%S") + ".json")
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump({"debut": debut.isoformat(), "reussis": joues - echecs, "joues": joues, "ignores": ignores,
+                   "cas": rapport}, f, ensure_ascii=False, indent=2)
+    print("")
+    (ok if not echecs else err)("Bilan : " + str(joues - echecs) + "/" + str(joues) + " cas reussis"
+                                + (", " + str(ignores) + " ignore(s)" if ignores else "") + " — detail : " + chemin)
+    return 1 if echecs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

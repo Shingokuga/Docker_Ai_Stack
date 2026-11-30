@@ -1160,8 +1160,9 @@ Met cette installation a jour vers la derniere version publiee du depot :
   3. pull des images figees dans versions.env, telechargement des modeles manquants
   4. recreation des conteneurs, redemarrage si la configuration a change
   5. test de sante ; en cas d'echec : retour automatique a la version precedente
-  6. mise a jour des outils et des agents Open WebUI (les bases de connaissances sont synchronisees
-     de maniere incrementale : seul ce qui a change est reindexe)
+  6. configuration complete d'Open WebUI (= ./stack openwebui --sans-test) : modele principal, outils,
+     fonctions, generation d'images, agents (les bases de connaissances sont synchronisees de maniere
+     incrementale : seul ce qui a change est reindexe)
 
   --check       affiche ce qui serait applique, sans rien modifier
   --no-agents   saute l'etape 6
@@ -1343,12 +1344,10 @@ stop_inactive_backend() {
     docker image prune -f >/dev/null 2>&1 && echo "    🧹 anciennes images supprimees"
 
     if [ "$no_agents" -eq 1 ]; then
-        echo "6/6 — outils et agents : saute (--no-agents). Pour les mettre a jour : ./stack outils && ./stack agents"
+        echo "6/6 — outils et agents : saute (--no-agents). Pour les mettre a jour : ./stack openwebui"
     else
         echo "6/6 — outils et agents Open WebUI"
-        python3 scripts/init-api-keys.py >/dev/null 2>&1 || true
-        python3 scripts/create-webui-tools.py || echo "    ⚠️  outils non mis a jour : relancez ./stack outils"
-        python3 scripts/create-webui-agents.py || echo "    ⚠️  agents non mis a jour : relancez ./stack agents"
+        cmd_openwebui --sans-test || echo "    ⚠️  Open WebUI pas entierement a jour : relancez ./stack openwebui"
     fi
     echo "✅ Mise a jour terminee : $(git rev-parse --short "$old_head") → $(git rev-parse --short HEAD)"
     return 0
@@ -1468,6 +1467,50 @@ cmd_llm() {
     esac
 }
 
+# Configuration complete d'Open WebUI, dans l'ordre qui compte (chaque etape depend de la precedente) :
+#   1. configure-openwebui.sh : connexions MCP, renommage du modele principal, masquage des embeddings ;
+#   2. cles API + outils et fonctions : fonctions actives et globales, generation d'images ComfyUI,
+#      retrait des outils du modele principal ;
+#   3. agents : skills, bases de connaissances, modeles ; orchestrateur par defaut, sous-agents ;
+#   4. test d'acceptation de la configuration (--sans-test pour le sauter) ;
+#   5. evaluation du comportement des agents (--eval : rejoue openwebui-agents/evals.json, plusieurs minutes).
+# Rejouable sans risque : chaque etape ne change que ce qui differe du depot. Une etape en echec
+# n'arrete pas les suivantes ; le code de retour signale qu'il y en a eu une.
+cmd_openwebui() {
+    local tester=1 evaluer=0 rc=0
+    for a in "$@"; do
+        case "$a" in
+            --sans-test|--no-test) tester=0 ;;
+            --eval) evaluer=1 ;;
+            -h|--help)
+                echo "Usage: ./stack openwebui [--sans-test] [--eval]"
+                echo "  Reconfigure Open WebUI de bout en bout : MCP et modele principal, outils et fonctions,"
+                echo "  generation d'images, agents, puis test (et evaluation du comportement avec --eval)."
+                return 0 ;;
+            *) echo "Option inconnue : $a (./stack openwebui --help)" >&2; return 2 ;;
+        esac
+    done
+    echo "1/4 — Open WebUI : MCP, modele principal, embeddings"
+    bash scripts/configure-openwebui.sh || { echo "    ⚠️  configure-openwebui.sh en echec"; rc=1; }
+    echo "2/4 — Outils, fonctions et generation d'images"
+    python3 scripts/init-api-keys.py >/dev/null 2>&1 || true
+    python3 scripts/create-webui-tools.py || { echo "    ⚠️  outils en echec"; rc=1; }
+    echo "3/4 — Agents"
+    python3 scripts/create-webui-agents.py || { echo "    ⚠️  agents en echec"; rc=1; }
+    if [ "$tester" -eq 1 ]; then
+        echo "4/4 — Test de la configuration des agents"
+        python3 scripts/test-webui-agents.py || rc=1
+    else
+        echo "4/4 — Test : saute (--sans-test)"
+    fi
+    if [ "$evaluer" -eq 1 ]; then
+        echo "Evaluation du comportement des agents"
+        python3 scripts/eval-agents.py || rc=1
+    fi
+    [ "$rc" -eq 0 ] && echo "✅ Open WebUI configure" || echo "⚠️  Open WebUI configure avec des erreurs (voir ci-dessus)"
+    return "$rc"
+}
+
 # Routage des sous-commandes propres au script (doctor est traité plus haut).
 case "${1:-}" in
     llm|modele-llm)
@@ -1487,6 +1530,11 @@ case "${1:-}" in
     upgrade|mise-a-jour)
         shift
         cmd_upgrade "$@"
+        exit $?
+        ;;
+    openwebui|owui)
+        shift
+        cmd_openwebui "$@"
         exit $?
         ;;
     modele-image|image-model)
@@ -1528,6 +1576,10 @@ case "${1:-}" in
         ;;
     test-agents)
         exec python3 scripts/test-webui-agents.py "${@:2}"
+        ;;
+    eval|eval-agents)
+        # comportement des agents : rejoue openwebui-agents/evals.json ; ex. ./stack eval orchestrateur --cas orch-image
+        exec python3 scripts/eval-agents.py "${@:2}"
         ;;
 esac
 
