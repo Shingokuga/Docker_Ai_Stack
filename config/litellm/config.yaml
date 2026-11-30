@@ -70,6 +70,13 @@ litellm_settings:
   failure_callback: ["langfuse"]
   drop_params: true
 
+# Repli : quand le modele principal ne repond pas (Qwen arrete par ./stack llm inkling pour liberer la
+# VRAM), « chat » — et donc tous les agents Open WebUI, qui reposent sur lui — repond avec Inkling.
+# Sans ce repli, ./stack llm inkling coupe tous les agents. Inutile de reconfigurer Open WebUI : la
+# bascule se fait ici, a chaque requete.
+router_settings:
+  fallbacks: [{"chat": ["inkling"]}]
+
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
