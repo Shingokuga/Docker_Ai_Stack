@@ -302,8 +302,8 @@
       ],
       "valves": {
         "network_mode": "disabled",
-        "quota_per_user_mb": 1000,
-        "max_file_size_mb": 300
+        "quota_per_user_mb": "1000",
+        "max_file_size_mb": "300"
       },
       "smoke": {
         "method": "shed_exec",
@@ -322,9 +322,9 @@
         "open-webui"
       ],
       "valves": {
-        "allow_external_cdn": true,
-        "max_rows": 250,
-        "max_cols": 60
+        "allow_external_cdn": "True",
+        "max_rows": "250",
+        "max_cols": "60"
       },
       "smoke": {
         "method": "render_table",
@@ -347,9 +347,9 @@
         "open-webui"
       ],
       "valves": {
-        "MAX_ITERATIONS": 50,
-        "APPROVE_AGENT_TOOL_CALLS_ONCE": false,
-        "ENABLE_CONTEXT_COMPACTION": true
+        "MAX_ITERATIONS": "50",
+        "APPROVE_AGENT_TOOL_CALLS_ONCE": "False",
+        "ENABLE_CONTEXT_COMPACTION": "True"
       },
       "smoke": {
         "method": "run_sub_agent",
@@ -368,9 +368,9 @@
         "open-webui"
       ],
       "valves": {
-        "SHOW_STATUS": true,
+        "SHOW_STATUS": "True",
         "MODEL_ID": "",
-        "MIN_TEXT_LENGTH": 100,
+        "MIN_TEXT_LENGTH": "100",
         "OUTPUT_MODE": "html"
       },
       "smoke": {
@@ -391,7 +391,7 @@
       ],
       "valves": {
         "MODEL_ID": "",
-        "MIN_TEXT_LENGTH": 50,
+        "MIN_TEXT_LENGTH": "50",
         "OUTPUT_MODE": "image"
       },
       "smoke": {
@@ -431,7 +431,7 @@
       "valves": {
         "TITLE_SOURCE": "chat_title",
         "MODEL_ID": "",
-        "SHOW_DEBUG_LOG": false
+        "SHOW_DEBUG_LOG": "False"
       },
       "smoke": {
         "method": "export_excel",
@@ -451,12 +451,12 @@
         "open-webui"
       ],
       "valves": {
-        "use_llm_email_generation": true,
+        "use_llm_email_generation": "True",
         "default_to": "",
         "default_cc": "",
         "default_bcc": "",
-        "max_body_chars": 15000,
-        "debug": false
+        "max_body_chars": "15000",
+        "debug": "False"
       },
       "smoke": {
         "method": "export_gmail",
@@ -476,7 +476,7 @@
         "template_url": "",
         "filename_prefix": "export",
         "body_placeholder": "{{ BODY_CONTENT }}",
-        "request_timeout_s": 30
+        "request_timeout_s": "30"
       },
       "smoke": {
         "method": "export_docx",

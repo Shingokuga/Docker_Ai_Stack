@@ -141,7 +141,6 @@ def main():
         return 1
     api = WebUI(base, token)
 
-    # Resoudre les endpoints selon le type (tool/filtre/action)
     def endpoint_for(t):
         typ = t.get("type", "tool")
         if typ == "filter":
