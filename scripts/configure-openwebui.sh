@@ -207,7 +207,11 @@ configure_models() {
 
     mid=$(model_active "chat")
     if [ "$mid" != "absent" ]; then
-        body=$(jq -n --arg id "chat" --arg name "$name" '{id: $id, name: $name, meta: {}, params: {}}')
+        # On garde meta et params existants : les vider effacerait le masquage du selecteur
+        # (meta.hidden, pose par create-webui-agents.py quand l orchestrateur est le modele par defaut).
+        cur=$(exec_cmd GET "$token" "" "http://localhost:8080/api/v1/models/model?id=chat")
+        body=$(echo "$cur" | jq -c --arg name "$name" '{id: "chat", name: $name, meta: (.meta // {}), params: (.params // {})}' 2>/dev/null)
+        [ -z "$body" ] && body=$(jq -n --arg id "chat" --arg name "$name" '{id: $id, name: $name, meta: {}, params: {}}')
         resp=$(exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/models/model/update")
     else
         body=$(jq -n --arg id "chat" --arg name "$name" '{id: $id, name: $name, meta: {}, params: {}}')

@@ -278,6 +278,45 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
     return False
 
 
+MAIN_MODEL_ID = "chat"
+
+
+def definir_par_defaut(api, agent_id):
+    """L'agent devient le modele par defaut des nouvelles conversations (Reglages admin > Modeles) et
+    passe en tete du selecteur. Le modele principal « chat » est MASQUE (meta.hidden), pas desactive :
+    tous les agents reposent sur lui (base_model_id = chat), le desactiver les casserait."""
+    code, conf = api.call("GET", "/api/v1/configs/models")
+    if code != 200 or not isinstance(conf, dict):
+        err("Modele par defaut non regle : configuration illisible (" + str(code) + ")")
+        return False
+    ordre = [m for m in (conf.get("MODEL_ORDER_LIST") or []) if m != agent_id]
+    voulu = dict(conf, DEFAULT_MODELS=agent_id, MODEL_ORDER_LIST=([agent_id] + ordre) if ordre else None)
+    if voulu != conf:
+        code, rep = api.call("POST", "/api/v1/configs/models", voulu)
+        if code != 200:
+            err("Modele par defaut non regle (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+            return False
+    ok("Modele par defaut : « " + agent_id + " »")
+
+    code, m = api.call("GET", "/api/v1/models/model?id=" + MAIN_MODEL_ID)
+    if code != 200 or not isinstance(m, dict) or m.get("id") != MAIN_MODEL_ID:
+        info("Modele principal « " + MAIN_MODEL_ID + " » introuvable : rien a masquer")
+        return True
+    meta = dict(m.get("meta") or {})
+    if meta.get("hidden"):
+        return True
+    meta["hidden"] = True
+    corps = {"id": MAIN_MODEL_ID, "name": m.get("name") or MAIN_MODEL_ID, "meta": meta, "params": m.get("params") or {}}
+    if m.get("base_model_id"):
+        corps["base_model_id"] = m["base_model_id"]
+    code, rep = api.call("POST", "/api/v1/models/model/update", corps)
+    if code != 200:
+        err("Modele principal non masque (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+        return False
+    ok("Modele principal « " + corps["name"] + " » masque du selecteur (les agents reposent toujours sur lui)")
+    return True
+
+
 def ensure_rag_usable(api, env):
     """Open WebUI 0.13.5 : si la recherche hybride est active mais que le reranker externe est
     injoignable, la requete echoue en 400 (TypeError NoneType vs float dans le tri des scores).
@@ -369,6 +408,8 @@ def main():
             resultat = 1
         skill_ids += [s for s in skills_references(api, agent) if s not in skill_ids]
         if not sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
+            resultat = 1
+        elif agent.get("default") and not definir_par_defaut(api, agent["id"]):
             resultat = 1
     return resultat
 
