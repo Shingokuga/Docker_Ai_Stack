@@ -58,10 +58,37 @@ import pathlib
 ctx = sys.argv[1]
 p = pathlib.Path('.env')
 s = p.read_text(encoding='utf-8') if p.exists() else ''
-if re.search(r'^VLLM_MAX_MODEL_LEN=', s, re.M):
-    s = re.sub(r'^VLLM_MAX_MODEL_LEN=.*$', 'VLLM_MAX_MODEL_LEN=' + ctx, s, flags=re.M)
+
+
+def poser(cle, valeur):
+    global s
+    if re.search('^' + cle + '=', s, re.M):
+        s = re.sub('^' + cle + '=.*$', cle + '=' + valeur, s, flags=re.M)
+    else:
+        s += '\n' + cle + '=' + valeur + '\n'
+
+
+# Contexte du modele : le choix de l utilisateur est respecte par la selection du modele.
+poser('VLLM_MAX_MODEL_LEN', ctx)
+
+# Routage du chat vers le backend ACTIF.
+# Sans cela, une installation anterieure au routage par os.environ/ garde l ancienne cible
+# (llama-server) alors que le service llama-server ne demarre pas en profil vLLM : le chat echoue
+# en « Connection error » meme avec le modele complet.
+def lire(cle, defaut=''):
+    m = re.search('^' + cle + '=(.*)$', s, re.M)
+    return m.group(1).strip() if m else defaut
+
+
+backend = lire('LLM_BACKEND', 'llamacpp')
+attendu = 'http://vllm:8000/v1' if backend == 'vllm' else 'http://llama-server:8080/v1'
+actuel = lire('LLM_API_BASE')
+if actuel != attendu:
+    poser('LLM_API_BASE', attendu)
+    print('   LLM_API_BASE recale sur %s (backend %s)' % (attendu, backend))
 else:
-    s += '\nVLLM_MAX_MODEL_LEN=' + ctx + '\n'
+    print('   LLM_API_BASE deja correct (%s)' % attendu)
+
 p.write_text(s, encoding='utf-8')
 print('   VLLM_MAX_MODEL_LEN=' + ctx + ' ecrit dans .env')
 PYEOF
