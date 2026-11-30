@@ -7,6 +7,7 @@
 #   --yes          Mode sans interaction (utilise les variables d'environnement BASE_DOMAIN, ADMIN_EMAIL, ENABLE_COMFYUI, GPU_TIER)
 #   --config-only  S'arrête après la validation de la configuration (ne télécharge, ne crée et ne lance rien d'autre)
 #   --no-gpu       Force GPU_TIER=S et ne démarre que les services sans dépendance GPU
+#   --skip-agents  N'indexe pas les connaissances (installation rapide ; à faire plus tard : ./stack agents)
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
 warn() { echo "⚠️  $*"; }
@@ -15,6 +16,7 @@ err() { echo "❌ $*" >&2; }
 YES_MODE=0
 CONFIG_ONLY=0
 NO_GPU=0
+SKIP_AGENTS=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE:-$0}")" && pwd)"
 ORIG_ARGS=("$@")
 SUDO=""
@@ -37,6 +39,7 @@ parse_args() {
             --yes) YES_MODE=1 ;;
             --config-only) CONFIG_ONLY=1 ;;
             --no-gpu) NO_GPU=1 ;;
+        --skip-agents) SKIP_AGENTS=1 ;;
         esac
     done
 }
@@ -935,7 +938,7 @@ start_stack() {
         pull_list=$(echo "$service_list" | tr ' ' '\n' | /usr/bin/grep -v '^diarization$' | xargs)
         info "Pull des images pour les services sans GPU..."
         ./stack pull $pull_list
-        info "Construction de l'image de diarisation (pyannote, premiere fois : plusieurs minutes)..."
+        info "Construction de l'image de diarisation (pyannote) : environ 10 min la premiere fois (telechargement de PyTorch CPU ~200 Mo). Les suivantes sont en cache."
         compose build diarization
         prepare_postgres
         info "Démarrage des services sans GPU..."
@@ -950,7 +953,7 @@ start_stack() {
         exit 1
     fi
     ok "Images téléchargées"
-    info "Construction de l'image de diarisation (pyannote, premiere fois : plusieurs minutes)..."
+    info "Construction de l'image de diarisation (pyannote) : environ 10 min la premiere fois (telechargement de PyTorch CPU ~200 Mo). Les suivantes sont en cache."
     compose build diarization
 
     prepare_postgres
@@ -1003,13 +1006,19 @@ create_webui_tools() {
 # Script a part (scripts/create-webui-agents.py) : modifiable et relancable seul (./stack agents)
 # -------------------------------------------------------
 create_webui_agents() {
-    # SKIP_AGENTS=1 : saute l'indexation (plusieurs heures sur CPU). Reserve a la CI ; relancer ./stack agents ensuite.
+    # SKIP_AGENTS=1 : saute l'indexation (longue). Relancer ./stack agents plus tard.
     if [ "${SKIP_AGENTS:-0}" = "1" ]; then
-        warn "SKIP_AGENTS=1 : agents et bases de connaissances non crees (lancez ./stack agents)"
+        warn "Indexation des connaissances sautee (--skip-agents) : lancez ./stack agents quand vous voulez"
         return 0
     fi
     info "Creation des agents Open WebUI (bases de connaissances, skills, modele)..."
-    info "Cette etape indexe les connaissances dans Qdrant : plusieurs minutes sur CPU, bien plus rapide avec un GPU."
+    # Duree reelle mesuree : ~11 s par document sur 4 CPU (bge-embed tourne en CPU, -ngl 0 :
+    # le GPU n'accelere pas l'indexation). 329 documents => environ 1 h.
+    local nb_docs
+    nb_docs=$(/usr/bin/find openwebui-agents -type f \( -name '*.md' -o -name '*.txt' \) 2>/dev/null | wc -l | tr -d ' ')
+    local minutes=$(( nb_docs * 11 / 60 + 1 ))
+    info "Indexation de ${nb_docs} documents dans Qdrant : comptez environ ${minutes} min (CPU, bge-embed n'utilise pas le GPU)."
+    info "Pour ne pas attendre : Ctrl+C, puis ./stack agents quand vous voulez."
     # LiteLLM applique ses migrations au 1er demarrage (plusieurs minutes sur une machine chargee) :
     # on attend les services RAG avant la sonde, sinon les bases ne sont pas indexees.
     local svc

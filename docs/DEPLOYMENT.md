@@ -290,6 +290,23 @@ nano versions.env
 ./stack up -d
 ```
 
+### Mise à jour d'une installation faite depuis une archive
+
+Une installation extraite d'une archive `.tar.gz` n'a pas de dépôt git : `./stack upgrade` refuse
+("ce dossier n'est pas un dépôt git"). La mise à jour consiste à extraire la nouvelle archive **par-dessus**
+l'existante : l'archive ne contient que les fichiers suivis par git, donc `.env` et `data/` ne sont pas
+touchés (le secret et les données sont conservés).
+
+```bash
+cd ~/Docker_stack_universelle
+tar xzf ~/Docker_stack_universelle-transfer.tar.gz --strip-components=1 -C .
+./stack outils      # met à jour le code des outils (correctifs)
+./stack agents     # réindexe les connaissances modifiées
+./stack test-outils
+```
+
+`./stack upgrade` reste la voie normale pour une installation clonée depuis Git.
+
 ### Mise à jour d'un seul service
 
 ```bash
