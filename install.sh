@@ -152,7 +152,7 @@ setup_git() {
     fi
 
     # Configurer le remote origin
-    local repo_url="https://github.com/Shingokuga/Docker_stack_universelle.git"
+    local repo_url="https://github.com/Shingokuga/Docker_Ai_Stack.git"
     info "Configuration du remote origin : $repo_url"
     git remote add origin "$repo_url" 2>/dev/null ||         git remote set-url origin "$repo_url"
 
