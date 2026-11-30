@@ -150,15 +150,21 @@ IMAGE_NODES = [
     {"type": "n", "key": "batch_size", "node_ids": ["459:456"]},
     {"type": "seed", "key": "seed", "node_ids": ["459:458"]},
 ]
+# Edition (comfyui/workflows/image-edit-2511.json, Qwen-Image-Edit-2511) : Open WebUI envoie l'image a ComfyUI
+# et met son nom dans le LoadImage 41 ; l'instruction va dans l'encodeur positif.
+EDIT_NODES = [
+    {"type": "image", "key": "image", "node_ids": ["41"]},
+    {"type": "prompt", "key": "prompt", "node_ids": ["151"]},
+    {"type": "seed", "key": "seed", "node_ids": ["169"]},
+]
 
 
 def configurer_generation_images(api, env, problemes):
     """Reglages admin > Images : generation native d'Open WebUI branchee sur ComfyUI / Qwen-Image 2.1.
 
     Une connexion « comfyui-qwen » (recreee a l'identique a chaque passage : le depot fait foi), sans
-    modele impose (le workflow fixe le modele). La modification d'image reste desactivee : le workflow
-    image-to-image du depot attend deux images fixes (personne + vetement) et chargerait l'image de
-    demonstration quand l'utilisateur n'en fournit qu'une."""
+    modele impose (le workflow fixe le modele). Modification d'image : sauf si COMFYUI_IMAGE_EDIT=false
+    (modeles Qwen-Image-Edit-2511 telecharges par ./stack modele-image), avec image-edit-2511.json."""
     chemin = os.path.join(ROOT, "comfyui", "workflows", "text-to-image.json")
     try:
         with open(chemin, encoding="utf-8") as f:
@@ -170,6 +176,15 @@ def configurer_generation_images(api, env, problemes):
     if manquants:
         problemes.append(("generation d'images", "noeuds absents du workflow : " + ", ".join(manquants)))
         return
+    edition = str(env.get("COMFYUI_IMAGE_EDIT", "true")).lower() == "true"
+    workflow_edition = None
+    if edition:
+        try:
+            with open(os.path.join(ROOT, "comfyui", "workflows", "image-edit-2511.json"), encoding="utf-8") as f:
+                workflow_edition = json.load(f)
+        except (OSError, ValueError) as e:
+            problemes.append(("edition d'images", "workflow illisible (" + str(e) + ")"))
+            edition = False
     code, conf = api.call("GET", "/api/v1/images/config")
     if code != 200 or not isinstance(conf, dict):
         problemes.append(("generation d'images", "configuration illisible (" + str(code) + ")"))
@@ -178,10 +193,13 @@ def configurer_generation_images(api, env, problemes):
         "id": IMAGE_CONNECTION_ID, "name": "Qwen-Image 2.1 (ComfyUI)", "type": "comfyui",
         "url": env.get("COMFYUI_BASE_URL") or "http://comfyui:8188", "key": "",
         "config": {"enable": True, "auth_type": "none",
-                   "capabilities": {"image_generation": True, "image_edit": False},
+                   "capabilities": {"image_generation": True, "image_edit": edition},
                    "model_ids": [], "size": "1024x1024",
                    "workflow": json.dumps(workflow, ensure_ascii=False), "nodes": IMAGE_NODES},
     }
+    if edition:
+        connexion["config"]["edit_workflow"] = json.dumps(workflow_edition, ensure_ascii=False)
+        connexion["config"]["edit_nodes"] = EDIT_NODES
     autres = [c for c in (conf.get("IMAGE_CONNECTIONS") or []) if c.get("id") != IMAGE_CONNECTION_ID]
     defaut = conf.get("IMAGE_GENERATION_DEFAULT_MODEL") or ""
     if not defaut or defaut.split(":", 1)[0] not in {c.get("id") for c in autres}:
@@ -189,13 +207,18 @@ def configurer_generation_images(api, env, problemes):
     corps = dict(conf, ENABLE_IMAGE_GENERATION=True, IMAGE_GENERATION_DEFAULT_MODEL=defaut,
                  IMAGE_CONNECTIONS=autres + [connexion])
     corps.setdefault("ENABLE_IMAGE_PROMPT_GENERATION", False)
-    corps.setdefault("ENABLE_IMAGE_EDIT", False)
+    corps["ENABLE_IMAGE_EDIT"] = edition
+    if edition:
+        defaut_edit = corps.get("IMAGE_EDIT_DEFAULT_MODEL") or ""
+        if not defaut_edit or defaut_edit.split(":", 1)[0] not in {c.get("id") for c in autres}:
+            corps["IMAGE_EDIT_DEFAULT_MODEL"] = IMAGE_CONNECTION_ID + ":"
     code, rep = api.call("POST", "/api/v1/images/config/update", corps)
     if code != 200:
         problemes.append(("generation d'images", "configuration refusee (" + str(code) + ") : "
                           + str((rep or {}).get("detail", rep))[:200]))
         return
-    ok("Generation d'images native activee : ComfyUI / Qwen-Image 2.1 (" + connexion["url"] + ")")
+    ok("Generation d'images native activee : ComfyUI / Qwen-Image 2.1 (" + connexion["url"] + ")"
+       + (" ; modification d'image : Qwen-Image-Edit-2511" if edition else " ; modification d'image desactivee (COMFYUI_IMAGE_EDIT)"))
 
 
 def main():

@@ -82,6 +82,12 @@ EXPECTED_HASHES["qwen3vl_8b_bf16.safetensors"]="68bdc82bc1b66851162ae656225e7e20
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors"]="9182abae56fe05459840a86d22abd21f972061c92fce032630af680c8c5178d3"
 EXPECTED_HASHES["qwen3.5_9b_qwen_image_2.1_pe_i2i.int8_convrot.safetensors"]="32707d01b427e488af252b95c551989aad59f9fec611a694f5db6bde7f0f1f6c"
 EXPECTED_HASHES["qwen_image_2.1_vae_bf16.safetensors"]="bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"
+# Edition d'image Qwen-Image-Edit-2511 (Apache-2.0), seulement si COMFYUI_IMAGE_EDIT=true
+EXPECTED_HASHES["qwen_image_edit_2511_fp8mixed.safetensors"]="c9fdc158e46d3b61ef75f21ae866ca2fe808bf4a53643120d1c1e87c19280a4e"
+EXPECTED_HASHES["qwen_image_edit_2511_int8_convrot.safetensors"]="11b5af5ac601821d73930c84846c9a158e67177356daf927ce1c8d10f3963829"
+EXPECTED_HASHES["qwen_2.5_vl_7b_fp8_scaled.safetensors"]="cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4"
+EXPECTED_HASHES["qwen_image_vae.safetensors"]="a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
+EXPECTED_HASHES["Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"]="22226e8d05d354bb356627d428809f5afd7819399b077238a2b70a82883a904f"
 # RAG : embeddings BGE-M3 (MIT) et reranker BGE-reranker-v2-m3 (Apache-2.0)
 EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
 EXPECTED_HASHES["bge-reranker-v2-m3-Q8_0.gguf"]="a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
@@ -361,6 +367,43 @@ download_comfyui_models() {
         download_count=$((download_count + 1))
     else
         missing_count=$((missing_count + 1))
+    fi
+
+    # Edition d'image : Qwen-Image-Edit-2511 (workflow comfyui/workflows/image-edit-2511.json).
+    # ~31 Go de plus, active par defaut (COMFYUI_IMAGE_EDIT=false dans .env pour s'en passer). Meme choix de variante que
+    # ci-dessus : Blackwell -> fp8mixed (celle du workflow officiel), sinon int8 convrot ; les deux
+    # font 20,5 Go. Le workflow charge « qwen_image_edit_2511.safetensors », un lien vers la variante.
+    local edit_flag
+    edit_flag=$(read_env "COMFYUI_IMAGE_EDIT" "true")
+    if [ "${COMFYUI_IMAGE_EDIT:-$edit_flag}" = "true" ]; then
+        info "Edition d'image activee (COMFYUI_IMAGE_EDIT=true) : modeles Qwen-Image-Edit-2511..."
+        mkdir -p "${MODELS_DIR}/loras"
+        local edit_file
+        if [ "$variant" = "nvfp4" ]; then
+            edit_file="qwen_image_edit_2511_fp8mixed.safetensors"
+        else
+            edit_file="qwen_image_edit_2511_int8_convrot.safetensors"
+        fi
+        local edit_urls=(
+            "https://huggingface.co/Comfy-Org/Qwen-Image-Edit_ComfyUI/resolve/main/split_files/diffusion_models/${edit_file}|diffusion_models/${edit_file}"
+            "https://huggingface.co/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors|text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors"
+            "https://huggingface.co/Comfy-Org/Qwen-Image_ComfyUI/resolve/main/split_files/vae/qwen_image_vae.safetensors|vae/qwen_image_vae.safetensors"
+            "https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning/resolve/main/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors|loras/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
+        )
+        local entree
+        for entree in "${edit_urls[@]}"; do
+            if download_file "${entree%%|*}" "${MODELS_DIR}/${entree##*|}" "Edition d'image (${entree##*/})"; then
+                download_count=$((download_count + 1))
+            else
+                missing_count=$((missing_count + 1))
+            fi
+        done
+        if [ -f "${MODELS_DIR}/diffusion_models/${edit_file}" ]; then
+            ln -sfn "$edit_file" "${MODELS_DIR}/diffusion_models/qwen_image_edit_2511.safetensors"
+            ok "Modele d'edition actif : qwen_image_edit_2511.safetensors -> ${edit_file}"
+        fi
+    else
+        info "Edition d'image desactivee (COMFYUI_IMAGE_EDIT=false dans .env) : modeles Qwen-Image-Edit-2511 non telecharges"
     fi
 
     echo ""

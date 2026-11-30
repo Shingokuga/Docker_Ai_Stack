@@ -82,6 +82,11 @@ jobs:
       - name: Test du prompt des agents (bases de connaissances)
         run: python3 scripts/test-agents-prompt.py
 
+      # Les workflows ComfyUI sont copies dans l'outil comfyui_images.py (un outil Open WebUI tient en un
+      # fichier) : copie identique au depot, liens valides, noeuds vises par le code presents.
+      - name: Test des workflows ComfyUI
+        run: python3 scripts/test-comfyui-workflows.py
+
       - name: Test de la repartition VRAM (vLLM / ComfyUI)
         run: python3 scripts/test-vllm-vram.py
 

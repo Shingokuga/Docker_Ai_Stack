@@ -1,8 +1,8 @@
 """
 title: Generation d'images (ComfyUI)
 author: Stack Universelle AI
-version: 1.1.0
-description: Genere une image a partir d'une description avec Qwen-Image 2.1 sur ComfyUI et l'attache a la reponse dans le chat.
+version: 1.2.0
+description: Genere une image a partir d'une description avec Qwen-Image 2.1 sur ComfyUI et l'attache a la reponse dans le chat ; modifie une image de la conversation avec Qwen-Image-Edit-2511.
 requirements: httpx, pydantic
 """
 
@@ -31,6 +31,70 @@ NOEUD_SAMPLER = "459:458"    # KSampler : graine et pas
 CONSIGNE_IMAGE = ("L'image est deja affichee dans la conversation, au-dessus de ta reponse. Tu ne la vois pas : "
                   "ne la decris pas comme si tu l'avais regardee. Dis en une phrase qu'elle est prete, puis donne "
                   "la description utilisee (pour la reproduire) et propose une variante.")
+
+
+# 1.2.0 : modifier_image — edition avec Qwen-Image-Edit-2511. Copie de comfyui/workflows/image-edit-2511.json
+# (un outil Open WebUI tient en un seul fichier) ; scripts/test-comfyui-workflows.py verifie qu'elles sont
+# identiques. Modeles : telecharges par install.sh (COMFYUI_IMAGE_EDIT=true, defaut) ou ./stack modele-image.
+WORKFLOW_EDITION = json.loads(r'''{"41": {"class_type": "LoadImage", "inputs": {"image": "image-a-modifier.png"}, "_meta": {"title": "Image 1 (a modifier)"}}, "160": {"class_type": "FluxKontextImageScale", "inputs": {"image": ["41", 0]}, "_meta": {"title": "Mise a l'echelle de l'image 1"}}, "146": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}, "_meta": {"title": "VAE"}}, "161": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_edit_2511.safetensors", "weight_dtype": "default"}, "_meta": {"title": "Modele Qwen-Image-Edit-2511"}}, "162": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors", "type": "qwen_image", "device": "default"}, "_meta": {"title": "Encodeur de texte Qwen2.5-VL"}}, "145": {"class_type": "ModelSamplingAuraFlow", "inputs": {"shift": 3.1, "model": ["161", 0]}, "_meta": {"title": "ModelSamplingAuraFlow"}}, "152": {"class_type": "CFGNorm", "inputs": {"strength": 1.0, "pre_cfg": false, "model": ["145", 0]}, "_meta": {"title": "CFGNorm"}}, "153": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors", "strength_model": 1.0, "model": ["152", 0]}, "_meta": {"title": "LoRA Lightning 4 etapes"}}, "168": {"class_type": "PrimitiveBoolean", "inputs": {"value": true}, "_meta": {"title": "Mode rapide (Lightning)"}}, "163": {"class_type": "ComfySwitchNode", "inputs": {"switch": ["168", 0], "on_false": ["152", 0], "on_true": ["153", 0]}, "_meta": {"title": "Modele : rapide ou qualite"}}, "154": {"class_type": "PrimitiveFloat", "inputs": {"value": 4.0}, "_meta": {"title": "CFG qualite"}}, "155": {"class_type": "PrimitiveFloat", "inputs": {"value": 1.0}, "_meta": {"title": "CFG rapide"}}, "164": {"class_type": "ComfySwitchNode", "inputs": {"switch": ["168", 0], "on_false": ["154", 0], "on_true": ["155", 0]}, "_meta": {"title": "CFG"}}, "166": {"class_type": "PrimitiveInt", "inputs": {"value": 40}, "_meta": {"title": "Etapes qualite"}}, "165": {"class_type": "PrimitiveInt", "inputs": {"value": 4}, "_meta": {"title": "Etapes rapide"}}, "167": {"class_type": "ComfySwitchNode", "inputs": {"switch": ["168", 0], "on_false": ["166", 0], "on_true": ["165", 0]}, "_meta": {"title": "Etapes"}}, "151": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["162", 0], "prompt": "Instruction de modification", "vae": ["146", 0], "image1": ["160", 0]}, "_meta": {"title": "Instruction (positif)"}}, "149": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["162", 0], "prompt": "", "vae": ["146", 0], "image1": ["160", 0]}, "_meta": {"title": "Negatif"}}, "148": {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["151", 0], "reference_latents_method": "index_timestep_zero"}, "_meta": {"title": "Edit Model Reference Method (positif)"}}, "147": {"class_type": "FluxKontextMultiReferenceLatentMethod", "inputs": {"conditioning": ["149", 0], "reference_latents_method": "index_timestep_zero"}, "_meta": {"title": "Edit Model Reference Method (negatif)"}}, "156": {"class_type": "VAEEncode", "inputs": {"pixels": ["160", 0], "vae": ["146", 0]}, "_meta": {"title": "VAE Encode"}}, "169": {"class_type": "KSampler", "inputs": {"seed": 677909188488042, "steps": ["167", 0], "cfg": ["164", 0], "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0, "model": ["163", 0], "positive": ["148", 0], "negative": ["147", 0], "latent_image": ["156", 0]}, "_meta": {"title": "KSampler"}}, "158": {"class_type": "VAEDecode", "inputs": {"samples": ["169", 0], "vae": ["146", 0]}, "_meta": {"title": "VAE Decode"}}, "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "Qwen_Edit_2511", "images": ["158", 0]}, "_meta": {"title": "Enregistrer l'image"}}}''')
+EDIT_IMAGE1 = "41"         # LoadImage : image a modifier
+EDIT_ECHELLE = "160"       # FluxKontextImageScale : image 1 mise a l'echelle (entree image1 des encodeurs)
+EDIT_POSITIF = "151"       # TextEncodeQwenImageEditPlus : instruction
+EDIT_NEGATIF = "149"       # TextEncodeQwenImageEditPlus : negatif (vide)
+EDIT_RAPIDE = "168"        # PrimitiveBoolean : LoRA Lightning 4 etapes (vrai) ou 40 etapes CFG 4 (faux)
+EDIT_SAMPLER = "169"       # KSampler : graine
+
+
+def _id_fichier(f: dict):
+    if f.get("id"):
+        return f["id"]
+    import re
+    m = re.search(r"/api/v1/files/([^/]+)/content", str(f.get("url") or ""))
+    return m.group(1) if m else None
+
+
+async def _images_de_la_conversation(chat_id):
+    """[(nom, octets, type)] des images jointes ou generees dans la conversation, dans l'ordre chronologique."""
+    import inspect
+    from open_webui.models.chats import Chats
+    from open_webui.models.files import Files
+    from open_webui.storage.provider import Storage
+
+    chat = Chats.get_chat_by_id(chat_id)
+    chat = await chat if inspect.isawaitable(chat) else chat
+    if not chat:
+        return []
+    messages = ((chat.chat or {}).get("history") or {}).get("messages") or {}
+    ids, vus = [], set()
+    for m in sorted(messages.values(), key=lambda m: m.get("timestamp") or 0):
+        for f in m.get("files") or []:
+            if not isinstance(f, dict):
+                continue
+            ct = str(f.get("content_type") or ((f.get("file") or {}).get("meta") or {}).get("content_type") or "")
+            fid = _id_fichier(f)
+            if fid and fid not in vus and (f.get("type") == "image" or ct.startswith("image/")):
+                vus.add(fid)
+                ids.append(fid)
+    images = []
+    for fid in ids:
+        modele = Files.get_file_by_id(fid)
+        modele = await modele if inspect.isawaitable(modele) else modele
+        if not modele or not getattr(modele, "path", None):
+            continue
+        chemin = await asyncio.to_thread(Storage.get_file, modele.path)
+
+        def lire(c=chemin):
+            with open(c, "rb") as h:
+                return h.read()
+
+        ct = ((getattr(modele, "meta", None) or {}).get("content_type")) or "image/png"
+        images.append((getattr(modele, "filename", "") or (fid + ".png"), await asyncio.to_thread(lire), ct))
+    return images
+
+
+def _choisir(images, n: int):
+    idx = n - 1 if n > 0 else len(images) + n
+    return images[idx] if 0 <= idx < len(images) else None
 
 
 async def _attacher_au_message(octets, type_contenu, nom, request, user, chat_id, message_id, emetteur):
@@ -140,6 +204,121 @@ class Tools:
         except (httpx.HTTPError, KeyError, ValueError) as e:
             await statut("Echec", True)
             return "Erreur ComfyUI : " + str(e) + ". Verifie que le service comfyui est demarre (profil ComfyUI active)."
+
+    async def modifier_image(
+        self,
+        instruction: str,
+        image: int = -1,
+        images_reference: str = "",
+        rapide: bool = True,
+        graine: int = -1,
+        __event_emitter__=None,
+        __request__=None,
+        __user__: dict = None,
+        __chat_id__: str = None,
+        __message_id__: str = None,
+        __metadata__: dict = None,
+    ) -> str:
+        """
+        Modifie une image de la conversation (generee ou jointe par l'utilisateur) selon une instruction, avec
+        Qwen-Image-Edit-2511, et attache le resultat a la reponse. A utiliser quand l'utilisateur demande de
+        changer, retoucher, corriger ou transformer une image existante : couleur, objet a ajouter ou retirer,
+        texte, fond, style, eclairage, angle, ou combiner plusieurs images (personne + vetement, objet + matiere).
+
+        :param instruction: L'instruction de modification, de preference en anglais, en appelant « image 1 » l'image a modifier et « image 2 », « image 3 » les images de reference (ex. "Replace the sofa leather in image 1 with the fur texture of image 2").
+        :param image: Le numero de l'image a modifier dans la conversation : -1 = la derniere (defaut), -2 = l'avant-derniere, 1 = la premiere.
+        :param images_reference: Une ou deux images de reference, numeros separes par une virgule (ex. "-2" ou "1,3"), ou vide.
+        :param rapide: Vrai (defaut) = 4 etapes avec la LoRA Lightning (quelques secondes) ; faux = 40 etapes, qualite maximale.
+        :param graine: Graine aleatoire pour reproduire un resultat (-1 pour une graine aleatoire).
+        :return: Une confirmation (l'image modifiee est jointe a la reponse) ou un message d'erreur.
+        """
+        meta = __metadata__ or {}
+        chat_id = __chat_id__ or meta.get("chat_id")
+        message_id = __message_id__ or meta.get("message_id")
+
+        async def statut(t, fini=False):
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": t, "done": fini}})
+
+        if not chat_id or __request__ is None or not __user__:
+            return "Modification impossible : il faut une conversation enregistree contenant l'image a modifier."
+        try:
+            images = await _images_de_la_conversation(chat_id)
+        except Exception as e:
+            return "Lecture des images de la conversation impossible : " + type(e).__name__ + " " + str(e)[:200]
+        if not images:
+            return "Aucune image dans la conversation : demande a l'utilisateur de joindre l'image a modifier, ou genere-la d'abord."
+        choix = [_choisir(images, image)]
+        for n in [x.strip() for x in (images_reference or "").split(",") if x.strip()][:2]:
+            try:
+                choix.append(_choisir(images, int(n)))
+            except ValueError:
+                return "images_reference invalide : « " + images_reference + " » (numeros separes par une virgule, ex. \"-2\" ou \"1,3\")."
+        if any(c is None for c in choix):
+            return ("Image introuvable : la conversation contient " + str(len(images)) + " image(s) ; numeros valides de 1 a "
+                    + str(len(images)) + " ou de -1 a -" + str(len(images)) + ".")
+
+        wf = json.loads(json.dumps(WORKFLOW_EDITION))
+        wf[EDIT_POSITIF]["inputs"]["prompt"] = instruction
+        wf[EDIT_RAPIDE]["inputs"]["value"] = bool(rapide)
+        wf[EDIT_SAMPLER]["inputs"]["seed"] = graine if graine >= 0 else random.randint(0, 2**48)
+        base = self.valves.BASE_URL.rstrip("/")
+        await statut("Envoi des images a ComfyUI...")
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as c:
+                noms = []
+                for i, (nom, octets, ct) in enumerate(choix, 1):
+                    r = await c.post(base + "/upload/image", data={"type": "input", "overwrite": "true"},
+                                     files={"image": ("edition-" + uuid.uuid4().hex[:8] + "-" + str(i) + "-" + nom, octets, ct)})
+                    r.raise_for_status()
+                    d = r.json()
+                    noms.append((d.get("subfolder") + "/" if d.get("subfolder") else "") + d["name"])
+                wf[EDIT_IMAGE1]["inputs"]["image"] = noms[0]
+                for i, nom in enumerate(noms[1:], 2):
+                    nid = "ref" + str(i)
+                    wf[nid] = {"class_type": "LoadImage", "inputs": {"image": nom}, "_meta": {"title": "Image " + str(i)}}
+                    for enc in (EDIT_POSITIF, EDIT_NEGATIF):
+                        wf[enc]["inputs"]["image" + str(i)] = [nid, 0]
+                await statut("Modification en cours...")
+                r = await c.post(base + "/prompt", json={"prompt": wf, "client_id": str(uuid.uuid4())})
+                if r.status_code == 400:
+                    if "qwen_image_edit_2511" in r.text or "Lightning" in r.text or "qwen_2.5_vl" in r.text:
+                        return ("L'edition d'image n'est pas installee sur ce serveur (modeles Qwen-Image-Edit-2511 absents). "
+                                "Dis-le a l'utilisateur : l'administrateur doit mettre COMFYUI_IMAGE_EDIT=true dans .env, "
+                                "puis lancer ./stack modele-image.")
+                    return "ComfyUI refuse le workflow d'edition : " + r.text[:600]
+                r.raise_for_status()
+                pid = r.json()["prompt_id"]
+                for essai in range(self.valves.ATTENTE_MAX // 2):
+                    await asyncio.sleep(2)
+                    if essai % 5 == 0:
+                        await statut("Modification en cours (" + str(essai * 2) + " s)...")
+                    h = await c.get(base + "/history/" + pid)
+                    h.raise_for_status()
+                    histo = h.json()
+                    if pid not in histo:
+                        continue
+                    etat = histo[pid].get("status", {})
+                    if etat.get("status_str") == "error":
+                        return "La modification a echoue dans ComfyUI : " + json.dumps(etat.get("messages", []))[:500]
+                    for sortie in histo[pid].get("outputs", {}).values():
+                        for img in sortie.get("images", []):
+                            q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")})
+                            v = await c.get(base + "/view?" + q)
+                            v.raise_for_status()
+                            type_contenu = (v.headers.get("content-type") or "image/png").split(";")[0]
+                            await _attacher_au_message(v.content, type_contenu, img["filename"].rsplit(".", 1)[0],
+                                                       __request__, __user__, chat_id, message_id, __event_emitter__)
+                            await statut("Image modifiee", True)
+                            return (CONSIGNE_IMAGE.replace("L'image est", "L'image modifiee est") + " Graine utilisee : "
+                                    + str(wf[EDIT_SAMPLER]["inputs"]["seed"]) + ", mode " + ("rapide" if rapide else "qualite") + ".")
+                return "Delai depasse (" + str(self.valves.ATTENTE_MAX) + " s) : la modification n'est pas terminee."
+        except (httpx.HTTPError, KeyError, ValueError) as e:
+            await statut("Echec", True)
+            return "Erreur ComfyUI : " + str(e) + ". Verifie que le service comfyui est demarre."
+        except Exception as e:
+            await statut("Echec", True)
+            return "Erreur pendant la modification : " + type(e).__name__ + " " + str(e)[:300]
 
     async def etat_comfyui(self, __event_emitter__=None) -> str:
         """

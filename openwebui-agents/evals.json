@@ -39,6 +39,18 @@
       "image": true
     },
     {
+      "id": "orch-edition",
+      "agent": "orchestrateur",
+      "message": "Crée une image d'un chat blanc assis sur un canapé, puis modifie-la pour que le chat soit roux, sans rien changer d'autre.",
+      "appels": [
+        "generer_image",
+        "modifier_image"
+      ],
+      "image": true,
+      "limite": 480,
+      "_note": "Exige COMFYUI_IMAGE_EDIT=true et les modeles Qwen-Image-Edit-2511 ; sinon modifier_image renvoie un message clair et le cas echoue sur l'image."
+    },
+    {
       "id": "orch-etat",
       "agent": "orchestrateur",
       "message": "Est-ce que tous les services de la stack fonctionnent ?",
