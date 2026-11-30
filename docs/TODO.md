@@ -170,3 +170,29 @@ Légende : [x] fait et vérifié · [ ] à faire · [?] décision Kévin
         A valider sur une machine client NVIDIA (5080 / 5090 / RTX Pro).
 - [ ] **Indexation des bases de connaissances sur CPU** : non mesuree (VM trop petite pour tenir indexation + services).
 
+
+## 8. Installation rapide (sans indexation) — À FAIRE
+
+- [ ] **Pouvoir lancer une installation complète en écartant les étapes longues.**
+      Aujourd'hui, `--skip-agents` saute déjà l'indexation des bases de connaissances
+      (Qdrant, 329 documents, ~11 s/document sur CPU = ~1 h). Mais l'option n'est pas
+      documentée pour le client, et les autres étapes longues restent dans le chemin
+      critique sans aucun moyen de les reporter :
+      - **Téléchargement des modèles** (vLLM ~20 Go, ComfyUI ~39 Go, RAG bge-m3/bge-rerank)
+        : `download-models.sh` est lancé inconditionnellement par `install.sh`.
+      - **Build de l'image de diarisation** (pyannote) : ~10 min au premier lancement
+        (téléchargement de PyTorch), annoncé mais non reportable.
+      - **Migration des bases LiteLLM** au premier démarrage (plusieurs minutes).
+      - **Indexation des agents** : déjà couverte par `--skip-agents`, mais la reprise
+        (`./stack agents`) n'est pas proposée en fin d'installation d'une façon que le
+        client utilisera réellement.
+      Cible : une option unique (par exemple `--quick` ou `--defer-heavy`) qui saute
+      ou reporte tout cela, affiche les commandes exactes pour finir chaque étape plus
+      tard, et laisse la stack fonctionnelle (chat, images, RAG des bases existantes).
+      Contrainte : l'installation reste un clic pour le client (voir l'en-tête de
+      `install.sh`) — le chemin rapide est une option, pas le défaut.
+
+- [ ] **Estimation de durée fiable affichée avant le téléchargement** : l'installation
+      annonce déjà la durée de l'indexation ; il faut la même chose pour les
+      téléchargements de modèles (par fichier et total), pour que le client sache à
+      quoi s'attendre.
