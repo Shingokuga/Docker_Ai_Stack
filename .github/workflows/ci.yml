@@ -105,3 +105,11 @@ jobs:
 
       - name: Test stack
         run: ./test-stack.sh --wait 600 || { echo "test-stack.sh failed"; ./stack ps -a; ./stack logs --tail 80; exit 1; }
+
+      # SKIP_AGENTS=1 saute l indexation : on cree quand meme UN agent (le plus leger : 1 skill,
+      # 1 document) pour couvrir la creation reelle (prompt, base, skills, outils) sans le cout
+      # de l indexation complete.
+      - name: Create one agent (integration)
+        run: |
+          ./stack agents compte-rendu-reunion || { echo "creation de l agent impossible"; exit 1; }
+          python3 scripts/test-webui-agents.py compte-rendu-reunion

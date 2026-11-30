@@ -109,8 +109,17 @@ def main():
             prompt = f.read().strip()
         check(m.get("base_model_id") == agent["base_model"], "  modele de base : " + str(m.get("base_model_id")),
               "  modele de base " + str(m.get("base_model_id")) + " au lieu de " + agent["base_model"])
-        check((m.get("params") or {}).get("system", "").strip() == prompt, "  prompt systeme identique au depot (" + str(len(prompt)) + " car.)",
+        systeme = (m.get("params") or {}).get("system", "").strip()
+        # Le prompt deploye est celui du depot, suivi eventuellement d une note signalant les bases
+        # non rattachees (voir create-webui-agents.py) : on compare le debut, pas l egalite stricte.
+        check(systeme.startswith(prompt), "  prompt systeme identique au depot (" + str(len(prompt)) + " car.)",
               "  prompt systeme different du depot")
+        non_rattachees = [k for k in agent.get("knowledge", []) if k not in kb_ids]
+        if non_rattachees:
+            noms = [kb_defs[k]["name"] for k in non_rattachees]
+            check("indisponibles" in systeme and all(n in systeme for n in noms),
+                  "  prompt signale les " + str(len(noms)) + " base(s) non rattachee(s)",
+                  "  prompt ne signale pas les bases non rattachees : " + ", ".join(noms))
         check(len(meta.get("suggestion_prompts") or []) == len(agent.get("suggestions", [])),
               "  " + str(len(meta.get("suggestion_prompts") or [])) + " suggestions de prompts", "  suggestions de prompts manquantes")
         ids_savoir = {k.get("id") for k in meta.get("knowledge") or []}
