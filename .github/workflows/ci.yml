@@ -113,7 +113,10 @@ jobs:
     needs: statique
     if: github.event_name == 'push' && (startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/dev') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # 90 min : sur un runner GitHub a 4 CPU et disque lent, l installation tire ~30 images
+    # et construit l image de diarisation (pyannote, ~10 min la premiere fois). Les 45 min
+    # d avant expiraient pendant « Full install » : le job n aboutissait jamais.
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
