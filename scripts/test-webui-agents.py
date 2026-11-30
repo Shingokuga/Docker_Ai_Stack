@@ -125,12 +125,12 @@ def main():
         ids_savoir = {k.get("id") for k in meta.get("knowledge") or []}
         check(ids_savoir == set(kb_ids.values()) and len(ids_savoir) == len(agent.get("knowledge", [])),
               "  " + str(len(ids_savoir)) + " bases de connaissances rattachees", "  bases rattachees incorrectes : " + str(ids_savoir))
-        check(len(meta.get("skillIds") or []) == len(index), "  " + str(len(meta.get("skillIds") or [])) + " skills rattaches",
-              "  skills rattaches : " + str(len(meta.get("skillIds") or [])) + "/" + str(len(index)))
-        voulus = [t for t in agent.get("tools", []) if t in outils]
+        attendus = len(index) + len(cwa.skills_references(api, agent))
+        check(len(meta.get("skillIds") or []) == attendus, "  " + str(len(meta.get("skillIds") or [])) + " skills rattaches",
+              "  skills rattaches : " + str(len(meta.get("skillIds") or [])) + "/" + str(attendus))
+        voulus, absents = cwa.outils_voulus(agent, outils)
         check(set(meta.get("toolIds") or []) == set(voulus), "  " + str(len(voulus)) + " outils rattaches : " + ", ".join(voulus),
               "  outils rattaches " + str(meta.get("toolIds")) + " au lieu de " + str(voulus))
-        absents = [t for t in agent.get("tools", []) if t not in outils]
         if absents:
             print("ℹ  outils non rattaches (service inactif) : " + ", ".join(absents))
 

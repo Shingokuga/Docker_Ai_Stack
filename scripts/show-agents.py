@@ -37,7 +37,7 @@ print("")
 print("\U0001F916 Agents Open WebUI (dans le selecteur de modeles) :")
 for a, n_skills in agents:
     bases = [kbs[k]["name"] for k in a.get("knowledge", []) if k in kbs]
-    outils = ", ".join(a.get("tools", [])) or "aucun"
+    outils = ", ".join(t if isinstance(t, str) else "/".join(t) for t in a.get("tools", [])) or "aucun"
     print("  - " + a["name"] + " : " + a["description"][:110])
     print("      bases : " + (", ".join(bases) or "aucune") + "  |  skills : " + str(n_skills) + "  |  outils : " + outils)
 if "owner" not in ensembles and "clients" in ensembles:

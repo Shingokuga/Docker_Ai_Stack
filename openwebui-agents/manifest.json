@@ -1,5 +1,5 @@
 {
-  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous).",
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie.",
   "knowledge": [
     {
       "id": "video-remotion",
@@ -292,8 +292,10 @@
         "reunion"
       ],
       "tools": [
-        "whisper_transcription",
-        "whisper_diarization",
+        [
+          "whisper_diarization",
+          "whisper_transcription"
+        ],
         "docling_documents",
         "rustfs_storage",
         "n8n_automation"
@@ -470,6 +472,67 @@
             "nouveau client"
           ],
           "content": "Build the client intake checklist and the engagement letter points I need before signing a new client."
+        }
+      ]
+    },
+    {
+      "id": "orchestrateur",
+      "name": "L'orchestrateur",
+      "dir": "orchestrateur",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "owner",
+        "clients"
+      ],
+      "prompt": "prompt.md",
+      "skills": "all",
+      "skill_refs": [
+        "design-image-prompt-engineer",
+        "qwen-image-2-1-prompting"
+      ],
+      "knowledge": [],
+      "tools": [
+        "comfyui_images",
+        "searxng_search",
+        "docling_documents",
+        [
+          "whisper_diarization",
+          "whisper_transcription"
+        ],
+        "kokoro_voice",
+        "fileshed",
+        "rustfs_storage",
+        "stack_health",
+        "sub_agent"
+      ],
+      "tags": [
+        "orchestrateur"
+      ],
+      "description": "Point d'entrée de la stack : fait lui-même les tâches simples (image, recherche web, lecture de document, transcription, voix, fichiers, état de la stack) et oriente vers l'agent spécialisé pour un vrai chantier.",
+      "suggestions": [
+        {
+          "title": [
+            "Image",
+            "en une phrase"
+          ],
+          "content": "Crée-moi une image d'un chat zébré qui vole au-dessus d'un olivier."
+        },
+        {
+          "title": [
+            "Que sais-tu faire ?",
+            "et quel agent pour quoi"
+          ],
+          "content": "Que sais-tu faire, et vers quel agent dois-je aller pour un travail plus poussé ?"
+        },
+        {
+          "title": [
+            "État de la stack",
+            "tout fonctionne ?"
+          ],
+          "content": "Est-ce que tous les services de la stack fonctionnent ?"
         }
       ]
     }

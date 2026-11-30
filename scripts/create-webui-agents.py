@@ -205,13 +205,40 @@ def sync_skills(api, skills_dir, skills):
 
 
 # ------------------------------------------------------------------ modele
+def outils_voulus(agent, outils_dispo):
+    """Outils a rattacher. Une entree peut etre une liste d'alternatives : on garde la PREMIERE
+    disponible, jamais deux. Ex. ["whisper_diarization", "whisper_transcription"] : les deux exposent
+    transcrire_audio ; cochees ensemble, Open WebUI renomme l'une et le prompt ne colle plus.
+    Retourne (rattaches, absents)."""
+    rattaches, absents = [], []
+    for t in agent.get("tools", []):
+        choix = t if isinstance(t, list) else [t]
+        trouve = next((c for c in choix if c in outils_dispo), None)
+        if trouve:
+            rattaches.append(trouve)
+        else:
+            absents.append(" ou ".join(choix))
+    return rattaches, absents
+
+
+def skills_references(api, agent):
+    """Skills d'un AUTRE agent (deja crees dans Open WebUI) que cet agent utilise aussi, sans copie."""
+    dispo = []
+    for sid in agent.get("skill_refs", []):
+        code, rep = api.call("GET", "/api/v1/skills/id/" + sid)
+        if code == 200 and isinstance(rep, dict) and rep.get("id") == sid:
+            dispo.append(sid)
+        else:
+            info("skill de reference absent, non attache : " + sid + " (cree par un autre agent : ./stack agents)")
+    return dispo
+
+
 def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
     with open(os.path.join(agent_dir, agent["prompt"]), encoding="utf-8") as f:
         prompt = f.read().strip()
-    outils = [t for t in agent.get("tools", []) if t in outils_dispo]
-    for t in agent.get("tools", []):
-        if t not in outils_dispo:
-            info("outil absent, non attache : " + t + " (service inactif ?). ./stack outils puis ./stack agents l'ajoutera.")
+    outils, absents_outils = outils_voulus(agent, outils_dispo)
+    for t in absents_outils:
+        info("outil absent, non attache : " + t + " (service inactif ?). ./stack outils puis ./stack agents l'ajoutera.")
     savoirs = [{"id": kb_ids[k], "name": kb_defs[k]["name"], "description": kb_defs[k]["description"], "type": "collection"}
                for k in agent.get("knowledge", []) if k in kb_ids]
     # Un prompt qui cite une base non rattachee ordonne a l agent de chercher dans le vide
@@ -312,7 +339,7 @@ def main():
         # le timeout). On attend le demarrage du service (LiteLLM : migrations Prisma, plusieurs
         # minutes) puis on verifie une fois pour toutes : on cree l agent sans ses bases plutot que
         # de laisser l installation trainer.
-        embeddings_ok = attendre_embeddings(env)
+        embeddings_ok = attendre_embeddings(env) if agent.get("knowledge") else True
         if not embeddings_ok:
             warn("Service d embeddings indisponible : pas de (re)indexation des bases de connaissances. Les bases deja existantes restent rattachees a l agent ; relancez ./stack agents quand le service embeddings est demarre.")
         for kid in agent.get("knowledge", []):
@@ -337,9 +364,10 @@ def main():
             kb_ids[kid] = reel
             if not sync_kb(api, reel, kb["name"], docs):
                 resultat = 1
-        skill_ids = sync_skills(api, skills_dir, index)
+        skill_ids = sync_skills(api, skills_dir, index) if index else []
         if len(skill_ids) < len(index):
             resultat = 1
+        skill_ids += [s for s in skills_references(api, agent) if s not in skill_ids]
         if not sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
             resultat = 1
     return resultat

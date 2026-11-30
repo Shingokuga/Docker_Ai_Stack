@@ -5,7 +5,9 @@ Enchaine apres install.sh (et relancable : ./stack outils). Idempotent :
 - un outil existant est mis a jour (le code suit le depot) ;
 - les valves deja renseignees par l'administrateur ne sont PAS ecrasees (seules les valves vides
   sont remplies depuis .env) ; les valves listees dans "refresh" sont toujours recalculees ;
-- les outils sont partages en lecture avec tous les utilisateurs et actives sur le modele principal.
+- les outils sont partages en lecture avec tous les utilisateurs ; ils sont rattaches aux agents par
+  create-webui-agents.py (et retires du modele principal, qui n'a pas de prompt d'orchestration) ;
+- les fonctions (filtres, actions) sont activees et rendues globales.
 
 Sources : openwebui-tools/*.py (un fichier par outil) + openwebui-tools/manifest.json.
 """
@@ -225,25 +227,42 @@ def main():
         if vides:
             problemes.append((t["name"], "valve(s) sans valeur dans .env : " + ", ".join(vides)))
 
-    # activation sur le modele principal (en conservant ce qui est deja configure)
-    if ids_actifs:
-        code, liste = api.call("GET", "/api/v1/models/all")
-        items = liste if isinstance(liste, list) else (liste or {}).get("data", [])
-        modele = next((m for m in items if m.get("id") == MAIN_MODEL_ID), None)
-        if modele:
-            meta = dict(modele.get("meta") or {})
-            deja = list(meta.get("toolIds") or [])
-            meta["toolIds"] = deja + [i for i in ids_actifs if i not in deja]
-            maj = {"id": modele["id"], "name": modele.get("name") or modele["id"], "meta": meta, "params": modele.get("params") or {}}
-            if modele.get("base_model_id"):
-                maj["base_model_id"] = modele["base_model_id"]
-            code, _ = api.call("POST", "/api/v1/models/model/update", maj)
-            if code == 200:
-                ok("Outils actives sur le modele principal « " + str(maj["name"]) + " »")
-            else:
-                problemes.append(("modele principal", "activation des outils refusee (" + str(code) + ")"))
+    # Fonctions (filtres et actions) : Open WebUI les cree INACTIVES. Une fonction inactive n'existe
+    # pour aucun modele. On les active et on les rend globales (filtre applique a tous les modeles,
+    # boutons d'action sous chaque reponse). Les routes /toggle inversent l'etat : on lit d'abord.
+    fonctions = [t["id"] for t in manifest["tools"] if t.get("type") in ("filter", "action") and t["id"] in ids_actifs]
+    if fonctions:
+        code, liste = api.call("GET", "/api/v1/functions/")
+        etat = {f["id"]: f for f in (liste if isinstance(liste, list) else (liste or {}).get("items", []))}
+        for fid in fonctions:
+            f = etat.get(fid) or {}
+            for champ, route in (("is_active", "/toggle"), ("is_global", "/toggle/global")):
+                if f.get(champ):
+                    continue
+                code, rep = api.call("POST", "/api/v1/functions/id/" + fid + route)
+                if code != 200 or not (rep or {}).get(champ):
+                    problemes.append((fid, champ + " non active (" + str(code) + ")"))
+        ok(str(len(fonctions)) + " fonction(s) actives et globales : " + ", ".join(fonctions))
+
+    # Le modele principal (« Mon agent principal ») n'est PAS un orchestrateur : sans prompt systeme,
+    # 18 outils coches le font deviner des noms de fonctions et partir dans tous les sens. Les outils
+    # sont rattaches aux agents (openwebui-agents/manifest.json, dont « L'orchestrateur ») ; on retire
+    # du modele principal ceux que les versions precedentes de ce script y avaient coches.
+    ids_manifeste = {t["id"] for t in manifest["tools"]}
+    code, liste = api.call("GET", "/api/v1/models/all")
+    items = liste if isinstance(liste, list) else (liste or {}).get("data", [])
+    modele = next((m for m in items if m.get("id") == MAIN_MODEL_ID), None)
+    if modele and set((modele.get("meta") or {}).get("toolIds") or []) & ids_manifeste:
+        meta = dict(modele.get("meta") or {})
+        meta["toolIds"] = [i for i in (meta.get("toolIds") or []) if i not in ids_manifeste]
+        maj = {"id": modele["id"], "name": modele.get("name") or modele["id"], "meta": meta, "params": modele.get("params") or {}}
+        if modele.get("base_model_id"):
+            maj["base_model_id"] = modele["base_model_id"]
+        code, _ = api.call("POST", "/api/v1/models/model/update", maj)
+        if code == 200:
+            ok("Outils retires du modele principal « " + str(maj["name"]) + " » (ils sont sur les agents)")
         else:
-            warn("Modele principal '" + MAIN_MODEL_ID + "' introuvable : outils crees mais non actives par defaut.")
+            problemes.append(("modele principal", "retrait des outils refuse (" + str(code) + ")"))
 
     print("")
     if crees:
