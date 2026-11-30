@@ -281,6 +281,17 @@
       "smoke": null
     },
     {
+      "id": "documents_office",
+      "file": "documents_office.py",
+      "name": "Documents Office (Word)",
+      "description": "Crée un document Word (.docx) depuis du Markdown, avec les images de la conversation, et le joint à la réponse.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "video_preflight",
       "file": "video_preflight.py",
       "name": "Contrôle vidéo (HyperFrames / storyboard)",
@@ -402,7 +413,8 @@
       "valves": {
         "MODEL_ID": "",
         "MIN_TEXT_LENGTH": "50",
-        "OUTPUT_MODE": "image"
+        "OUTPUT_MODE": "html",
+        "ENABLE_DIRECT_EMBED_MODE": "True"
       },
       "smoke": {
         "method": "generate_infographic",
@@ -410,7 +422,12 @@
           "text": "Test infographic with some data points."
         }
       },
-      "type": "action"
+      "type": "action",
+      "refresh": [
+        "ENABLE_DIRECT_EMBED_MODE",
+        "OUTPUT_MODE"
+      ],
+      "_note": "Comme smart_mind_map : mode html + page integree (embeds). Le mode image reecrit le message depuis le navigateur et echoue en 0.13.5."
     },
     {
       "id": "export_to_pdf",

@@ -4,7 +4,7 @@ author: Fu-Jie
 author_url: https://github.com/Fu-Jie/openwebui-extensions
 funding_url: https://github.com/open-webui
 icon_url: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogIDxsaW5lIHgxPSIxMiIgeTE9IjIwIiB4Mj0iMTIiIHkyPSIxMCIgLz4KICA8bGluZSB4MT0iMTgiIHkxPSIyMCIgeDI9IjE4IiB5Mj0iNCIgLz4KICA8bGluZSB4MT0iNiIgeTE9IjIwIiB4Mj0iNiIgeTI9IjE2IiAvPgo8L3N2Zz4=
-version: 1.6.4
+version: 1.6.4-ustack.1
 openwebui_id: ad6f0c7f-c571-4dea-821d-8e71697274cf
 description: AI-powered infographic generator based on AntV Infographic. Supports professional templates, auto-icon matching, and SVG/PNG downloads.
 """
@@ -1522,6 +1522,10 @@ class Action:
             default="image",
             description="Output mode: 'html' for interactive HTML, or 'image' to embed as Markdown image (default).",
         )
+        ENABLE_DIRECT_EMBED_MODE: bool = Field(
+            default=True,
+            description="Mode html : renvoyer l'infographie en page integree (embeds, affichee sous la reponse). False = ancien bloc ```html colle dans le texte.",
+        )
         SHOW_DEBUG_LOG: bool = Field(
             default=False,
             description="Whether to print debug logs in the browser console.",
@@ -2411,7 +2415,25 @@ class Action:
                 logger.info("Infographic generation completed in image mode")
                 return body
 
-            # HTML mode (default): embed as HTML block
+            # Stack universelle : mode html = page integree (embeds), comme Smart Mind Map. Open WebUI 0.13.5
+            # enregistre les embeds dans le message et les affiche sous la reponse. Coller un bloc ```html dans
+            # le texte (ancien mode) ne survit pas : la reponse vit dans le champ structure « output ».
+            if self.valves.ENABLE_DIRECT_EMBED_MODE:
+                page = self._merge_html("", content_html, CSS_TEMPLATE_INFOGRAPHIC, script_html, user_language)
+                await self._emit_status(
+                    __event_emitter__,
+                    self._get_translation(user_language, "status_drawing"),
+                    True,
+                )
+                await self._emit_notification(
+                    __event_emitter__,
+                    self._get_translation(user_language, "notification_success", user_name=user_name),
+                    "success",
+                )
+                logger.info("Infographic generation completed in direct embed mode")
+                return (page, {"Content-Disposition": "inline", "Content-Type": "text/html"})
+
+            # HTML mode (legacy): embed as HTML block
             html_embed_tag = f"```html\n{final_html}\n```"
             body["messages"][-1]["content"] = f"{original_content}\n\n{html_embed_tag}"
 

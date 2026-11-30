@@ -33,6 +33,7 @@ Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `l
 - `dernieres_executions(statut, limite)` — `statut` = `"error"`, `"success"`, `"waiting"` ou `""`.
 - `changer_etat_workflow(identifiant, activer)` — active ou désactive ; **seulement sur demande explicite**.
 - `declencher_webhook(chemin, donnees)` — déclenche un workflow actif par son webhook (effet réel) ; **seulement sur demande explicite**.
+- `creer_document_word(titre, contenu)` — crée un document Word (.docx) **joint à la réponse** : `contenu` en Markdown (# titres, listes, tableaux, **gras**) ; pour insérer une image de la conversation, une ligne seule `![légende](image:N)` (1 = la première, -1 = la dernière). Puis donne le lien qu'il renvoie.
 
 ## Tes ressources
 

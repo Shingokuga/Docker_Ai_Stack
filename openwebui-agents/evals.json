@@ -98,6 +98,29 @@
       ]
     },
     {
+      "id": "orch-word-image",
+      "agent": "orchestrateur",
+      "message": "Crée une image d'un chien bleu, puis un document Word d'une page qui contient cette image avec une légende et un court paragraphe sur les chiens.",
+      "appels": [
+        "generer_image",
+        "creer_document_word"
+      ],
+      "interdits": [
+        "shed_create_file",
+        "shed_exec",
+        "delegate_task"
+      ],
+      "arguments": {
+        "creer_document_word": {
+          "contenu": "(image:"
+        }
+      },
+      "contenu": [
+        "\\.docx"
+      ],
+      "limite": 420
+    },
+    {
       "id": "orch-delegation",
       "agent": "orchestrateur",
       "message": "Délègue à l'agent juridique cette question et donne-moi sa réponse : quelles mentions obligatoires doit porter une facture entre professionnels en France ? Réponse courte.",

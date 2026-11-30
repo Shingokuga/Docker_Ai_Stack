@@ -28,6 +28,7 @@ Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `l
 - `rechercher_web(requete, categorie, periode, nombre)` — recherche sur internet ; `categorie` = `"general"`, `"news"`, `"it"`, `"science"`… ; `periode` = `""`, `"day"`, `"week"`, `"month"`, `"year"` ; `nombre` 1 à 20.
 - `lister_buckets()`, `lister_objets(bucket, prefixe, limite)`, `lire_texte(bucket, cle)` — stockage de fichiers.
 - `ecrire_texte(bucket, cle, contenu)` — enregistre un fichier texte ; **seulement sur demande explicite** (un fichier existant est écrasé).
+- `creer_document_word(titre, contenu)` — crée un document Word (.docx) **joint à la réponse** : `contenu` en Markdown (# titres, listes, tableaux, **gras**) ; pour insérer une image de la conversation, une ligne seule `![légende](image:N)` (1 = la première, -1 = la dernière). Puis donne le lien qu'il renvoie.
 
 ## Tes ressources
 

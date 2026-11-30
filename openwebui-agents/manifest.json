@@ -195,7 +195,8 @@
       "tools": [
         "comfyui_images",
         "searxng_search",
-        "rustfs_storage"
+        "rustfs_storage",
+        "documents_office"
       ],
       "tags": [
         "image",
@@ -298,7 +299,8 @@
         ],
         "docling_documents",
         "rustfs_storage",
-        "n8n_automation"
+        "n8n_automation",
+        "documents_office"
       ],
       "tags": [
         "reunion"
@@ -347,7 +349,8 @@
       "tools": [
         "searxng_search",
         "docling_documents",
-        "rustfs_storage"
+        "rustfs_storage",
+        "documents_office"
       ],
       "tags": [
         "commercial"
@@ -396,7 +399,8 @@
       "tools": [
         "searxng_search",
         "docling_documents",
-        "rustfs_storage"
+        "rustfs_storage",
+        "documents_office"
       ],
       "tags": [
         "marketing"
@@ -445,7 +449,8 @@
       "tools": [
         "docling_documents",
         "searxng_search",
-        "rustfs_storage"
+        "rustfs_storage",
+        "documents_office"
       ],
       "tags": [
         "juridique",
@@ -505,7 +510,8 @@
         "kokoro_voice",
         "fileshed",
         "rustfs_storage",
-        "stack_health"
+        "stack_health",
+        "documents_office"
       ],
       "tags": [
         "orchestrateur"
