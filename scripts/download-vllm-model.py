@@ -15,6 +15,7 @@ Usage :
   python3 scripts/download-vllm-model.py --vram-gb 96 --no-comfyui
 """
 import argparse
+import json
 import hashlib
 import os
 import shutil
@@ -171,6 +172,35 @@ def deja_la(dest, attendu, taille):
     return os.path.isfile(dest) and os.path.getsize(dest) == taille and sha256(dest) == attendu
 
 
+def verifier_index_poids(cible):
+    """Verifie que tous les shards declares par model.safetensors.index.json sont presents.
+
+    Defense contre un manifeste incomplet : le fichier d index du depot fait autorite (il liste
+    tous les shards). Sans cette verification, un modele a moitie telecharge pouvait etre annonce
+    « pret » — c est exactement ce qui est arrive avec Qwen3.8-27B-NVFP4-QAD (22 shards sur 64
+    manquants, plus les fichiers tokenizer : vLLM refusait de demarrer).
+
+    Retourne la liste des shards manquants.
+    """
+    index = os.path.join(cible, "model.safetensors.index.json")
+    if not os.path.isfile(index):
+        return []
+    try:
+        with open(index, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    shards = sorted(set(data.get("weight_map", {}).values()))
+    manquants = [s for s in shards if not os.path.isfile(os.path.join(cible, s))]
+    if manquants:
+        err("Index des poids : %d shard(s) declare(s) mais absent(s) du dossier :" % len(manquants))
+        for s in manquants[:6]:
+            err("    - " + s)
+        if len(manquants) > 6:
+            err("    ... et %d autre(s)" % (len(manquants) - 6))
+    return manquants
+
+
 def telecharger_modele(repo, data_dir):
     spec = MODELS[repo]
     cible = os.path.join(data_dir, "models", spec["dir"])
@@ -196,6 +226,11 @@ def telecharger_modele(repo, data_dir):
             echecs.append(nom)
     if echecs:
         err("%d fichier(s) manquant(s) pour %s" % (len(echecs), repo))
+        return 1
+    # Le modele n est « pret » que si TOUS les shards declares par l index sont la.
+    manquants = verifier_index_poids(cible)
+    if manquants:
+        err("Modele incomplet : %d shard(s) manquant(s). Relancez le telechargement." % len(manquants))
         return 1
     ok("Modele pret : " + cible)
     return 0

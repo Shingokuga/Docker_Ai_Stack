@@ -5,11 +5,14 @@
 # Callback Langfuse: LANGFUSE_HOST / LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY (voir docker-compose.yml).
 # ============================================================
 model_list:
-  # Chat + vision + tool calling: llama.cpp (alias interne "chat" côté llama-server)
+  # Chat + vision + tool calling.
+  # LLM_API_BASE est écrit dans le .env a l installation : llama.cpp (http://llama-server:8080/v1)
+  # ou vLLM (http://vllm:8000/v1). Sans cela, LiteLLM pointait toujours vers llama-server :
+  # en profil vLLM, le chat tombait en « Connection error » alors que vLLM demarrait tres bien.
   - model_name: chat
     litellm_params:
       model: openai/chat
-      api_base: http://llama-server:8080/v1
+      api_base: os.environ/LLM_API_BASE
       api_key: none
 
   # Embeddings multilingues BGE-M3 (1024 dims, llama.cpp) — passthrough OpenAI-compatible.

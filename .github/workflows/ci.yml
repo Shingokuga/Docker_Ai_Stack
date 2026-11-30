@@ -52,6 +52,11 @@ jobs:
       - name: Model dimensioning (vLLM)
         run: python3 scripts/test-vllm-models.py
 
+      # Le manifeste des fichiers de modeles deriveait de l amont : il manquait des shards ET les
+      # fichiers tokenizer (vLLM refusait alors de demarrer). On verifie qu il correspond a Hugging Face.
+      - name: Manifeste des modeles (fichiers et poids)
+        run: python3 scripts/refresh-model-manifest.py --check
+
       - name: Test du prompt des agents (bases de connaissances)
         run: python3 scripts/test-agents-prompt.py
 
