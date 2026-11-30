@@ -1,6 +1,7 @@
 # ============================================================
 # LiteLLM — passerelle OpenAI-compatible (monté en /app/config.yaml, lecture seule)
-# Modèles exposés : chat (llama-server), bge-m3 (embeddings RAG), bge-reranker-v2-m3 (rerank).
+# Modèles exposés : chat (llama-server ou vLLM), inkling (Inkling-2-Mini, vllm-inkling),
+# bge-m3 (embeddings RAG), bge-reranker-v2-m3 (rerank).
 # Les clés/secrets viennent de l'environnement du conteneur (os.environ/...), jamais en dur ici.
 # Callback Langfuse: LANGFUSE_HOST / LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY (voir docker-compose.yml).
 # ============================================================
@@ -13,6 +14,16 @@ model_list:
     litellm_params:
       model: openai/chat
       api_base: os.environ/LLM_API_BASE
+      api_key: none
+
+  # Inkling-2-Mini (service vllm-inkling, profil vllm-inkling). Tourne en alternance avec
+  # le modele principal : les deux ne tiennent pas en VRAM en meme temps (./stack llm inkling|qwen).
+  # Expose sous son propre nom pour qu Open WebUI puisse le selectionner explicitement.
+  # LLM_INKLING_API_BASE est ecrit dans le .env a l installation (http://vllm-inkling:8001/v1).
+  - model_name: inkling
+    litellm_params:
+      model: openai/inkling
+      api_base: os.environ/LLM_INKLING_API_BASE
       api_key: none
 
   # Embeddings multilingues BGE-M3 (1024 dims, llama.cpp) — passthrough OpenAI-compatible.
