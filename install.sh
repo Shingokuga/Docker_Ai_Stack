@@ -1016,8 +1016,14 @@ create_webui_agents() {
     # le GPU n'accelere pas l'indexation). 329 documents => environ 1 h.
     local nb_docs
     nb_docs=$(/usr/bin/find openwebui-agents -type f \( -name '*.md' -o -name '*.txt' \) 2>/dev/null | wc -l | tr -d ' ')
-    local minutes=$(( nb_docs * 11 / 60 + 1 ))
-    info "Indexation de ${nb_docs} documents dans Qdrant : comptez environ ${minutes} min (CPU, bge-embed n'utilise pas le GPU)."
+    # Mesure : 11 s/document sur 4 CPU. llama.cpp utilise tous les coeurs : l'indexation divise
+    # le temps avec le nombre de coeurs (plafonne a 32 pour ne pas surestimer).
+    local n_cpu
+    n_cpu=$(nproc 2>/dev/null || echo 4)
+    [ "$n_cpu" -lt 1 ] && n_cpu=1
+    [ "$n_cpu" -gt 32 ] && n_cpu=32
+    local minutes=$(( nb_docs * 11 * 4 / (n_cpu * 60) + 1 ))
+    info "Indexation de ${nb_docs} documents dans Qdrant : environ ${minutes} min sur ${n_cpu} core(s) (CPU, bge-embed n'utilise pas le GPU)."
     info "Pour ne pas attendre : Ctrl+C, puis ./stack agents quand vous voulez."
     # LiteLLM applique ses migrations au 1er demarrage (plusieurs minutes sur une machine chargee) :
     # on attend les services RAG avant la sonde, sinon les bases ne sont pas indexees.

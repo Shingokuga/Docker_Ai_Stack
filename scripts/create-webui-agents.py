@@ -214,6 +214,14 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
             info("outil absent, non attache : " + t + " (service inactif ?). ./stack outils puis ./stack agents l'ajoutera.")
     savoirs = [{"id": kb_ids[k], "name": kb_defs[k]["name"], "description": kb_defs[k]["description"], "type": "collection"}
                for k in agent.get("knowledge", []) if k in kb_ids]
+    # Un prompt qui cite une base non rattachee ordonne a l agent de chercher dans le vide
+    # (indexation sautee, embeddings indisponibles, install --no-knowledge). On le dit clairement.
+    absentes = [kb_defs[k]["name"] for k in agent.get("knowledge", []) if k not in kb_ids]
+    if absentes:
+        prompt += ("\n\n> **Bases de connaissances indisponibles dans cette instance** : "
+                   + ", ".join('« ' + n + ' »' for n in absentes)
+                   + ". Ne cherche pas dedans. Appuie-toi sur tes skills, sur les fichiers qui y sont joints "
+                   + "et sur la recherche web.")
     corps = {
         "id": agent["id"], "name": agent["name"], "base_model_id": agent["base_model"], "is_active": True,
         "params": {"system": prompt},
