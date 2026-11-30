@@ -141,16 +141,18 @@ def main():
         return 1
     api = WebUI(base, token)
 
+    # Open WebUI v0.13.5 : /api/v1/functions/ pour filters et actions,
+    # /api/v1/tools/ pour les tools
     def endpoint_for(t):
         typ = t.get("type", "tool")
-        if typ == "filter":
-            return "/api/v1/filters"
-        elif typ == "action":
-            return "/api/v1/actions"
+        if typ in ("filter", "action"):
+            return "/api/v1/functions"
         else:
             return "/api/v1/tools"
     
-    code, existants = api.call("GET", endpoint_for(manifest["tools"][0]) + "/")
+    # Utiliser le premier tool pour le GET initial
+    first_tool = next(t for t in manifest["tools"] if t.get("type", "tool") == "tool")
+    code, existants = api.call("GET", endpoint_for(first_tool) + "/")
     ids_existants = {t["id"] for t in (existants or [])} if code == 200 else set()
 
     info("Services actifs : " + ", ".join(sorted(s for s in active if not s.endswith("-init"))))
