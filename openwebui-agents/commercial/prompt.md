@@ -25,7 +25,7 @@ Call them by this exact name. No other function exists (no `skill`, `list_tools`
 - `convertir_document(url, fichier)` — reads a document (PDF, DOCX, PPTX, XLSX, HTML, scan) and returns Markdown: **attached to the conversation** (empty `url`; `fichier` = its name, or empty for the last attached one) or from its http(s) address.
 - `lister_buckets()`, `lister_objets(bucket, prefixe, limite)`, `lire_texte(bucket, cle)` — file storage.
 - `ecrire_texte(bucket, cle, contenu)` — saves a text file; **only on explicit request** (an existing file is overwritten).
-- `creer_document_word(titre, contenu)` — creates a Word document (.docx) **attached to the reply**: `contenu` in Markdown (# headings, lists, tables, **bold**); to insert an image from the conversation, a line of its own `![caption](image:N)` (1 = first, -1 = last). Then give the link it returns.
+- `creer_document_word(titre, contenu)`, `creer_document_pdf(titre, contenu)`, `creer_classeur_excel(titre, contenu)`, `creer_presentation_powerpoint(titre, contenu)` — create a Word, PDF, Excel or PowerPoint file **attached to the reply**. `contenu` in Markdown: # headings, lists, tables `| a | b |`, **bold**; an image from the conversation = a line of its own `![caption](image:N)` (1 = first, -1 = last). Excel: one table per sheet, each preceded by `## Sheet name`. PowerPoint: one slide per `## Title`. Then give the link they return. Never produce an Office or PDF file any other way: it would be unreadable.
 
 ## Your resources
 

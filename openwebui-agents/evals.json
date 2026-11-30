@@ -133,6 +133,60 @@
       "limite": 420
     },
     {
+      "id": "orch-excel",
+      "agent": "orchestrateur",
+      "message": "Fais-moi un fichier Excel avec les ventes : janvier 12 400 €, février 9 870 €, mars 15 200 €, et une colonne marge (18 %, 21 %, 19 %).",
+      "appels": [
+        "creer_classeur_excel"
+      ],
+      "interdits": [
+        "shed_create_file",
+        "shed_exec",
+        "creer_document_word"
+      ],
+      "max_appels": 1,
+      "contenu": [
+        "\\.xlsx"
+      ]
+    },
+    {
+      "id": "orch-powerpoint",
+      "agent": "orchestrateur",
+      "message": "Prépare une présentation PowerPoint de 3 diapositives sur les avantages d'une IA locale pour une PME.",
+      "appels": [
+        "creer_presentation_powerpoint"
+      ],
+      "interdits": [
+        "shed_create_file",
+        "shed_exec"
+      ],
+      "max_appels": 1,
+      "arguments": {
+        "creer_presentation_powerpoint": {
+          "contenu": "## "
+        }
+      },
+      "contenu": [
+        "\\.pptx"
+      ]
+    },
+    {
+      "id": "orch-pdf",
+      "agent": "orchestrateur",
+      "message": "Écris une fiche d'une page sur les bonnes pratiques de mots de passe et donne-la-moi en PDF.",
+      "appels": [
+        "creer_document_pdf"
+      ],
+      "interdits": [
+        "shed_create_file",
+        "shed_exec"
+      ],
+      "max_appels": 1,
+      "contenu": [
+        "\\.pdf"
+      ]
+    },
+    {
       "id": "orch-delegation",
       "agent": "orchestrateur",
       "message": "Délègue à l'agent juridique cette question et donne-moi sa réponse : quelles mentions obligatoires doit porter une facture entre professionnels en France ? Réponse courte.",

@@ -283,8 +283,8 @@
     {
       "id": "documents_office",
       "file": "documents_office.py",
-      "name": "Documents Office (Word)",
-      "description": "Crée un document Word (.docx) depuis du Markdown, avec les images de la conversation, et le joint à la réponse.",
+      "name": "Documents Office (Word, PDF, Excel, PowerPoint)",
+      "description": "Crée un document Word, PDF, Excel ou PowerPoint depuis du Markdown, avec les images de la conversation, et le joint à la réponse.",
       "requires": [
         "open-webui"
       ],
@@ -318,7 +318,8 @@
       "valves": {
         "network_mode": "disabled",
         "quota_per_user_mb": "1000",
-        "max_file_size_mb": "300"
+        "max_file_size_mb": "300",
+        "openwebui_api_url": "relative"
       },
       "smoke": {
         "method": "shed_exec",
@@ -326,7 +327,11 @@
           "zone": "storage",
           "cmd": "ls"
         }
-      }
+      },
+      "refresh": [
+        "openwebui_api_url"
+      ],
+      "_note": "openwebui_api_url=relative : liens /api/v1/files/<id>/content sans adresse (le defaut http://localhost:8080 est l'adresse interne du conteneur, injoignable depuis le navigateur)."
     },
     {
       "id": "visual_toolkit_v4",

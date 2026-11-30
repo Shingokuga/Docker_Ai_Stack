@@ -8453,6 +8453,8 @@ class Tools:
                 
                 # Build download URL (full URL with base from valve)
                 base_url = self.valves.openwebui_api_url.rstrip('/')
+                if base_url.lower() in ('relative', 'relatif', '/'):  # stack universelle : lien relatif, ouvert sur le serveur du navigateur
+                    base_url = ''
                 download_url = f"{base_url}/api/v1/files/{file_id}/content"
                 
                 # Markdown clickable link for easy copy-paste by LLM
@@ -8538,6 +8540,8 @@ class Tools:
             
             # Format file list
             base_url = self.valves.openwebui_api_url.rstrip('/')
+            if base_url.lower() in ('relative', 'relatif', '/'):  # stack universelle : lien relatif, ouvert sur le serveur du navigateur
+                base_url = ''
             file_list = []
             for f in files:
                 download_url = f"{base_url}/api/v1/files/{f.id}/content"

@@ -1,119 +1,433 @@
 """
-title: Documents Office (Word)
+title: Documents Office (Word, PDF, Excel, PowerPoint)
 author: Stack Universelle AI
-version: 1.0.0
-description: Cree un document Word (.docx) a partir d'un contenu Markdown (titres, listes, tableaux, gras, italique), avec les images de la conversation et leurs legendes, et le joint a la reponse pour telechargement.
-requirements: python-docx, pydantic
+version: 2.0.0
+description: Cree un document Word, PDF, Excel ou PowerPoint a partir d'un contenu Markdown (titres, listes, tableaux, gras, italique) avec les images de la conversation et leurs legendes, et le joint a la reponse pour telechargement.
+requirements: python-docx, python-pptx, openpyxl, fpdf2, pydantic
 """
 
 # Journal des versions
-# 1.0.0 : creer_document_word. Le fichier est enregistre dans les fichiers d'Open WebUI et attache a la
-#         reponse (evenement chat:message:files), comme une image generee : il reste dans la conversation.
-#         Les actions d'export (bouton Word sous un message) ne sont pas appelables par le modele : cet outil
-#         est la seule facon pour un agent de produire lui-meme un document Word.
+# 1.0.0 : creer_document_word.
+# 2.0.0 : creer_document_pdf, creer_classeur_excel, creer_presentation_powerpoint. Un seul decoupage du
+#         Markdown (blocs), quatre rendus. Les fichiers sont enregistres dans Open WebUI et attaches a la
+#         reponse (chat:message:files), comme une image generee. Fileshed ecrit du texte brut : un .docx ou
+#         un .pdf qu'il cree n'est pas un vrai document (illisible a l'ouverture).
 
 import asyncio
 import inspect
 import io
+import os
 import re
 from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+MIMES = {
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "pdf": "application/pdf",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+NOMS = {"docx": "Word", "pdf": "PDF", "xlsx": "Excel", "pptx": "PowerPoint"}
 RE_IMAGE = re.compile(r"^\s*!\[([^\]]*)\]\(\s*image\s*:\s*(-?\d+)\s*\)\s*$", re.I)
 RE_INLINE = re.compile(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)")
+POLICES = "/usr/share/fonts/truetype/dejavu"
 
 
-# ---------------------------------------------------------------- Markdown -> Word
-def _texte_riche(paragraphe, texte: str):
-    """Gras (**x**), italique (*x*) et code (`x`) dans un paragraphe."""
+# ---------------------------------------------------------------- Markdown -> blocs
+def _cellules(ligne: str) -> list:
+    return [c.strip() for c in ligne.strip().strip("|").split("|")]
+
+
+def blocs_markdown(contenu: str) -> list:
+    """[(type, ...)] : ("titre", niveau, texte), ("puce", texte), ("num", texte), ("citation", texte),
+    ("para", texte), ("table", entete, lignes), ("image", legende, n), ("separateur",)."""
+    lignes = (contenu or "").replace("\r\n", "\n").split("\n")
+    blocs, i = [], 0
+    while i < len(lignes):
+        ligne = lignes[i]
+        brut = ligne.strip()
+        m = RE_IMAGE.match(ligne)
+        if m:
+            blocs.append(("image", m.group(1).strip(), int(m.group(2))))
+        elif brut.startswith("|") and i + 1 < len(lignes) and re.match(r"^\s*\|?\s*:?-{3,}", lignes[i + 1]):
+            entete, corps, i = _cellules(ligne), [], i + 2
+            while i < len(lignes) and lignes[i].strip().startswith("|"):
+                rang = _cellules(lignes[i])
+                corps.append((rang + [""] * len(entete))[: len(entete)])
+                i += 1
+            blocs.append(("table", entete, corps))
+            continue
+        elif re.match(r"^#{1,6}\s+", brut):
+            m = re.match(r"^(#{1,6})\s+(.*)$", brut)
+            blocs.append(("titre", len(m.group(1)), m.group(2).strip()))
+        elif re.match(r"^[-*+]\s+", brut):
+            blocs.append(("puce", re.sub(r"^[-*+]\s+", "", brut)))
+        elif re.match(r"^\d+[.)]\s+", brut):
+            blocs.append(("num", re.sub(r"^\d+[.)]\s+", "", brut)))
+        elif brut.startswith(">"):
+            blocs.append(("citation", brut.lstrip("> ")))
+        elif brut in ("---", "***", "___"):
+            blocs.append(("separateur",))
+        elif brut:
+            blocs.append(("para", brut))
+        i += 1
+    return blocs
+
+
+def texte_brut(t: str) -> str:
+    return re.sub(r"\*\*([^*]+)\*\*|\*([^*]+)\*|`([^`]+)`", lambda m: m.group(1) or m.group(2) or m.group(3), t or "")
+
+
+def _image(images, n):
+    idx = n - 1 if n > 0 else len(images) + n
+    return images[idx] if 0 <= idx < len(images) else None
+
+
+def _absente(n, images):
+    return "image " + str(n) + " absente (" + str(len(images)) + " image(s) dans la conversation)"
+
+
+# ---------------------------------------------------------------- Word
+def _runs_docx(paragraphe, texte: str):
     for morceau in RE_INLINE.split(texte):
         if not morceau:
             continue
         if morceau.startswith("**") and morceau.endswith("**") and len(morceau) > 4:
             paragraphe.add_run(morceau[2:-2]).bold = True
         elif morceau.startswith("`") and morceau.endswith("`") and len(morceau) > 2:
-            r = paragraphe.add_run(morceau[1:-1])
-            r.font.name = "Consolas"
+            paragraphe.add_run(morceau[1:-1]).font.name = "Consolas"
         elif morceau.startswith("*") and morceau.endswith("*") and len(morceau) > 2:
             paragraphe.add_run(morceau[1:-1]).italic = True
         else:
             paragraphe.add_run(morceau)
 
 
-def _cellules(ligne: str) -> list:
-    return [c.strip() for c in ligne.strip().strip("|").split("|")]
-
-
-def construire_docx(titre: str, contenu: str, images: list) -> tuple:
-    """images : [(nom, octets)] dans l'ordre de la conversation. Renvoie (octets du .docx, nb images inserees, avertissements)."""
+def rendu_docx(titre, blocs, images):
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Inches
 
-    doc = Document()
+    doc, n_img, avert = Document(), 0, []
     if titre:
         doc.add_heading(titre, level=0)
-    lignes = (contenu or "").replace("\r\n", "\n").split("\n")
-    inserees, avertissements, i = 0, [], 0
-    while i < len(lignes):
-        ligne = lignes[i]
-        brut = ligne.strip()
-        m = RE_IMAGE.match(ligne)
-        if m:
-            legende, n = m.group(1).strip(), int(m.group(2))
-            idx = n - 1 if n > 0 else len(images) + n
-            if 0 <= idx < len(images):
-                try:
-                    doc.add_picture(io.BytesIO(images[idx][1]), width=Inches(6))
-                    doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    if legende:
-                        p = doc.add_paragraph(legende, style="Caption")
-                        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                    inserees += 1
-                except Exception as e:
-                    avertissements.append("image " + str(n) + " illisible (" + type(e).__name__ + ")")
-            else:
-                avertissements.append("image " + str(n) + " absente (" + str(len(images)) + " image(s) dans la conversation)")
-            i += 1
-            continue
-        if brut.startswith("|") and i + 1 < len(lignes) and re.match(r"^\s*\|?\s*:?-{3,}", lignes[i + 1]):
-            entete = _cellules(ligne)
-            corps, i = [], i + 2
-            while i < len(lignes) and lignes[i].strip().startswith("|"):
-                corps.append(_cellules(lignes[i]))
-                i += 1
-            table = doc.add_table(rows=1 + len(corps), cols=len(entete))
+    for b in blocs:
+        if b[0] == "titre":
+            doc.add_heading(b[2], level=min(b[1], 4))
+        elif b[0] == "puce":
+            _runs_docx(doc.add_paragraph(style="List Bullet"), b[1])
+        elif b[0] == "num":
+            _runs_docx(doc.add_paragraph(style="List Number"), b[1])
+        elif b[0] == "citation":
+            _runs_docx(doc.add_paragraph(style="Quote"), b[1])
+        elif b[0] == "para":
+            _runs_docx(doc.add_paragraph(), b[1])
+        elif b[0] == "separateur":
+            doc.add_paragraph("")
+        elif b[0] == "table":
+            table = doc.add_table(rows=1 + len(b[2]), cols=len(b[1]))
             table.style = "Table Grid"
-            for c, t in enumerate(entete):
+            for c, t in enumerate(b[1]):
                 cell = table.rows[0].cells[c]
                 cell.text = ""
-                cell.paragraphs[0].add_run(t.replace("**", "")).bold = True
-            for r, rang in enumerate(corps, 1):
-                for c in range(len(entete)):
+                cell.paragraphs[0].add_run(texte_brut(t)).bold = True
+            for r, rang in enumerate(b[2], 1):
+                for c, t in enumerate(rang):
                     cell = table.rows[r].cells[c]
                     cell.text = ""
-                    _texte_riche(cell.paragraphs[0], rang[c] if c < len(rang) else "")
+                    _runs_docx(cell.paragraphs[0], t)
             doc.add_paragraph("")
-            continue
-        titre_md = re.match(r"^(#{1,6})\s+(.*)$", brut)
-        if titre_md:
-            doc.add_heading(titre_md.group(2).strip(), level=min(len(titre_md.group(1)), 4))
-        elif re.match(r"^[-*+]\s+", brut):
-            _texte_riche(doc.add_paragraph(style="List Bullet"), re.sub(r"^[-*+]\s+", "", brut))
-        elif re.match(r"^\d+[.)]\s+", brut):
-            _texte_riche(doc.add_paragraph(style="List Number"), re.sub(r"^\d+[.)]\s+", "", brut))
-        elif brut.startswith(">"):
-            _texte_riche(doc.add_paragraph(style="Quote"), brut.lstrip("> "))
-        elif brut in ("---", "***", "___"):
-            doc.add_paragraph("")
-        elif brut:
-            _texte_riche(doc.add_paragraph(), brut)
-        i += 1
+        elif b[0] == "image":
+            img = _image(images, b[2])
+            if not img:
+                avert.append(_absente(b[2], images))
+                continue
+            try:
+                doc.add_picture(io.BytesIO(img[1]), width=Inches(6))
+                doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                if b[1]:
+                    doc.add_paragraph(b[1], style="Caption").alignment = WD_ALIGN_PARAGRAPH.CENTER
+                n_img += 1
+            except Exception as e:
+                avert.append("image " + str(b[2]) + " illisible (" + type(e).__name__ + ")")
     sortie = io.BytesIO()
     doc.save(sortie)
-    return sortie.getvalue(), inserees, avertissements
+    return sortie.getvalue(), n_img, avert
+
+
+# ---------------------------------------------------------------- PDF
+def rendu_pdf(titre, blocs, images):
+    from fpdf import FPDF
+
+    pdf = FPDF(format="A4")
+    pdf.set_auto_page_break(True, margin=18)
+    pdf.set_margins(18, 18, 18)
+    unicode_ok = os.path.isfile(os.path.join(POLICES, "DejaVuSans.ttf"))
+    if unicode_ok:
+        for style, f in (("", "DejaVuSans.ttf"), ("B", "DejaVuSans-Bold.ttf"), ("I", "DejaVuSans-Oblique.ttf"),
+                         ("BI", "DejaVuSans-BoldOblique.ttf")):
+            chemin = os.path.join(POLICES, f)
+            pdf.add_font("Doc", style, chemin if os.path.isfile(chemin) else os.path.join(POLICES, "DejaVuSans.ttf"))
+        police = "Doc"
+    else:
+        police = "Helvetica"
+
+    def propre(t):
+        t = t or ""
+        if unicode_ok:
+            return t
+        for a, b in (("’", "'"), ("‘", "'"), ("“", '"'), ("”", '"'), ("—", "-"), ("–", "-"), ("œ", "oe"), ("…", "...")):
+            t = t.replace(a, b)
+        return t.encode("latin-1", "replace").decode("latin-1")
+
+    def md(t):
+        # fpdf2 : **gras**, __italique__ ; le Markdown usuel *italique* est converti
+        return propre(re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"__\1__", re.sub(r"`([^`]+)`", r"\1", t)))
+
+    pdf.add_page()
+    n_img, avert, numero = 0, [], 0
+    if titre:
+        pdf.set_font(police, "B", 20)
+        pdf.multi_cell(0, 10, propre(titre), new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(4)
+    for b in blocs:
+        numero = numero + 1 if b[0] == "num" else 0
+        if b[0] == "titre":
+            pdf.ln(3)
+            pdf.set_font(police, "B", {1: 17, 2: 15, 3: 13}.get(b[1], 12))
+            pdf.multi_cell(0, 8, propre(texte_brut(b[2])), new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(1)
+        elif b[0] in ("para", "citation"):
+            pdf.set_font(police, "I" if b[0] == "citation" else "", 11)
+            pdf.multi_cell(0, 6, md(b[1]), markdown=True, new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(2)
+        elif b[0] in ("puce", "num"):
+            pdf.set_font(police, "", 11)
+            pdf.set_x(pdf.l_margin + 4)
+            prefixe = ("• " if unicode_ok else "- ") if b[0] == "puce" else str(numero) + ". "
+            pdf.multi_cell(pdf.epw - 4, 6, prefixe + md(b[1]), markdown=True, new_x="LMARGIN", new_y="NEXT")
+        elif b[0] == "separateur":
+            pdf.ln(4)
+        elif b[0] == "table":
+            pdf.set_font(police, "", 10)
+            with pdf.table(text_align="LEFT", line_height=6) as t:
+                r = t.row()
+                for c in b[1]:
+                    r.cell(propre(texte_brut(c)))
+                for rang in b[2]:
+                    r = t.row()
+                    for c in rang:
+                        r.cell(propre(texte_brut(c)))
+            pdf.ln(3)
+        elif b[0] == "image":
+            img = _image(images, b[2])
+            if not img:
+                avert.append(_absente(b[2], images))
+                continue
+            try:
+                largeur = pdf.epw * 0.85
+                pdf.image(io.BytesIO(img[1]), x=pdf.l_margin + (pdf.epw - largeur) / 2, w=largeur)
+                if b[1]:
+                    pdf.set_font(police, "I", 9)
+                    pdf.multi_cell(0, 5, propre(b[1]), align="C", new_x="LMARGIN", new_y="NEXT")
+                pdf.ln(3)
+                n_img += 1
+            except Exception as e:
+                avert.append("image " + str(b[2]) + " illisible (" + type(e).__name__ + ")")
+    return bytes(pdf.output()), n_img, avert
+
+
+# ---------------------------------------------------------------- Excel
+def _valeur(t: str):
+    """Texte -> nombre quand c'est un nombre (« 12 400 », « 12,5 », « 45 % », « 1 200 € »)."""
+    s = texte_brut(t).strip()
+    brut = re.sub(r"[\s  ]", "", s)
+    pourcent = brut.endswith("%")
+    brut = brut.rstrip("%").rstrip("€$").replace(",", ".")
+    if re.fullmatch(r"-?\d+(\.\d+)?", brut):
+        v = float(brut)
+        v = int(v) if v.is_integer() and not pourcent else v
+        return (v / 100, "0%") if pourcent else (v, None)
+    return s, None
+
+
+def rendu_xlsx(titre, blocs, images):
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    wb.remove(wb.active)
+    avert, n_img, dernier_titre, utilises = [], 0, None, set()
+
+    def nom_feuille(base):
+        base = re.sub(r"[\[\]:*?/\\]", "", base or "Feuille")[:28] or "Feuille"
+        nom, k = base, 2
+        while nom.lower() in utilises:
+            nom, k = base[:25] + " " + str(k), k + 1
+        utilises.add(nom.lower())
+        return nom
+
+    tables = [b for b in blocs if b[0] == "table"]
+    if not tables:  # pas de tableau : le texte ligne par ligne dans une feuille
+        ws = wb.create_sheet(nom_feuille(titre or "Document"))
+        for b in blocs:
+            if b[0] in ("titre", "para", "puce", "num", "citation"):
+                ws.append([texte_brut(b[-1])])
+                if b[0] == "titre":
+                    ws.cell(ws.max_row, 1).font = Font(bold=True, size=13)
+        ws.column_dimensions["A"].width = 100
+        avert.append("aucun tableau Markdown dans le contenu : le texte est mis ligne par ligne")
+    for b in blocs:
+        if b[0] == "titre":
+            dernier_titre = texte_brut(b[2])
+        elif b[0] == "table":
+            ws = wb.create_sheet(nom_feuille(dernier_titre or ("Tableau " + str(len(wb.sheetnames) + 1))))
+            dernier_titre = None
+            ws.append([texte_brut(c) for c in b[1]])
+            for c in ws[1]:
+                c.font = Font(bold=True, color="FFFFFF")
+                c.fill = PatternFill("solid", fgColor="1F4E79")
+                c.alignment = Alignment(vertical="center", wrap_text=True)
+            for rang in b[2]:
+                ws.append([_valeur(c)[0] for c in rang])
+                for k, c in enumerate(rang, 1):
+                    fmt = _valeur(c)[1]
+                    if fmt:
+                        ws.cell(ws.max_row, k).number_format = fmt
+            for k, col in enumerate(b[1], 1):
+                longueur = max([len(texte_brut(col))] + [len(str(texte_brut(r[k - 1]))) for r in b[2]])
+                ws.column_dimensions[get_column_letter(k)].width = min(max(10, longueur + 2), 60)
+            ws.freeze_panes = "A2"
+            ws.auto_filter.ref = ws.dimensions
+        elif b[0] == "image":
+            img = _image(images, b[2])
+            if not img:
+                avert.append(_absente(b[2], images))
+                continue
+            try:
+                from openpyxl.drawing.image import Image as XlImage
+                ws = wb[wb.sheetnames[-1]] if wb.sheetnames else wb.create_sheet(nom_feuille("Images"))
+                xi = XlImage(io.BytesIO(img[1]))
+                ratio = 480 / max(xi.width, 1)
+                xi.width, xi.height = int(xi.width * ratio), int(xi.height * ratio)
+                ws.add_image(xi, "A" + str(ws.max_row + 2))
+                if b[1]:
+                    ws.cell(ws.max_row + 2 + int(xi.height / 20), 1, b[1]).font = Font(italic=True)
+                n_img += 1
+            except Exception as e:
+                avert.append("image " + str(b[2]) + " non inseree (" + type(e).__name__ + ")")
+    if titre:
+        wb.properties.title = titre
+    sortie = io.BytesIO()
+    wb.save(sortie)
+    return sortie.getvalue(), n_img, avert
+
+
+# ---------------------------------------------------------------- PowerPoint
+def rendu_pptx(titre, blocs, images):
+    from pptx import Presentation
+    from pptx.util import Inches, Pt
+
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+    n_img, avert = 0, []
+    # diapositives : une par titre de niveau 1 ou 2 ; ce qui precede le premier titre va sur la couverture
+    diapos, courante, couverture = [], None, []
+    for b in blocs:
+        if b[0] == "titre" and b[1] <= 2:
+            courante = {"titre": texte_brut(b[2]), "blocs": []}
+            diapos.append(courante)
+        elif courante is None:
+            couverture.append(b)
+        else:
+            courante["blocs"].append(b)
+
+    s = prs.slides.add_slide(prs.slide_layouts[0])
+    s.shapes.title.text = titre or "Presentation"
+    sous = " ".join(texte_brut(b[-1]) for b in couverture if b[0] in ("para", "citation"))
+    if len(s.placeholders) > 1:
+        s.placeholders[1].text = sous or datetime.now().strftime("%d/%m/%Y")
+
+    def ecrire(tf, blocs_texte):
+        tf.clear()
+        tf.word_wrap = True
+        premier, numero = True, 0
+        for b in blocs_texte:
+            p = tf.paragraphs[0] if premier else tf.add_paragraph()
+            premier = False
+            niveau = 1 if b[0] == "titre" else 0
+            texte = b[-1] if b[0] != "titre" else b[2]
+            numero = numero + 1 if b[0] == "num" else 0
+            if b[0] == "num":
+                texte = str(numero) + ". " + texte
+            for morceau in RE_INLINE.split(texte):
+                if not morceau:
+                    continue
+                r = p.add_run()
+                r.text = texte_brut(morceau)
+                r.font.bold = morceau.startswith("**") or b[0] == "titre"
+                r.font.italic = (morceau.startswith("*") and not morceau.startswith("**")) or b[0] == "citation"
+                r.font.size = Pt(20 if niveau == 0 else 18)
+            p.level = niveau
+
+    for d in diapos:
+        textes = [b for b in d["blocs"] if b[0] in ("para", "puce", "num", "citation", "titre")]
+        tables = [b for b in d["blocs"] if b[0] == "table"]
+        imgs = [b for b in d["blocs"] if b[0] == "image"]
+        s = prs.slides.add_slide(prs.slide_layouts[5])  # titre seul : on place le contenu nous-memes
+        s.shapes.title.text = d["titre"]
+        gauche, haut, largeur, hauteur = Inches(0.6), Inches(1.6), Inches(12.1), Inches(5.4)
+        if imgs and (textes or tables):
+            largeur = Inches(6.2)
+        if textes:
+            boite = s.shapes.add_textbox(gauche, haut, largeur, hauteur if not tables else Inches(2.2))
+            ecrire(boite.text_frame, textes)
+        if tables:
+            t = tables[0]
+            y = haut + (Inches(2.4) if textes else 0)
+            forme = s.shapes.add_table(1 + len(t[2]), len(t[1]), gauche, y, largeur, Inches(0.4) * (1 + len(t[2])))
+            for c, txt in enumerate(t[1]):
+                forme.table.cell(0, c).text = texte_brut(txt)
+            for r, rang in enumerate(t[2], 1):
+                for c, txt in enumerate(rang):
+                    cell = forme.table.cell(r, c)
+                    cell.text = texte_brut(txt)
+                    for run in cell.text_frame.paragraphs[0].runs:
+                        run.font.size = Pt(14)
+            if len(tables) > 1:
+                avert.append("diapositive « " + d["titre"] + " » : un seul tableau par diapositive, les autres sont ignores")
+        if imgs:
+            b = imgs[0]
+            img = _image(images, b[2])
+            if not img:
+                avert.append(_absente(b[2], images))
+            else:
+                try:
+                    x = Inches(7.0) if (textes or tables) else Inches(2.2)
+                    l = Inches(5.8) if (textes or tables) else Inches(8.9)
+                    pic = s.shapes.add_picture(io.BytesIO(img[1]), x, haut, width=l)
+                    if pic.height > Inches(5.0):  # garder la place de la legende
+                        ratio = Inches(5.0) / pic.height
+                        pic.height, pic.width = Inches(5.0), int(pic.width * ratio)
+                    if b[1]:
+                        leg = s.shapes.add_textbox(x, haut + pic.height + Inches(0.1), l, Inches(0.5))
+                        leg.text_frame.text = b[1]
+                        for run in leg.text_frame.paragraphs[0].runs:
+                            run.font.size, run.font.italic = Pt(14), True
+                    n_img += 1
+                except Exception as e:
+                    avert.append("image " + str(b[2]) + " illisible (" + type(e).__name__ + ")")
+            if len(imgs) > 1:
+                avert.append("diapositive « " + d["titre"] + " » : une seule image par diapositive, les autres sont ignorees")
+    if not diapos:
+        avert.append("aucun titre ## dans le contenu : seule la couverture a ete creee (une diapositive par titre ##)")
+    sortie = io.BytesIO()
+    prs.save(sortie)
+    return sortie.getvalue(), n_img, avert
+
+
+RENDUS = {"docx": rendu_docx, "pdf": rendu_pdf, "xlsx": rendu_xlsx, "pptx": rendu_pptx}
 
 
 # ---------------------------------------------------------------- Open WebUI
@@ -144,10 +458,9 @@ async def images_de_la_conversation(chat_id: str) -> list:
         for f in m.get("files") or []:
             if not isinstance(f, dict):
                 continue
-            type_f = f.get("type") or ""
-            ct = str(f.get("content_type") or (f.get("file") or {}).get("meta", {}).get("content_type") or "")
+            ct = str(f.get("content_type") or ((f.get("file") or {}).get("meta") or {}).get("content_type") or "")
             fid = _id_fichier(f)
-            if fid and fid not in vus and (type_f == "image" or ct.startswith("image/")):
+            if fid and fid not in vus and (f.get("type") == "image" or ct.startswith("image/")):
                 vus.add(fid)
                 ids.append(fid)
     images = []
@@ -187,9 +500,14 @@ async def joindre_fichier(request, user: dict, octets: bytes, nom: str, mime: st
     return entree
 
 
-def _nom_fichier(titre: str) -> str:
+def _nom_fichier(titre: str, ext: str) -> str:
     base = re.sub(r"[^\w\- ]+", "", titre or "document", flags=re.U).strip().replace(" ", "-")[:60] or "document"
-    return base + "-" + datetime.now().strftime("%Y%m%d-%H%M") + ".docx"
+    return base + "-" + datetime.now().strftime("%Y%m%d-%H%M") + "." + ext
+
+
+def construire_docx(titre: str, contenu: str, images: list) -> tuple:
+    """Compatibilite 1.0 (tests) : Word a partir du Markdown."""
+    return rendu_docx(titre, blocs_markdown(contenu), images)
 
 
 class Tools:
@@ -199,53 +517,95 @@ class Tools:
     def __init__(self):
         self.valves = self.Valves()
 
-    async def creer_document_word(
-        self,
-        titre: str,
-        contenu: str,
-        __request__=None,
-        __user__: dict = None,
-        __chat_id__: str = None,
-        __message_id__: str = None,
-        __metadata__: dict = None,
-        __event_emitter__=None,
-    ) -> str:
+    async def _creer(self, ext, titre, contenu, request, user, chat_id, message_id, metadata, emetteur) -> str:
+        meta = metadata or {}
+        chat_id = chat_id or meta.get("chat_id")
+        message_id = message_id or meta.get("message_id")
+        if emetteur:
+            await emetteur({"type": "status", "data": {"description": "Creation du fichier " + NOMS[ext] + "...", "done": False}})
+        try:
+            blocs = blocs_markdown(contenu)
+            images = []
+            if any(b[0] == "image" for b in blocs):
+                if not chat_id:
+                    return "Impossible d'inserer des images : pas de conversation enregistree. Enleve les lignes ![...](image:N)."
+                images = (await images_de_la_conversation(chat_id))[: self.valves.MAX_IMAGES]
+            octets, n_images, avert = await asyncio.to_thread(RENDUS[ext], titre, blocs, images)
+            if request is None or not user:
+                return "Fichier construit mais impossible de le joindre (contexte Open WebUI absent)."
+            nom = _nom_fichier(titre, ext)
+            entree = await joindre_fichier(request, user, octets, nom, MIMES[ext], chat_id, message_id, emetteur)
+        except ImportError as e:
+            return ("Bibliotheque manquante pour le format " + NOMS[ext] + " (" + str(e) + "). Dis a l'utilisateur que "
+                    "l'administrateur doit reinstaller l'outil Documents Office (./stack openwebui).")
+        except Exception as e:
+            if emetteur:
+                await emetteur({"type": "status", "data": {"description": "Echec", "done": True}})
+            return "Erreur pendant la creation du fichier " + NOMS[ext] + " (" + type(e).__name__ + " : " + str(e)[:300] + "). Dis-le tel quel a l'utilisateur."
+        if emetteur:
+            await emetteur({"type": "status", "data": {"description": "Fichier " + NOMS[ext] + " pret", "done": True}})
+        reponse = ("Le fichier " + NOMS[ext] + " est joint a ta reponse (« " + nom + " », " + str(n_images) + " image(s) inseree(s)). "
+                   "Donne a l'utilisateur ce lien de telechargement : [" + nom + "](" + entree["url"] + ") "
+                   "et resume en une ou deux phrases ce qu'il contient.")
+        if avert:
+            reponse += " Signale aussi : " + " ; ".join(avert) + "."
+        return reponse
+
+    async def creer_document_word(self, titre: str, contenu: str, __request__=None, __user__: dict = None,
+                                  __chat_id__: str = None, __message_id__: str = None, __metadata__: dict = None,
+                                  __event_emitter__=None) -> str:
         """
-        Cree un document Word (.docx) et le joint a la reponse pour que l'utilisateur le telecharge. A utiliser
-        des que l'utilisateur demande un document Word, un .docx, un rapport ou un compte rendu « en Word ».
-        Le contenu s'ecrit en Markdown : # titres, listes (- ou 1.), tableaux | a | b |, **gras**, *italique*.
-        Pour inserer une image de la conversation (generee ou jointe), une ligne seule : ![legende](image:N)
-        avec N = numero de l'image dans la conversation (1 = la premiere, -1 = la derniere, -2 = l'avant-derniere).
+        Cree un document Word (.docx) et le joint a la reponse pour telechargement. A utiliser des que
+        l'utilisateur demande un document Word, un .docx, un rapport ou un compte rendu « en Word ».
+        Contenu en Markdown : # titres, listes (- ou 1.), tableaux | a | b |, **gras**, *italique*.
+        Image de la conversation : une ligne seule ![legende](image:N), N = 1 la premiere, -1 la derniere.
 
         :param titre: Le titre du document (aussi utilise pour le nom du fichier).
         :param contenu: Le corps du document en Markdown, images comprises avec ![legende](image:N).
         :return: Le nom et le lien du fichier joint, ou un message d'erreur.
         """
-        meta = __metadata__ or {}
-        chat_id = __chat_id__ or meta.get("chat_id")
-        message_id = __message_id__ or meta.get("message_id")
-        if __event_emitter__:
-            await __event_emitter__({"type": "status", "data": {"description": "Creation du document Word...", "done": False}})
-        try:
-            images = []
-            if RE_IMAGE.search(contenu or "") or re.search(r"\(\s*image\s*:", contenu or "", re.I):
-                if not chat_id:
-                    return "Impossible d'inserer des images : pas de conversation enregistree. Enleve les lignes ![...](image:N)."
-                images = (await images_de_la_conversation(chat_id))[: self.valves.MAX_IMAGES]
-            octets, n_images, avertissements = await asyncio.to_thread(construire_docx, titre, contenu, images)
-            if __request__ is None or not __user__:
-                return "Document construit mais impossible de le joindre (contexte Open WebUI absent)."
-            nom = _nom_fichier(titre)
-            entree = await joindre_fichier(__request__, __user__, octets, nom, MIME_DOCX, chat_id, message_id, __event_emitter__)
-        except Exception as e:
-            if __event_emitter__:
-                await __event_emitter__({"type": "status", "data": {"description": "Echec", "done": True}})
-            return "Erreur dans creer_document_word (" + type(e).__name__ + " : " + str(e)[:300] + "). Dis-le tel quel a l'utilisateur."
-        if __event_emitter__:
-            await __event_emitter__({"type": "status", "data": {"description": "Document Word pret", "done": True}})
-        reponse = ("Le document Word est joint a ta reponse (fichier « " + nom + " », " + str(n_images) + " image(s) inseree(s)). "
-                   "Donne a l'utilisateur ce lien de telechargement : [" + nom + "](" + entree["url"] + ") "
-                   "et resume en une ou deux phrases ce que contient le document.")
-        if avertissements:
-            reponse += " Signale aussi : " + " ; ".join(avertissements) + "."
-        return reponse
+        return await self._creer("docx", titre, contenu, __request__, __user__, __chat_id__, __message_id__, __metadata__, __event_emitter__)
+
+    async def creer_document_pdf(self, titre: str, contenu: str, __request__=None, __user__: dict = None,
+                                 __chat_id__: str = None, __message_id__: str = None, __metadata__: dict = None,
+                                 __event_emitter__=None) -> str:
+        """
+        Cree un document PDF et le joint a la reponse pour telechargement. A utiliser des que l'utilisateur
+        demande un PDF (rapport, fiche, compte rendu, devis « en PDF »). Meme contenu Markdown que pour Word :
+        # titres, listes, tableaux | a | b |, **gras**, *italique*, et ![legende](image:N) pour une image de la conversation.
+
+        :param titre: Le titre du document (aussi utilise pour le nom du fichier).
+        :param contenu: Le corps du document en Markdown, images comprises avec ![legende](image:N).
+        :return: Le nom et le lien du fichier joint, ou un message d'erreur.
+        """
+        return await self._creer("pdf", titre, contenu, __request__, __user__, __chat_id__, __message_id__, __metadata__, __event_emitter__)
+
+    async def creer_classeur_excel(self, titre: str, contenu: str, __request__=None, __user__: dict = None,
+                                   __chat_id__: str = None, __message_id__: str = None, __metadata__: dict = None,
+                                   __event_emitter__=None) -> str:
+        """
+        Cree un classeur Excel (.xlsx) et le joint a la reponse pour telechargement. A utiliser des que
+        l'utilisateur demande un Excel, un tableur, un .xlsx ou un tableau « a ouvrir dans Excel ».
+        Chaque tableau Markdown | a | b | devient une feuille, nommee d'apres le titre ## qui le precede ;
+        les nombres (12 400, 12,5, 45 %) deviennent de vrais nombres.
+
+        :param titre: Le titre du classeur (aussi utilise pour le nom du fichier).
+        :param contenu: Un ou plusieurs tableaux Markdown, chacun precede d'un titre ## (nom de la feuille).
+        :return: Le nom et le lien du fichier joint, ou un message d'erreur.
+        """
+        return await self._creer("xlsx", titre, contenu, __request__, __user__, __chat_id__, __message_id__, __metadata__, __event_emitter__)
+
+    async def creer_presentation_powerpoint(self, titre: str, contenu: str, __request__=None, __user__: dict = None,
+                                            __chat_id__: str = None, __message_id__: str = None,
+                                            __metadata__: dict = None, __event_emitter__=None) -> str:
+        """
+        Cree une presentation PowerPoint (.pptx, 16:9) et la joint a la reponse pour telechargement. A utiliser
+        des que l'utilisateur demande un PowerPoint, des slides, des diapositives ou une presentation.
+        Une diapositive par titre ## ; dessous : puces (- ou 1.), un paragraphe, un tableau | a | b |, et une
+        image de la conversation ![legende](image:N). Le texte avant le premier ## va sur la couverture.
+
+        :param titre: Le titre de la presentation (couverture et nom du fichier).
+        :param contenu: Les diapositives en Markdown : ## Titre de la diapositive, puis son contenu.
+        :return: Le nom et le lien du fichier joint, ou un message d'erreur.
+        """
+        return await self._creer("pptx", titre, contenu, __request__, __user__, __chat_id__, __message_id__, __metadata__, __event_emitter__)
