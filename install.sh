@@ -348,7 +348,8 @@ ask_config() {
     local env_compose_profiles
     env_compose_profiles=$(get_env COMPOSE_PROFILES)
     local comfyui_hint="non"
-    if [ "$env_compose_profiles" = "comfyui" ]; then
+    # Jeton exact : COMPOSE_PROFILES=vllm,comfyui doit aussi compter comme ComfyUI actif.
+    if [[ ",$env_compose_profiles," == *,comfyui,* ]]; then
         comfyui_hint="oui"
     fi
     if [ $YES_MODE -eq 1 ]; then
@@ -357,7 +358,7 @@ ask_config() {
         elif [ "${ENABLE_COMFYUI:-}" = "0" ] || [ "${ENABLE_COMFYUI:-}" = "false" ]; then
             COMFYUI_ENABLED=0
         else
-            if [ "$env_compose_profiles" = "comfyui" ]; then
+            if [[ ",$env_compose_profiles," == *,comfyui,* ]]; then
                 COMFYUI_ENABLED=1
             else
                 COMFYUI_ENABLED=0

@@ -23,7 +23,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vllm_models import MODELS, choisir, vram_requise_go
+from vllm_models import MODELS, choisir, vram_requise_go, part_vllm, compatible
 
 
 def arch_machine():
@@ -333,7 +333,18 @@ def main():
 
     info("VRAM : %.1f Go, ComfyUI %s" % (vram, "actif" if comfyui else "absent"))
     arch = arch_machine()
-    repo, ctx, part = choisir(vram, args.ctx, args.seqs, comfyui, arch=arch)
+    # Un modele deja configure dans .env est conserve s il tient : une reinstallation ne doit
+    # jamais changer de modele, de profil ni de part VRAM sans que l utilisateur le demande.
+    repo = ctx = part = None
+    conserve = lire_env("VLLM_MODEL_DIR", "").strip()
+    repo_conserve = next((r for r, m in MODELS.items() if m["dir"] == conserve), None)
+    if repo_conserve and not args.all and compatible(repo_conserve, arch):
+        p = part_vllm(repo_conserve, comfyui)
+        if vram_requise_go(repo_conserve, args.ctx, args.seqs) <= vram * p:
+            repo, ctx, part = repo_conserve, args.ctx, p
+            info("Modele deja choisi dans .env conserve : %s" % conserve)
+    if repo is None:
+        repo, ctx, part = choisir(vram, args.ctx, args.seqs, comfyui, arch=arch)
     info("Architecture : %s" % arch)
     if not repo:
         err("Aucun modele ne tient sur %.1f Go de VRAM%s." % (vram, " (ComfyUI actif : vLLM n a que 60 %)" if comfyui else ""))
