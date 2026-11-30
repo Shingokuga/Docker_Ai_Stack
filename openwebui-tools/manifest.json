@@ -21,6 +21,22 @@
       }
     },
     {
+      "id": "auto_memory",
+      "file": "auto_memory.py",
+      "name": "Mémoire automatique (Auto Memory)",
+      "description": "Filtre qui extrait et stocke automatiquement les informations valables des conversations en Mémoires Open WebUI.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "openai_api_url": "http://litellm:4000/v1",
+        "model": "gpt-5-mini",
+        "api_key": "env:LITELLM_MASTER_KEY"
+      },
+      "smoke": null
+    },
+    {
       "id": "searxng_search",
       "file": "searxng_search.py",
       "name": "Recherche web (SearXNG)",
@@ -319,6 +335,105 @@
               "b": 2
             }
           ]
+        }
+      }
+    },
+    {
+      "id": "sub_agent",
+      "file": "sub_agent.py",
+      "name": "Sub Agent (orchestration)",
+      "description": "Délègue des tâches à des sous-agents autonomes dans un contexte isolé. Nécessite function calling natif.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "MAX_ITERATIONS": 50,
+        "APPROVE_AGENT_TOOL_CALLS_ONCE": false,
+        "ENABLE_CONTEXT_COMPACTION": true
+      },
+      "smoke": {
+        "method": "run_sub_agent",
+        "args": {
+          "task": "List the current directory",
+          "description": "Test sub agent"
+        }
+      }
+    },
+    {
+      "id": "smart_mind_map",
+      "file": "smart_mind_map.py",
+      "name": "Smart Mind Map",
+      "description": "Analyse le texte et génère des mind maps interactives via Markmap.js.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "SHOW_STATUS": true,
+        "MODEL_ID": "",
+        "MIN_TEXT_LENGTH": 100,
+        "OUTPUT_MODE": "html"
+      },
+      "smoke": {
+        "method": "generate_mindmap",
+        "args": {
+          "text": "Test mind map with some content that is long enough to be processed."
+        }
+      }
+    },
+    {
+      "id": "smart_infographic",
+      "file": "smart_infographic.py",
+      "name": "Smart Infographic",
+      "description": "Générateur d'infographies IA basé sur AntV Infographic. 70+ modèles, matching automatique d'icônes.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "MODEL_ID": "",
+        "MIN_TEXT_LENGTH": 50,
+        "OUTPUT_MODE": "image"
+      },
+      "smoke": {
+        "method": "generate_infographic",
+        "args": {
+          "text": "Test infographic with some data points."
+        }
+      }
+    },
+    {
+      "id": "export_to_pdf",
+      "file": "export_to_pdf.py",
+      "name": "Export PDF",
+      "description": "Transforme un message assistant en PDF avec texte sélectionnable, mises en page brandées, support Mermaid.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {},
+      "smoke": {
+        "method": "export_pdf",
+        "args": {
+          "chat_id": "test",
+          "message_id": "test"
+        }
+      }
+    },
+    {
+      "id": "export_to_excel",
+      "file": "export_to_excel.py",
+      "name": "Export Excel",
+      "description": "Extrait les tableaux Markdown des messages et les exporte en fichiers Excel formatés.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "TITLE_SOURCE": "chat_title",
+        "MODEL_ID": "",
+        "SHOW_DEBUG_LOG": false
+      },
+      "smoke": {
+        "method": "export_excel",
+        "args": {
+          "chat_id": "test"
         }
       }
     }
