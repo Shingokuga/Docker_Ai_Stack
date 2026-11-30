@@ -88,16 +88,26 @@ def main():
     if os.path.isfile(graft_local):
         info('shard de graft deja present : ' + graft_local)
     else:
-        src = url(REPO_QAD, REPO_QAD_PR, GRAFT)
-        info('telechargement : ' + src)
+        # Deux sources possibles : la revision refs/pr/3 du depot, ou la branche main si
+        # NVIDIA y a integre le graft entre-temps. On tente les deux dans l ordre :
+        # Hugging Face peut nettoyer refs/pr/N une fois le PR fusionne.
+        sources = [url(REPO_QAD, REPO_QAD_PR, GRAFT), url(REPO_QAD, 'main', GRAFT)]
         if not appliquer:
+            for src in sources:
+                info('telechargement possible : ' + src)
             info('mode simulation : relancer avec --appliquer pour ecrire')
             return 0
         tmp = graft_local + '.part'
         # HuggingFace sert les gros fichiers via une redirection xet : urllib ne suit pas
         # cette redirection (HTTP 404 sur le corps), on passe par curl -L.
-        rc = subprocess.call(['curl', '-sL', '--fail', '-m', '1800', '-o', tmp, src])
-        if rc != 0:
+        telecharge = False
+        for src in sources:
+            info('telechargement : ' + src)
+            if subprocess.call(['curl', '-sL', '--fail', '-m', '1800', '-o', tmp, src]) == 0:
+                telecharge = True
+                break
+            info('  source indisponible, tentative suivante')
+        if not telecharge:
             print('  ERREUR : echec du telechargement du graft')
             return 1
         os.replace(tmp, graft_local)
