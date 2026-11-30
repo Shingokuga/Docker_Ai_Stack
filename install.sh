@@ -101,7 +101,77 @@ verify_prereqs() {
         warn "ffmpeg absent : HyperFrames et le montage vidéo ne fonctionneront pas. Installation manuelle : sudo apt install ffmpeg"
     fi
 
+    # Git (requis pour les mises à jour)
+    if ! command -v git >/dev/null 2>&1; then
+        info "git non trouvé. Installation automatique..."
+        if command -v apt-get >/dev/null 2>&1; then
+            $SUDO apt-get update -qq >/dev/null 2>&1 || true
+            $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git >/dev/null 2>&1 || true
+        fi
+        if command -v git >/dev/null 2>&1; then
+            ok "git installé : $(git --version 2>/dev/null | head -1)"
+        else
+            err "git non trouvé et l'installation automatique a échoué."
+            err "Installez git manuellement : sudo apt install git"
+            exit 1
+        fi
+    else
+        ok "git trouvé : $(git --version 2>/dev/null | head -1)"
+    fi
+
     ok "Prérequis vérifiés"
+}
+
+
+# -------------------------------------------------------
+# a2) Configuration du dépôt git (pour les mises à jour)
+# -------------------------------------------------------
+setup_git() {
+    info "Configuration du dépôt git..."
+
+    local repo_dir="$REPO_ROOT"
+    local git_dir="$repo_dir/.git"
+
+    # Vérifier si c'est déjà un dépôt git
+    if [ -d "$git_dir" ]; then
+        ok "Dépôt git existant détecté"
+        # Vérifier si un remote est configuré
+        if git remote list 2>/dev/null | grep -q origin; then
+            ok "Remote origin déjà configuré"
+            return 0
+        fi
+    fi
+
+    # Initialiser le dépôt si nécessaire
+    if [ ! -d "$git_dir" ]; then
+        info "Initialisation du dépôt git..."
+        git init -q "$repo_dir" 2>/dev/null || {
+            warn "Impossible d'initialiser le dépôt git"
+            return 1
+        }
+    fi
+
+    # Configurer le remote origin
+    local repo_url="https://github.com/Shingokuga/Docker_stack_universelle.git"
+    info "Configuration du remote origin : $repo_url"
+    git remote add origin "$repo_url" 2>/dev/null ||         git remote set-url origin "$repo_url"
+
+    # Vérifier si on peut se connecter
+    if git ls-remote --exit-code "$repo_url" HEAD >/dev/null 2>&1; then
+        ok "Connexion au dépôt GitHub réussie"
+    else
+        warn "Impossible de se connecter au dépôt GitHub (reseau ? token ?)"
+        warn "Les mises a jour via ./stack upgrade ne fonctionneront pas tant que la connexion n'est pas etablie."
+        warn "Vous pouvez : 1) verifier le reseau 2) configurer un token GitHub 3) attendre la connexion"
+    fi
+
+    # Setup git identity si absente
+    if [ -z "$(git config user.email 2>/dev/null)" ]; then
+        git config user.email "install@stack-universelle.local"
+        info "Identite git configuree : install@stack-universelle.local"
+    fi
+
+    ok "Configuration git terminee"
 }
 
 # -------------------------------------------------------
@@ -1192,6 +1262,7 @@ main() {
 
     run_prereqs
     verify_prereqs
+    setup_git
     ask_config
     create_env
     apply_env_overrides
