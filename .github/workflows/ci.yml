@@ -32,9 +32,13 @@ jobs:
           done
           [ -f "stack" ] && bash -n "stack" && echo "bash -n OK: stack"
 
-      - name: Syntax check Python (service diarization)
+      - name: Syntax check Python
         run: |
-          python3 -m py_compile diarization/server.py && echo "py_compile OK: diarization/server.py"
+          python3 -m py_compile diarization/server.py diarization/compat.py && echo "py_compile OK: diarization"
+          for f in scripts/*.py; do
+            python3 -m py_compile "$f" || { echo "py_compile failed on $f"; exit 1; }
+          done
+          echo "py_compile OK: scripts/*.py"
 
       - name: Shellcheck scripts
         run: |
@@ -47,6 +51,9 @@ jobs:
 
       - name: Model dimensioning (vLLM)
         run: python3 scripts/test-vllm-models.py
+
+      - name: Test du prompt des agents (bases de connaissances)
+        run: python3 scripts/test-agents-prompt.py
 
       - name: Config-only install
         run: ./install.sh --config-only --yes
