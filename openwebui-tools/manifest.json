@@ -375,7 +375,8 @@
         "SHOW_STATUS": "True",
         "MODEL_ID": "",
         "MIN_TEXT_LENGTH": "100",
-        "OUTPUT_MODE": "html"
+        "OUTPUT_MODE": "html",
+        "ENABLE_DIRECT_EMBED_MODE": "True"
       },
       "smoke": {
         "method": "generate_mindmap",
@@ -383,7 +384,12 @@
           "text": "Test mind map with some content that is long enough to be processed."
         }
       },
-      "type": "action"
+      "type": "action",
+      "refresh": [
+        "ENABLE_DIRECT_EMBED_MODE",
+        "OUTPUT_MODE"
+      ],
+      "_note": "OUTPUT_MODE force a html : la carte est renvoyee en embeds (affichee sous la reponse, enregistree dans le message). Le mode image televerse un PNG puis cherche le message dans chat.messages, ou Open WebUI 0.13.5 ne le range plus : le fichier reste sur le disque sans apparaitre."
     },
     {
       "id": "smart_infographic",
