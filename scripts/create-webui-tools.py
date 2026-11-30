@@ -150,10 +150,12 @@ def main():
         else:
             return "/api/v1/tools"
     
-    # Utiliser le premier tool pour le GET initial
-    first_tool = next(t for t in manifest["tools"] if t.get("type", "tool") == "tool")
-    code, existants = api.call("GET", endpoint_for(first_tool) + "/")
-    ids_existants = {t["id"] for t in (existants or [])} if code == 200 else set()
+    # Récupérer les existants sur les 2 endpoints
+    ids_existants = set()
+    for ep in ["/api/v1/tools/", "/api/v1/functions/"]:
+        code, existants = api.call("GET", ep)
+        if code == 200 and isinstance(existants, list):
+            ids_existants.update(t["id"] for t in existants)
 
     info("Services actifs : " + ", ".join(sorted(s for s in active if not s.endswith("-init"))))
     crees, majs, ignores, problemes, ids_actifs = [], [], [], [], []
