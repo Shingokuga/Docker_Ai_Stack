@@ -633,6 +633,9 @@ services:
       - "8080"
     volumes:
       - ${DATA_DIR:-./data}/open-webui:/app/backend/data
+      # Boutons d'outils sous la zone de saisie (openwebui-ui/loader.js) : monte a la SOURCE, qu'Open WebUI
+      # recopie dans son dossier static a chaque demarrage (monter dans static serait efface).
+      - ./openwebui-ui/loader.js:/app/build/static/loader.js:ro
     healthcheck:
       # curl présent dans l'image (HEALTHCHECK upstream identique)
       test: ["CMD", "curl", "--silent", "--fail", "http://localhost:8080/health"]

@@ -41,6 +41,191 @@
       "smoke": null
     },
     {
+      "id": "bouton_image",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Image",
+      "description": "Bouton de la barre de saisie : impose « Image » pour le message envoye.",
+      "requires": [
+        "comfyui",
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Image",
+        "CONSIGNE": "Le message de l'utilisateur decrit l'image a creer : traduis-le en une description anglaise detaillee (sujet, decor, lumiere, style, cadrage) et choisis le format. Un seul appel.",
+        "OUTIL_ID": "comfyui_images",
+        "FONCTION": "generer_image"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_modifier_image",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Modifier l'image",
+      "description": "Bouton de la barre de saisie : impose « Modifier l'image » pour le message envoye.",
+      "requires": [
+        "comfyui",
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Modifier l'image",
+        "CONSIGNE": "Le message de l'utilisateur est la modification a faire : ecris l'instruction en anglais (image 1 = l'image a modifier). Par defaut image = -1 (la derniere image de la conversation), sauf si l'utilisateur en designe une autre.",
+        "OUTIL_ID": "comfyui_images",
+        "FONCTION": "modifier_image"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_word",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Word",
+      "description": "Bouton de la barre de saisie : impose « Word » pour le message envoye.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Word",
+        "CONSIGNE": "Redige tout le contenu demande en Markdown complet et appelle la fonction en un seul appel. Si une image de la conversation est demandee ou utile, insere-la avec une ligne ![legende](image:-1).",
+        "OUTIL_ID": "documents_office",
+        "FONCTION": "creer_document_word"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_pdf",
+      "file": "bouton_outil.py",
+      "name": "Bouton · PDF",
+      "description": "Bouton de la barre de saisie : impose « PDF » pour le message envoye.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "PDF",
+        "CONSIGNE": "Redige tout le contenu demande en Markdown complet et appelle la fonction en un seul appel. Si une image de la conversation est demandee ou utile, insere-la avec une ligne ![legende](image:-1).",
+        "OUTIL_ID": "documents_office",
+        "FONCTION": "creer_document_pdf"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_excel",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Excel",
+      "description": "Bouton de la barre de saisie : impose « Excel » pour le message envoye.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Excel",
+        "CONSIGNE": "Mets les donnees dans un ou plusieurs tableaux Markdown, chacun precede d'un titre ## (nom de la feuille), et appelle la fonction en un seul appel.",
+        "OUTIL_ID": "documents_office",
+        "FONCTION": "creer_classeur_excel"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_powerpoint",
+      "file": "bouton_outil.py",
+      "name": "Bouton · PowerPoint",
+      "description": "Bouton de la barre de saisie : impose « PowerPoint » pour le message envoye.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "PowerPoint",
+        "CONSIGNE": "Une diapositive par titre ## (puces, un tableau ou une image ![legende](image:-1) dessous), et appelle la fonction en un seul appel.",
+        "OUTIL_ID": "documents_office",
+        "FONCTION": "creer_presentation_powerpoint"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_recherche_web",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Recherche web",
+      "description": "Bouton de la barre de saisie : impose « Recherche web » pour le message envoye.",
+      "requires": [
+        "searxng",
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Recherche web",
+        "CONSIGNE": "Fais au moins une recherche avant de repondre et cite les adresses des sources.",
+        "OUTIL_ID": "searxng_search",
+        "FONCTION": "rechercher_web"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_code",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Interpreteur de code",
+      "description": "Bouton de la barre de saisie : impose « Interpreteur de code » pour le message envoye.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Interpreteur de code",
+        "CONSIGNE": "Ecris et execute du code Python avec l'interpreteur de code pour repondre (calcul, analyse de donnees, graphique), puis donne le resultat.",
+        "FONCTIONNALITE": "code_interpreter"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTIONNALITE",
+        "NOM"
+      ],
+      "smoke": null
+    },
+    {
       "id": "searxng_search",
       "file": "searxng_search.py",
       "name": "Recherche web (SearXNG)",

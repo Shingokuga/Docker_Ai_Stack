@@ -87,6 +87,11 @@ jobs:
       - name: Test des workflows ComfyUI
         run: python3 scripts/test-comfyui-workflows.py
 
+      # Boutons d'outils de la barre de saisie : charge sur chaque page d'Open WebUI, une erreur de syntaxe
+      # casserait tous les boutons (sans toucher au reste de l'interface).
+      - name: Syntaxe de openwebui-ui/loader.js
+        run: node --check openwebui-ui/loader.js
+
       - name: Test de la repartition VRAM (vLLM / ComfyUI)
         run: python3 scripts/test-vllm-vram.py
 
