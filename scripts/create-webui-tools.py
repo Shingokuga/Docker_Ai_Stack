@@ -138,6 +138,66 @@ def map_valves(tool_id, valves, env):
     return mapped
 
 
+IMAGE_CONNECTION_ID = "comfyui-qwen"
+# Ou Open WebUI ecrit chaque valeur dans comfyui/workflows/text-to-image.json (meme workflow que l'outil
+# comfyui_images). Le prompt va dans le commutateur (texte utilise) ET dans la reecriture optionnelle ;
+# la taille est imposee a l'image latente (elle remplace le selecteur de resolution).
+IMAGE_NODES = [
+    {"type": "prompt", "key": "on_false", "node_ids": ["459:474"]},
+    {"type": "prompt", "key": "prompt", "node_ids": ["459:471"]},
+    {"type": "width", "key": "width", "node_ids": ["459:456"]},
+    {"type": "height", "key": "height", "node_ids": ["459:456"]},
+    {"type": "n", "key": "batch_size", "node_ids": ["459:456"]},
+    {"type": "seed", "key": "seed", "node_ids": ["459:458"]},
+]
+
+
+def configurer_generation_images(api, env, problemes):
+    """Reglages admin > Images : generation native d'Open WebUI branchee sur ComfyUI / Qwen-Image 2.1.
+
+    Une connexion « comfyui-qwen » (recreee a l'identique a chaque passage : le depot fait foi), sans
+    modele impose (le workflow fixe le modele). La modification d'image reste desactivee : le workflow
+    image-to-image du depot attend deux images fixes (personne + vetement) et chargerait l'image de
+    demonstration quand l'utilisateur n'en fournit qu'une."""
+    chemin = os.path.join(ROOT, "comfyui", "workflows", "text-to-image.json")
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            workflow = json.load(f)
+    except (OSError, ValueError) as e:
+        problemes.append(("generation d'images", "workflow illisible (" + str(e) + ")"))
+        return
+    manquants = [n for noeud in IMAGE_NODES for n in noeud["node_ids"] if n not in workflow]
+    if manquants:
+        problemes.append(("generation d'images", "noeuds absents du workflow : " + ", ".join(manquants)))
+        return
+    code, conf = api.call("GET", "/api/v1/images/config")
+    if code != 200 or not isinstance(conf, dict):
+        problemes.append(("generation d'images", "configuration illisible (" + str(code) + ")"))
+        return
+    connexion = {
+        "id": IMAGE_CONNECTION_ID, "name": "Qwen-Image 2.1 (ComfyUI)", "type": "comfyui",
+        "url": env.get("COMFYUI_BASE_URL") or "http://comfyui:8188", "key": "",
+        "config": {"enable": True, "auth_type": "none",
+                   "capabilities": {"image_generation": True, "image_edit": False},
+                   "model_ids": [], "size": "1024x1024",
+                   "workflow": json.dumps(workflow, ensure_ascii=False), "nodes": IMAGE_NODES},
+    }
+    autres = [c for c in (conf.get("IMAGE_CONNECTIONS") or []) if c.get("id") != IMAGE_CONNECTION_ID]
+    defaut = conf.get("IMAGE_GENERATION_DEFAULT_MODEL") or ""
+    if not defaut or defaut.split(":", 1)[0] not in {c.get("id") for c in autres}:
+        defaut = IMAGE_CONNECTION_ID + ":"
+    corps = dict(conf, ENABLE_IMAGE_GENERATION=True, IMAGE_GENERATION_DEFAULT_MODEL=defaut,
+                 IMAGE_CONNECTIONS=autres + [connexion])
+    corps.setdefault("ENABLE_IMAGE_PROMPT_GENERATION", False)
+    corps.setdefault("ENABLE_IMAGE_EDIT", False)
+    code, rep = api.call("POST", "/api/v1/images/config/update", corps)
+    if code != 200:
+        problemes.append(("generation d'images", "configuration refusee (" + str(code) + ") : "
+                          + str((rep or {}).get("detail", rep))[:200]))
+        return
+    ok("Generation d'images native activee : ComfyUI / Qwen-Image 2.1 (" + connexion["url"] + ")")
+
+
 def main():
     env = read_env()
     with open(os.path.join(TOOLS_DIR, "manifest.json"), encoding="utf-8") as f:
@@ -243,6 +303,9 @@ def main():
                 if code != 200 or not (rep or {}).get(champ):
                     problemes.append((fid, champ + " non active (" + str(code) + ")"))
         ok(str(len(fonctions)) + " fonction(s) actives et globales : " + ", ".join(fonctions))
+
+    if "comfyui" in active and (not ONLY or "comfyui_images" in ONLY):
+        configurer_generation_images(api, env, problemes)
 
     # Le modele principal (« Mon agent principal ») n'est PAS un orchestrateur : sans prompt systeme,
     # 18 outils coches le font deviner des noms de fonctions et partir dans tous les sens. Les outils

@@ -233,6 +233,35 @@ def skills_references(api, agent):
     return dispo
 
 
+def sous_agents_disponibles(api, agent):
+    """Agents que cet agent peut lancer avec l'outil natif delegate_task (meta.subagents.model_ids).
+    Seuls ceux qui existent dans Open WebUI (crees avant lui, ensemble AGENT_SET actif) sont gardes."""
+    dispo = []
+    for mid in agent.get("subagents", []):
+        code, rep = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(mid))
+        if code == 200 and isinstance(rep, dict) and rep.get("id") == mid:
+            dispo.append(mid)
+    return dispo
+
+
+def activer_sous_agents(api):
+    """Reglages admin > Sous-agents : interrupteur global, desactive par defaut dans Open WebUI 0.13.5.
+    Sans lui, l'outil delegate_task n'est propose a aucun modele."""
+    code, conf = api.call("GET", "/api/v1/configs/subagents")
+    if code != 200 or not isinstance(conf, dict):
+        err("Sous-agents : configuration illisible (" + str(code) + ")")
+        return False
+    if conf.get("ENABLE_SUBAGENTS"):
+        return True
+    corps = dict(conf, ENABLE_SUBAGENTS=True, SUBAGENTS_SYSTEM_PROMPT=conf.get("SUBAGENTS_SYSTEM_PROMPT") or "")
+    code, rep = api.call("POST", "/api/v1/configs/subagents", corps)
+    if code != 200:
+        err("Sous-agents non actives (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+        return False
+    ok("Sous-agents actives (Reglages admin > Sous-agents)")
+    return True
+
+
 def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
     with open(os.path.join(agent_dir, agent["prompt"]), encoding="utf-8") as f:
         prompt = f.read().strip()
@@ -260,6 +289,8 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
         },
         "access_grants": GRANT_ALL_READ,
     }
+    if agent.get("subagents"):
+        corps["meta"]["subagents"] = {"model_ids": sous_agents_disponibles(api, agent)}
     code, actuel = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(agent["id"]))
     if code == 200 and isinstance(actuel, dict) and actuel.get("id") == agent["id"]:
         code, rep = api.call("POST", "/api/v1/models/model/update", corps)
@@ -272,7 +303,8 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
             verbe = "mis a jour"
     if code == 200:
         ok("Modele « " + agent["name"] + " » " + verbe + " : " + str(len(savoirs)) + " base(s), " + str(len(skill_ids))
-           + " skill(s), " + str(len(outils)) + " outil(s), " + str(len(corps["meta"]["suggestion_prompts"])) + " suggestions")
+           + " skill(s), " + str(len(outils)) + " outil(s), " + str(len(corps["meta"]["suggestion_prompts"])) + " suggestions"
+           + ((", " + str(len(corps["meta"]["subagents"]["model_ids"])) + " sous-agent(s)") if "subagents" in corps["meta"] else ""))
         return True
     err("Modele « " + agent["name"] + " » refuse (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:240])
     return False
@@ -410,6 +442,8 @@ def main():
         if not sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
             resultat = 1
         elif agent.get("default") and not definir_par_defaut(api, agent["id"]):
+            resultat = 1
+        if agent.get("subagents") and not activer_sous_agents(api):
             resultat = 1
     return resultat
 

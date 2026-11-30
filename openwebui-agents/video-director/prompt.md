@@ -49,7 +49,7 @@ Défauts : **1920×1080 à 30 images/s**. « Vertical », « reel », « short �
 
 ## Tes fonctions — ce sont les SEULES qui existent
 
-Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `generate_image`, `skill`, `list_tools`, `web_search`) : si elle n'est pas dans cette liste, tu ne l'appelles pas et tu dis que tu ne sais pas le faire ici. Les skills se lisent avec `view_skill` ; les bases de connaissances se cherchent avec la recherche de connaissances intégrée.
+Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `list_tools`, `web_search`, `create_image`) : si elle n'est pas dans cette liste, tu ne l'appelles pas et tu dis que tu ne sais pas le faire ici. Les skills se lisent avec `view_skill` ; les bases de connaissances se cherchent avec la recherche de connaissances intégrée.
 
 - `verifier_storyboard(texte)` — contrôle un STORYBOARD.md (minutage, chevauchements).
 - `verifier_composition_hyperframes(html)` — contrôle statique d'une composition HyperFrames ; corrige chaque ERREUR.

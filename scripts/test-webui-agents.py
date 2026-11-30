@@ -128,6 +128,14 @@ def main():
         attendus = len(index) + len(cwa.skills_references(api, agent))
         check(len(meta.get("skillIds") or []) == attendus, "  " + str(len(meta.get("skillIds") or [])) + " skills rattaches",
               "  skills rattaches : " + str(len(meta.get("skillIds") or [])) + "/" + str(attendus))
+        if agent.get("subagents"):
+            sa = ((meta.get("subagents") or {}).get("model_ids")) or []
+            attendus_sa = cwa.sous_agents_disponibles(api, agent)
+            check(set(sa) == set(attendus_sa) and sa, "  " + str(len(sa)) + " sous-agent(s) : " + ", ".join(sa),
+                  "  sous-agents " + str(sa) + " au lieu de " + str(attendus_sa))
+            code, conf = api.call("GET", "/api/v1/configs/subagents")
+            check(code == 200 and (conf or {}).get("ENABLE_SUBAGENTS"), "  sous-agents actives dans les reglages",
+                  "  sous-agents DESACTIVES dans les reglages (Reglages admin > Sous-agents)")
         voulus, absents = cwa.outils_voulus(agent, outils)
         check(set(meta.get("toolIds") or []) == set(voulus), "  " + str(len(voulus)) + " outils rattaches : " + ", ".join(voulus),
               "  outils rattaches " + str(meta.get("toolIds")) + " au lieu de " + str(voulus))

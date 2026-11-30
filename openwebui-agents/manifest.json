@@ -1,5 +1,5 @@
 {
-  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur).",
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil natif delegate_task (Reglages admin > Sous-agents active par le script).",
   "knowledge": [
     {
       "id": "video-remotion",
@@ -505,8 +505,7 @@
         "kokoro_voice",
         "fileshed",
         "rustfs_storage",
-        "stack_health",
-        "sub_agent"
+        "stack_health"
       ],
       "tags": [
         "orchestrateur"
@@ -535,7 +534,16 @@
           "content": "Est-ce que tous les services de la stack fonctionnent ?"
         }
       ],
-      "default": true
+      "default": true,
+      "subagents": [
+        "video-director",
+        "directeur-artistique",
+        "automatisation-n8n",
+        "compte-rendu-reunion",
+        "commercial",
+        "marketing",
+        "juridique"
+      ]
     }
   ]
 }
