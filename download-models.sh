@@ -85,6 +85,9 @@ EXPECTED_HASHES["qwen_image_2.1_vae_bf16.safetensors"]="bb21f7473051e1ac368515dd
 # RAG : embeddings BGE-M3 (MIT) et reranker BGE-reranker-v2-m3 (Apache-2.0)
 EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
 EXPECTED_HASHES["bge-reranker-v2-m3-Q8_0.gguf"]="a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
+# Inkling 2 Mini (Thinking Machines Lab, Apache 2.0) — repli non-Blackwell (16 GB)
+EXPECTED_HASHES["Inkling-2-Mini-UD-Q4_K_M.gguf"]="TODO_VERIFIER"
+EXPECTED_HASHES["mmproj-inkling2mini-F16.gguf"]="TODO_VERIFIER"
 
 # Vérifie l'intégrité SHA-256 d'un fichier. Retourne 0 si OK, 1 sinon.
 # Écrit un fichier <nom>.sha256 pour éviter de recalculer à chaque relance.
@@ -398,10 +401,31 @@ main() {
     # Détermination des fichiers selon le GPU tier (si non déjà définis)
     # On écrit dans .env ICI : le bloc --select-only plus loin ne réécrit que si la variable
     # est vide, donc sans cette écriture .env gardait LLM_GGUF vide et la validation échouait.
+    
+    # Détection Blackwell (compute capability >= 10 : RTX 50xx, B200, GB10...)
+    local is_blackwell=0
+    local cap major
+    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ')
+    major="${cap%%.*}"
+    if [ -n "$major" ] && [ "$major" -ge 10 ] 2>/dev/null; then
+        is_blackwell=1
+        info "Carte Blackwell détectée (compute capability $cap)"
+    else
+        info "Carte non-Blackwell détectée (compute capability ${cap:-inconnue})"
+    fi
+
     if [ -z "$llm_gguf" ]; then
-        if [ "$gpu_tier" = "L" ]; then
+        if [ "$is_blackwell" = "1" ] && [ "$gpu_tier" = "L" ]; then
+            # Blackwell + carte large : Qwen3.8-27B (24 GB+ VRAM)
+            llm_gguf="Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"
+        elif [ "$is_blackwell" = "0" ] && [ "$gpu_tier" != "L" ]; then
+            # Non-Blackwell + carte 16 GB : Inkling 2 Mini (Apache 2.0, 16.6 GB Q4)
+            llm_gguf="Inkling-2-Mini-UD-Q4_K_M.gguf"
+        elif [ "$gpu_tier" = "L" ]; then
+            # Carte 24 GB+ non-Blackwell : Qwen3.8-27B
             llm_gguf="Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"
         else
+            # Autre cas : Qwen3.5-9B (safe pour 16 GB)
             llm_gguf="Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf"
         fi
         info "LLM_GGUF défini automatiquement: $llm_gguf"
@@ -409,7 +433,9 @@ main() {
     write_env "LLM_GGUF" "$llm_gguf"
 
     if [ -z "$llm_mmproj" ]; then
-        if [ "$gpu_tier" = "L" ]; then
+        if [ "$llm_gguf" = "Inkling-2-Mini-UD-Q4_K_M.gguf" ]; then
+            llm_mmproj="mmproj-inkling2mini-F16.gguf"
+        elif [ "$gpu_tier" = "L" ]; then
             llm_mmproj="mmproj-qwen38-27b-F16.gguf"
         else
             llm_mmproj="mmproj-qwen35-9b-F16.gguf"
@@ -418,13 +444,16 @@ main() {
     fi
     write_env "LLM_MMPROJ" "$llm_mmproj"
 
-    # Déterminer le repo Hugging Face selon le GPU tier
+    # Déterminer le repo Hugging Face selon le modèle
     local repo_gguf
-    if [ "$gpu_tier" = "L" ]; then
+    if [ "$llm_gguf" = "Inkling-2-Mini-UD-Q4_K_M.gguf" ]; then
+        repo_gguf="unsloth/Inkling-2-Mini-GGUF"
+    elif [ "$gpu_tier" = "L" ]; then
         repo_gguf="DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF"
     else
         repo_gguf="DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF"
     fi
+    info "Repo HF: $repo_gguf"
 
     # Mode --select-only : le modele vLLM (safetensors) est choisi par Python ;
     # le GGUF (repli llama.cpp) aussi. On ecrit tout dans .env, pas de telechargement.
