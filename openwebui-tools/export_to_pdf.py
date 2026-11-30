@@ -1,465 +1,1388 @@
-"""openwebui-pdf-export: vector PDF export for Open WebUI notes and chats.
-
-The browser sends only the kind (note/chat), the ID and the user's token.
-The service fetches the note or chat from Open WebUI with exactly that token
-(so Open WebUI enforces permissions), builds HTML and renders it to PDF with
-WeasyPrint and the selected stylesheet.
+"""
+title: Export Message to PDF
+author: Helmi Chaouachi
+git_url: https://github.com/Helmi97/open-webui-extensions/tree/main/export_to_pdf
+version: 1.2.0
+required_open_webui_version: 0.8.0
+icon_url: https://www.svgrepo.com/show/485376/pdf-file.svg
+requirements: weasyprint,markdown
 """
 
+from __future__ import annotations
+
+import base64
 import html
-import logging
-import os
+import json
 import re
 from datetime import datetime
-from pathlib import Path
-from typing import Literal
-from urllib.parse import quote, unquote, urlparse
-from zoneinfo import ZoneInfo
+from typing import Any, Optional
 
-import httpx
-from fastapi import FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse, Response
-from markdown_it import MarkdownIt
-from pydantic import BaseModel
-from weasyprint import CSS, HTML
-from weasyprint.text.fonts import FontConfiguration
-from weasyprint.urls import URLFetcher
+import markdown
+from pydantic import BaseModel, Field
+from weasyprint import HTML
 
-VERSION = "1.1.0"
-
-OWUI_URL = os.environ.get("OPENWEBUI_URL", "http://open-webui:8080").rstrip("/")
-OWUI_PUBLIC_URL = os.environ.get("OPENWEBUI_PUBLIC_URL", "").rstrip("/")
-STYLE_DIR = Path(os.environ.get("STYLE_DIR", "/app/styles")).resolve()
-CLIENT_SCRIPT = Path(os.environ.get("CLIENT_SCRIPT", Path(__file__).with_name("pdf-export.js")))
-PDF_LANG = os.environ.get("PDF_LANG", "en")
-TZ = ZoneInfo(os.environ.get("TZ", "UTC"))
-ALLOW_EXTERNAL_IMAGES = os.environ.get("ALLOW_EXTERNAL_IMAGES", "false").lower() == "true"
-
-TEXTS = {
-    "en": {
-        "updated": "Updated {date}",
-        "chat_from": "Chat from {date}",
-        "user": "User",
-        "assistant": "Assistant",
-        "default_style": "Default",
-        "untitled_note": "Note",
-        "untitled_chat": "Chat",
-        "date": "%Y-%m-%d",
-        "datetime": "%Y-%m-%d %H:%M",
-    },
-    "de": {
-        "updated": "Stand: {date}",
-        "chat_from": "Chat vom {date}",
-        "user": "Nutzer",
-        "assistant": "Assistent",
-        "default_style": "Standard",
-        "untitled_note": "Notiz",
-        "untitled_chat": "Chat",
-        "date": "%d.%m.%Y",
-        "datetime": "%d.%m.%Y, %H:%M",
-    },
+DEFAULT_GLOBAL_CSS = r"""
+:root {
+  --text: #243244;
+  --heading: #0f172a;
+  --muted: #66758a;
+  --muted-strong: #475569;
+  --border: #d8e1eb;
+  --border-strong: #bcc9d8;
+  --surface: #f8fafc;
+  --surface-alt: #eef2f7;
+  --surface-elevated: #f4f7fb;
+  --code-bg: #0f172a;
+  --code-fg: #e2e8f0;
+  --link: #1d4ed8;
+  --quote: #475569;
+  --brand-strong: #0f2557;
+  --brand: #1d4ed8;
+  --brand-accent: #38bdf8;
 }
-T = TEXTS.get(PDF_LANG.split("-")[0].lower(), TEXTS["en"])
-CHAT_USER_LABEL = os.environ.get("CHAT_USER_LABEL") or T["user"]
-CHAT_ASSISTANT_LABEL = os.environ.get("CHAT_ASSISTANT_LABEL") or T["assistant"]
 
-ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
-Kind = Literal["note", "chat"]
+html {
+  font-size: 10.75pt;
+}
 
-log = logging.getLogger("pdf-export")
-logging.basicConfig(level=logging.INFO)
-# WeasyPrint logs every layout step at INFO; keep warnings (e.g. missing images) only.
-logging.getLogger("weasyprint.progress").setLevel(logging.WARNING)
-app = FastAPI(title="openwebui-pdf-export", version=VERSION, docs_url=None, redoc_url=None)
+*, *::before, *::after {
+  box-sizing: border-box;
+}
 
-# CommonMark + tables copes well with typical LLM Markdown (lists without a
-# blank line before them, 2-space indentation). Raw HTML is shown as text.
-MD = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
-# User messages: every line break counts, as in the chat window.
-MD_USER = MarkdownIt("commonmark", {"html": False, "breaks": True}).enable(["table", "strikethrough"])
+body {
+  margin: 0;
+  padding: 0;
+  font-family: "Aptos", "Segoe UI", Roboto, Arial, sans-serif;
+  color: var(--text);
+  background: white;
+  overflow-wrap: break-word;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+#pdf-body {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+#pdf-first-header,
+#pdf-other-header,
+#pdf-footer {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+strong,
+b {
+  color: var(--heading);
+}
+
+img, svg {
+  max-width: 100%;
+  height: auto;
+}
+"""
+
+DEFAULT_FIRST_HEADER_HTML = r"""
+<div class="header-shell header-shell--first">
+  <div class="doc-banner"></div>
+</div>
+"""
+
+DEFAULT_OTHER_HEADER_HTML = r"""
+<div class="header-shell header-shell--other">
+  <div class="doc-banner"></div>
+</div>
+"""
+
+DEFAULT_FOOTER_HTML = r"""
+<div class="footer-shell">
+  <div class="doc-footer">
+    <div class="doc-footer__left">{{ FILE_NAME }}</div>
+    <div class="doc-footer__center">Prepared {{ EXPORT_TIMESTAMP }}</div>
+    <div class="doc-footer__right page-number"></div>
+  </div>
+</div>
+"""
+
+DEFAULT_BODY_HTML_TEMPLATE = r"""
+<div class="document-shell">
+  <div class="document-body">
+    {{ BODY_CONTENT }}
+  </div>
+</div>
+"""
+
+DEFAULT_FIRST_HEADER_CSS = r"""
+.header-shell--first {
+  width: var(--printable-width);
+  margin: 0 auto;
+  padding: 0 0 1.8mm 0;
+}
+
+.header-shell--first .doc-banner {
+  width: 100%;
+  height: 4.4mm;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--brand-strong) 0%,
+    var(--brand) 58%,
+    var(--brand-accent) 100%
+  );
+  box-shadow: 0 1.4mm 3.2mm rgba(15, 37, 87, 0.12);
+}
+"""
+
+DEFAULT_OTHER_HEADER_CSS = r"""
+.header-shell--other {
+  width: var(--printable-width);
+  margin: 0 auto;
+  padding: 0 0 1.4mm 0;
+}
+
+.header-shell--other .doc-banner {
+  width: 100%;
+  height: 3.2mm;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(15, 37, 87, 0.88) 0%,
+    rgba(29, 78, 216, 0.82) 58%,
+    rgba(56, 189, 248, 0.72) 100%
+  );
+}
+"""
+
+DEFAULT_FOOTER_CSS = r"""
+.footer-shell {
+  width: var(--printable-width);
+  margin: 0 auto;
+  padding: 1.8mm 0 0 0;
+}
+
+.doc-footer {
+  width: 100%;
+  display: table;
+  table-layout: fixed;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 8pt;
+  padding-top: 1.8mm;
+}
+
+.doc-footer__left,
+.doc-footer__center,
+.doc-footer__right {
+  display: table-cell;
+  vertical-align: middle;
+  line-height: 1.35;
+}
+
+.doc-footer__left {
+  width: 42%;
+  text-align: left;
+  color: var(--heading);
+  word-break: break-word;
+}
+
+.doc-footer__center {
+  text-align: center;
+}
+
+.doc-footer__right {
+  width: 20%;
+  text-align: right;
+  color: var(--muted-strong);
+}
+"""
+
+DEFAULT_BODY_CSS = r"""
+.document-shell {
+  width: 100%;
+  padding: 1.5mm 0 0 0;
+}
+
+.document-body {
+  width: 100%;
+  color: var(--text);
+}
+
+.document-body > :first-child {
+  margin-top: 0;
+}
+
+.document-body > :last-child {
+  margin-bottom: 0;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--heading);
+  line-height: 1.18;
+  margin-top: 1.25em;
+  margin-bottom: 0.45em;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+h1 {
+  font-size: 23pt;
+  letter-spacing: -0.02em;
+  padding-bottom: 0.18em;
+  border-bottom: 1.6px solid var(--border-strong);
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 17.5pt;
+  padding-bottom: 0.14em;
+  border-bottom: 1px solid var(--border);
+}
+
+h3 {
+  font-size: 14.5pt;
+}
+
+h4 {
+  font-size: 12.8pt;
+}
+
+p {
+  margin: 0 0 0.95em 0;
+  line-height: 1.68;
+}
+
+ul, ol {
+  margin: 0.4em 0 1em 1.35em;
+  padding: 0;
+}
+
+li {
+  margin: 0.24em 0 0.24em 0.12em;
+  padding-left: 0.18em;
+}
+
+li > p {
+  margin: 0.25em 0;
+}
+
+blockquote {
+  margin: 1.1em 0;
+  padding: 0.7em 1em 0.7em 1.1em;
+  border-left: 3px solid var(--brand);
+  border-radius: 0 10px 10px 0;
+  color: var(--quote);
+  background: linear-gradient(180deg, #fbfcff 0%, #f5f8fc 100%);
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 1.8em 0 1.5em;
+}
+
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: rgba(29, 78, 216, 0.35);
+  text-underline-offset: 0.14em;
+  word-break: break-word;
+}
+
+code {
+  font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+  font-size: 0.92em;
+  color: var(--heading);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.14em 0.36em;
+  white-space: break-spaces;
+}
+
+pre {
+  background: linear-gradient(180deg, #0f172a 0%, #111c32 100%);
+  color: var(--code-fg);
+  border: 1px solid #172554;
+  border-radius: 12px;
+  padding: 14px 16px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-word;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  margin: 1.1em 0;
+}
+
+pre code {
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.9em;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.15em 0 1.4em;
+  font-size: 10.1pt;
+}
+
+th, td {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: #f6f8fb;
+  color: var(--heading);
+  font-weight: 700;
+}
+
+tr:nth-child(even) td {
+  background: #fafbfc;
+}
+
+.document-body img {
+  border-radius: 10px;
+}
+
+.mermaid-diagram {
+  margin: 1.25em 0;
+  text-align: center;
+  page-break-inside: avoid;
+  break-inside: avoid;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  padding: 10px;
+  overflow: hidden;
+}
+
+.mermaid-diagram img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+
+.mermaid-error {
+  border: 1px solid #f8b4b4;
+  background: #fff5f5;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 1em 0;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.mermaid-error-title {
+  font-weight: 700;
+  margin-bottom: 0.4em;
+  color: #991b1b;
+}
+
+.mermaid-error-details {
+  margin-bottom: 0.8em;
+  color: #7f1d1d;
+  font-size: 0.95em;
+  white-space: pre-wrap;
+}
+
+.toc {
+  background: linear-gradient(180deg, #fbfcff 0%, #f6f9fc 100%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 1em 0 1.5em 0;
+}
+
+.toc ul {
+  margin: 0.6em 0 0 1.2em;
+}
+
+.admonition {
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--brand);
+  background: #f8fbff;
+  border-radius: 10px;
+  padding: 11px 13px;
+  margin: 1em 0;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.admonition-title {
+  font-weight: 700;
+  color: var(--heading);
+  margin-bottom: 0.45em;
+}
+"""
 
 
-class RenderRequest(BaseModel):
-    kind: Kind = "note"
-    id: str
-    style: str | None = None
+class Action:
+    class Valves(BaseModel):
+        filename_prefix: str = Field(
+            default="message",
+            description="File name prefix used for the downloaded PDF.",
+        )
 
+        page_size: str = Field(
+            default="A4",
+            description="PDF page size, for example A4 or Letter.",
+        )
 
-# --------------------------------------------------------------------------
-# Loading images and fonts
-# --------------------------------------------------------------------------
-class Fetcher(URLFetcher):
-    """Loads only what is safe: data: URLs, files inside STYLE_DIR (fonts,
-    logos), resources from Open WebUI (with the user's token) and, only if
-    allowed, external images. Everything else is skipped."""
+        margin_mm: int = Field(
+            default=5,
+            description="Base page margin in millimeters. Header and footer heights are added on top of this margin.",
+        )
 
-    def __init__(self, auth: str, **kwargs):
-        super().__init__(timeout=15, **kwargs)
-        self._auth = auth
+        first_header_height_mm: int = Field(
+            default=8,
+            description="Reserved height in millimeters for the first page header. Increase this if the first header is taller.",
+        )
 
-    def fetch(self, url, headers=None):
-        if url.startswith("data:"):
-            return super().fetch(url, headers)
-        if url.startswith("file:"):
-            path = Path(unquote(urlparse(url).path)).resolve()
-            if path.is_relative_to(STYLE_DIR):
-                return super().fetch(url, headers)
-            raise ValueError(f"file outside STYLE_DIR: {url}")
-        if url.startswith(OWUI_URL + "/"):
-            return super().fetch(url, {**(headers or {}), "Authorization": self._auth})
-        if ALLOW_EXTERNAL_IMAGES and url.startswith(("http://", "https://")):
-            return super().fetch(url, headers)
-        raise ValueError(f"blocked URL: {url}")
+        other_header_height_mm: int = Field(
+            default=6,
+            description="Reserved height in millimeters for headers on pages after the first page. If left smaller than the actual header, overlap can happen.",
+        )
 
+        footer_height_mm: int = Field(
+            default=12,
+            description="Reserved height in millimeters for the repeating footer.",
+        )
 
-# --------------------------------------------------------------------------
-# Helpers
-# --------------------------------------------------------------------------
-def to_seconds(ts) -> int | None:
-    if not ts:
-        return None
-    try:
-        ts = int(float(ts))
-    except (TypeError, ValueError):
-        return None
-    # Notes use nanoseconds, chats use seconds.
-    while ts > 1e11:
-        ts //= 1000
-    return ts
+        show_page_numbers: bool = Field(
+            default=False,
+            description="If enabled, page numbers are available via {{ PAGE_NUMBER }}, {{ PAGE }}, {{ PAGES }}, their lowercase aliases, and the .page-number CSS helper. Keep this off if you do not want page numbers.",
+        )
 
+        mermaid_scale: int = Field(
+            default=2,
+            description="Rasterization scale used when converting rendered Mermaid diagrams from the browser into PNG images.",
+        )
 
-def fmt_date(ts, with_time=False) -> str:
-    s = to_seconds(ts)
-    if s is None:
+        max_mermaid_width_px: int = Field(
+            default=900,
+            description="Maximum display width for Mermaid diagrams in the PDF. Larger diagrams are scaled down proportionally.",
+        )
+
+        max_mermaid_height_px: int = Field(
+            default=500,
+            description="Maximum display height for Mermaid diagrams in the PDF. Taller diagrams are scaled down proportionally.",
+        )
+
+        global_css: str = Field(
+            default=DEFAULT_GLOBAL_CSS,
+            description="Shared CSS loaded for the whole document. Put variables, resets, shared utility classes, and general layout helpers here.",
+        )
+
+        first_header_html: str = Field(
+            default=DEFAULT_FIRST_HEADER_HTML,
+            description="HTML fragment for the first page header. This can contain logos, titles, document context, and any static markup. Built-in placeholders such as {{ EXPORT_TITLE }}, {{ EXPORT_DATE }}, and {{ USER_NAME }} are filled automatically, and any extra placeholders are prompted at export time.",
+        )
+        first_header_css: str = Field(
+            default=DEFAULT_FIRST_HEADER_CSS,
+            description="CSS applied to the first page header only.",
+        )
+
+        other_header_html: str = Field(
+            default=DEFAULT_OTHER_HEADER_HTML,
+            description="HTML fragment for headers on pages after the first page. If left empty, the first page header HTML is reused. Built-in placeholders are filled automatically, and any extra placeholders are prompted at export time.",
+        )
+        other_header_css: str = Field(
+            default=DEFAULT_OTHER_HEADER_CSS,
+            description="CSS applied to headers on pages after the first page. If left empty, the first header CSS is reused.",
+        )
+
+        footer_html: str = Field(
+            default=DEFAULT_FOOTER_HTML,
+            description="HTML fragment for the repeating footer. Built-in placeholders such as {{ PAGE_NUMBER }}, {{ EXPORT_DATE }}, {{ FILE_NAME }}, and {{ MESSAGE_ID }} are filled automatically, and any extra placeholders are prompted at export time.",
+        )
+        footer_css: str = Field(
+            default=DEFAULT_FOOTER_CSS,
+            description="CSS applied to the repeating footer only.",
+        )
+
+        body_html_template: str = Field(
+            default=DEFAULT_BODY_HTML_TEMPLATE,
+            description="HTML template for the document body. It must include {{ BODY_CONTENT }} or {{ body_content }} where the rendered markdown should be inserted. Built-in placeholders are filled automatically, and any extra placeholders are prompted at export time.",
+        )
+        body_css: str = Field(
+            default=DEFAULT_BODY_CSS,
+            description="CSS applied to the body content area only.",
+        )
+
+    def __init__(self):
+        self.valves = self.Valves()
+
+    def build_filename(self, message_id: str) -> str:
+        return f"{self.valves.filename_prefix}-{message_id}.pdf"
+
+    def sanitize_filename(self, value: str) -> str:
+        value = (value or "").strip()
+
+        if not value:
+            return ""
+
+        value = re.sub(r'[<>:"/\\\\|?*\\x00-\\x1F]+', "-", value)
+        value = re.sub(r"\\s+", " ", value).strip()
+        value = value.rstrip(". ")
+
+        return value[:180]
+
+    async def prompt_filename(
+        self,
+        message_id: str,
+        __event_call__=None,
+    ) -> str:
+        fallback = self.build_filename(message_id)
+
+        if __event_call__ is None:
+            return fallback
+
+        response = await __event_call__(
+            {
+                "type": "input",
+                "data": {
+                    "title": "Save PDF",
+                    "message": "Choose a file name for the exported PDF.",
+                    "placeholder": fallback,
+                },
+            }
+        )
+
+        value = ""
+        if isinstance(response, dict):
+            value = response.get("value", "") or ""
+
+        value = self.sanitize_filename(value)
+
+        if not value:
+            return fallback
+
+        if not value.lower().endswith(".pdf"):
+            value += ".pdf"
+
+        return value
+
+    def get_page_width_mm(self) -> float:
+        page = (self.valves.page_size or "").strip().upper()
+
+        known = {
+            "A4": 210.0,
+            "A3": 297.0,
+            "A5": 148.0,
+            "LETTER": 215.9,
+            "LEGAL": 215.9,
+        }
+
+        return known.get(page, 210.0)
+
+    def _normalize_content(self, content: Any) -> str:
+        if content is None:
+            return ""
+        if isinstance(content, str):
+            return content
+        if isinstance(content, list):
+            parts: list[str] = []
+            for item in content:
+                if not isinstance(item, dict):
+                    continue
+                if item.get("type") == "text":
+                    parts.append(item.get("text", ""))
+                elif isinstance(item.get("content"), str):
+                    parts.append(item.get("content"))
+            return "\n".join(part for part in parts if part)
+        return str(content)
+
+    def get_message_content(self, body: dict) -> str:
+        target_id = body.get("id")
+        messages = body.get("messages", []) or []
+
+        if target_id:
+            for message in messages:
+                if not isinstance(message, dict):
+                    continue
+
+                candidate_ids = [
+                    message.get("id"),
+                    message.get("message_id"),
+                    (
+                        (message.get("info") or {}).get("id")
+                        if isinstance(message.get("info"), dict)
+                        else None
+                    ),
+                    (
+                        (message.get("meta") or {}).get("id")
+                        if isinstance(message.get("meta"), dict)
+                        else None
+                    ),
+                ]
+
+                if target_id in candidate_ids and message.get("role") == "assistant":
+                    return self._normalize_content(message.get("content"))
+
+        for message in reversed(messages):
+            if isinstance(message, dict) and message.get("role") == "assistant":
+                return self._normalize_content(message.get("content"))
+
         return ""
-    return datetime.fromtimestamp(s, TZ).strftime(T["datetime"] if with_time else T["date"])
 
+    def get_builtin_placeholder_names(self) -> set[str]:
+        canonical = {
+            "BODY_CONTENT",
+            "EXPORT_DATE",
+            "EXPORT_TIME",
+            "EXPORT_TIMESTAMP",
+            "EXPORT_TITLE",
+            "FILE_NAME",
+            "MESSAGE_ID",
+            "PAGE",
+            "PAGE_NUMBER",
+            "PAGES",
+            "USER_NAME",
+        }
+        return canonical | {name.lower() for name in canonical}
 
-def internal_urls(body: str) -> str:
-    """Point absolute public URLs at the internal Open WebUI host."""
-    if OWUI_PUBLIC_URL:
-        body = body.replace(OWUI_PUBLIC_URL + "/", OWUI_URL + "/")
-    return body
+    def extract_placeholders_from_templates(self) -> list[str]:
+        names: set[str] = set()
+        pattern = re.compile(r"\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}")
+        templates = [
+            self.valves.first_header_html,
+            self.valves.other_header_html,
+            self.valves.footer_html,
+            self.valves.body_html_template,
+        ]
 
+        for template in templates:
+            for match in pattern.finditer(template or ""):
+                names.add(match.group(1).strip())
 
-def esc(text) -> str:
-    return html.escape(str(text or ""), quote=True)
+        return sorted(names)
 
+    def placeholder_to_label(self, name: str) -> str:
+        return name.replace("_", " ").strip().capitalize()
 
-def page_shell(kind: str, title: str, meta: str, body: str) -> str:
-    return f"""<!DOCTYPE html>
-<html lang="{esc(PDF_LANG)}">
-<head>
-  <meta charset="utf-8">
-  <title>{esc(title)}</title>
-  <meta name="generator" content="openwebui-pdf-export {VERSION}">
-</head>
-<body class="export-{kind}">
-  <header class="doc-header">
-    <h1 class="doc-title">{esc(title)}</h1>
-    <p class="doc-meta">{meta}</p>
-  </header>
-  {body}
-</body>
-</html>"""
+    async def prompt_for_custom_placeholders(
+        self,
+        placeholder_names: list[str],
+        __event_call__=None,
+    ) -> dict[str, str]:
+        values: dict[str, str] = {}
 
+        if __event_call__ is None:
+            for name in placeholder_names:
+                values[name] = ""
+            return values
 
-# --------------------------------------------------------------------------
-# Notes
-# --------------------------------------------------------------------------
-def note_content_html(content: dict | None) -> str:
-    content = content or {}
-    if content.get("html"):
-        return content["html"]
-    return MD.render(content.get("md") or "")
+        for name in placeholder_names:
+            response = await __event_call__(
+                {
+                    "type": "input",
+                    "data": {
+                        "title": self.placeholder_to_label(name),
+                        "message": f"Enter a value for {name}:",
+                        "placeholder": self.placeholder_to_label(name),
+                    },
+                }
+            )
 
+            value = response
+            if isinstance(response, dict):
+                value = response.get("value", "")
 
-def ordered_pages(note: dict) -> list[tuple[dict, str]]:
-    """Sub-pages in tab-bar order, with their path as title
-    (mirrors tabRows() in the Open WebUI frontend)."""
-    data = note.get("data") or {}
-    pages = data.get("pages") or [
-        {"id": "main", "title": note.get("title", ""), "content": data.get("content")}
-    ]
-    for p in pages:
-        if p.get("id") == "main" and p.get("inherit_note_title") is not False:
-            p["title"] = note.get("title", "")
-    children: dict = {}
-    for p in pages:
-        children.setdefault(p.get("parent_id"), []).append(p)
-    rows, stack = [], [(p, p.get("title", "")) for p in reversed(children.get(None, []))]
-    seen = set()
-    while stack:
-        page, path = stack.pop()
-        if page["id"] in seen:
-            continue
-        seen.add(page["id"])
-        rows.append((page, path))
-        for child in reversed(children.get(page["id"], [])):
-            stack.append((child, f"{path} / {child.get('title', '')}"))
-    return rows
+            values[name] = str(value or "")
 
+        return values
 
-def note_fix_images(body: str, files: list) -> str:
-    # Images embedded by the editor as data://<file-id>
-    by_id = {f.get("id"): f.get("url", "") for f in files or [] if isinstance(f, dict)}
-    return re.sub(
-        r'src="data://([^"]+)"',
-        lambda m: f'src="{esc(by_id.get(m.group(1), ""))}"',
-        body,
-    )
+    def build_extract_mermaid_png_js(self, message_id: str) -> str:
+        scale = self.valves.mermaid_scale
+        return f"""
+const messageId = {json.dumps(message_id)};
+const exportScale = {scale};
 
+function findMessageElement(id) {{
+  const selectors = [
+    `#message-${{CSS.escape(id)}}`,
+    `#${{CSS.escape(id)}}`,
+    `[data-message-id="${{id}}"]`,
+    `[data-id="${{id}}"]`,
+    `.message-${{CSS.escape(id)}}`
+  ];
+  for (const selector of selectors) {{
+    const el = document.querySelector(selector);
+    if (el) return el;
+  }}
+  return null;
+}}
 
-def build_note_html(note: dict) -> tuple[str, str]:
-    data = note.get("data") or {}
-    rows = ordered_pages(note)
-    multi = len(rows) > 1
-    sections = []
-    for page, path in rows:
-        # The main page already carries the large document title.
-        show = multi and page.get("id") != "main"
-        heading = f'<h2 class="page-title">{esc(path)}</h2>' if show else ""
-        body = note_content_html(page.get("content"))
-        body = note_fix_images(body, page.get("files") or data.get("files"))
-        sections.append(f'<section class="note-page">{heading}{internal_urls(body)}</section>')
+function sleep(ms) {{
+  return new Promise(resolve => setTimeout(resolve, ms));
+}}
 
-    title = note.get("title") or T["untitled_note"]
-    meta = esc(T["updated"].format(date=fmt_date(note.get("updated_at"))))
-    return title, page_shell("note", title, meta, "".join(sections))
+async function loadHtml2Canvas() {{
+  if (typeof window.html2canvas === "function") return;
 
+  await new Promise((resolve, reject) => {{
+    const existing = document.querySelector('script[data-openwebui-mermaid-export="html2canvas-pro"]');
+    if (existing) {{
+      existing.addEventListener("load", () => resolve(), {{ once: true }});
+      existing.addEventListener("error", () => reject(new Error("Failed to load html2canvas-pro")), {{ once: true }});
+      return;
+    }}
 
-# --------------------------------------------------------------------------
-# Chats
-# --------------------------------------------------------------------------
-DETAILS_RE = re.compile(r"<details\b[^<>]*>(?:(?!<details\b).)*?</details>", re.S | re.I)
-BR_RE = re.compile(r"&lt;br\s*/?&gt;", re.I)
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.12/dist/html2canvas-pro.min.js";
+    script.async = true;
+    script.dataset.openwebuiMermaidExport = "html2canvas-pro";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Failed to load html2canvas-pro"));
+    document.head.appendChild(script);
+  }});
 
+  if (typeof window.html2canvas !== "function") {{
+    throw new Error("html2canvas-pro loaded but window.html2canvas is unavailable.");
+  }}
+}}
 
-def chat_messages(chat: dict) -> list[dict]:
-    """The visible conversation: from the current branch back to the first
-    message (mirrors createMessagesList() in the frontend)."""
-    c = chat.get("chat") or {}
-    history = c.get("history") or {}
-    msgs = history.get("messages") or {}
-    if not isinstance(msgs, dict):
-        msgs = {}
-    current = history.get("currentId") or chat.get("current_message_id") or c.get("currentId")
-    out, seen = [], set()
-    while current and current in msgs and current not in seen:
-        seen.add(current)
-        out.append(msgs[current])
-        current = msgs[current].get("parentId")
-    if out:
-        return list(reversed(out))
-    return [m for m in c.get("messages") or [] if isinstance(m, dict)]
+async function waitForImages(root, timeoutMs = 10000) {{
+  const images = Array.from(root.querySelectorAll("img"));
+  if (!images.length) return;
 
+  await Promise.race([
+    Promise.all(images.map(img => {{
+      if (img.complete) return Promise.resolve();
+      return new Promise(resolve => {{
+        const done = () => resolve();
+        img.addEventListener("load", done, {{ once: true }});
+        img.addEventListener("error", done, {{ once: true }});
+      }});
+    }})),
+    sleep(timeoutMs)
+  ]);
+}}
 
-def message_text(m: dict) -> str:
-    output = m.get("output")
-    if isinstance(output, list):
-        parts = []
-        for item in output:
-            if isinstance(item, dict) and item.get("type") == "message":
-                parts.append("".join(
-                    str(p.get("text") or "") for p in item.get("content") or [] if isinstance(p, dict)
-                ))
-        text = "\n".join(p for p in parts if p.strip())
-        if text.strip():
-            return text
-    content = m.get("content") or ""
-    if isinstance(content, list):  # OpenAI format with text and image parts
-        content = "\n".join(str(p.get("text") or "") for p in content if isinstance(p, dict))
-    return str(content)
+const root = findMessageElement(messageId);
+if (!root) {{
+  throw new Error(`Could not find message element for message id: ${{messageId}}`);
+}}
 
+await loadHtml2Canvas();
 
-def render_message_markdown(text: str, user: bool = False) -> str:
-    # Reasoning, tool calls etc. are stored as <details> blocks: leave them out.
-    previous = None
-    while previous != text:
-        previous, text = text, DETAILS_RE.sub("", text)
-    rendered = (MD_USER if user else MD).render(text.strip())
-    return BR_RE.sub("<br>", rendered)  # <br> inside tables is common in LLM answers
+const diagramElements = Array.from(
+  root.querySelectorAll("svg[id^='mermaid-'], svg.flowchart")
+);
 
+const diagrams = [];
 
-def message_files_html(m: dict) -> str:
-    images, others = [], []
-    for f in m.get("files") or []:
-        if not isinstance(f, dict):
-            continue
-        url = f.get("url") or ""
-        is_image = f.get("type") == "image" or str(f.get("content_type", "")).startswith("image/")
-        if is_image and url:
-            images.append(f'<img class="message-image" src="{esc(url)}" alt="">')
-        else:
-            name = f.get("name") or (f.get("file") or {}).get("filename") or "file"
-            others.append(f'<span class="message-file">{esc(name)}</span>')
-    out = ""
-    if others:
-        out += f'<div class="message-files">{"".join(others)}</div>'
-    if images:
-        out += f'<div class="message-images">{"".join(images)}</div>'
-    return out
+for (let index = 0; index < diagramElements.length; index++) {{
+  const svg = diagramElements[index];
 
+  const tempRoot = document.createElement("div");
+  tempRoot.style.position = "fixed";
+  tempRoot.style.left = "-100000px";
+  tempRoot.style.top = "0";
+  tempRoot.style.background = "#ffffff";
+  tempRoot.style.padding = "0";
+  tempRoot.style.margin = "0";
+  tempRoot.style.zIndex = "-1";
+  tempRoot.style.display = "inline-block";
+  tempRoot.style.boxSizing = "border-box";
 
-def build_chat_html(chat: dict) -> tuple[str, str]:
-    articles, models = [], []
-    for m in chat_messages(chat):
-        role = m.get("role")
-        if role not in ("user", "assistant"):
-            continue
-        if role == "assistant":
-            label = m.get("modelName") or m.get("model") or CHAT_ASSISTANT_LABEL
-            if label not in models:
-                models.append(label)
-        else:
-            label = CHAT_USER_LABEL
-        when = fmt_date(m.get("timestamp"), with_time=True)
-        body = render_message_markdown(message_text(m), user=role == "user")
-        articles.append(
-            f'<article class="message message-{role}">'
-            f'<div class="message-head"><span class="message-role">{esc(label)}</span>'
-            f'<span class="message-time">{esc(when)}</span></div>'
-            f"{message_files_html(m)}"
-            f'<div class="message-content">{internal_urls(body)}</div>'
-            f"</article>"
+  const clone = svg.cloneNode(true);
+  clone.removeAttribute("width");
+  clone.removeAttribute("height");
+  clone.style.display = "block";
+  clone.style.margin = "0";
+  clone.style.background = "#ffffff";
+
+  const viewBox = svg.getAttribute("viewBox");
+  if (viewBox) {{
+    const parts = viewBox.trim().split(/\\s+/).map(Number);
+    if (parts.length === 4 && Number.isFinite(parts[2]) && Number.isFinite(parts[3])) {{
+      clone.setAttribute("width", String(parts[2]));
+      clone.setAttribute("height", String(parts[3]));
+      tempRoot.style.width = `${{parts[2]}}px`;
+      tempRoot.style.height = `${{parts[3]}}px`;
+    }}
+  }}
+
+  tempRoot.appendChild(clone);
+  document.body.appendChild(tempRoot);
+
+  try {{
+    await waitForImages(tempRoot, 5000);
+    await sleep(150);
+
+    const canvas = await window.html2canvas(tempRoot, {{
+      scale: exportScale,
+      useCORS: true,
+      backgroundColor: "#ffffff",
+      logging: false,
+      allowTaint: false,
+      foreignObjectRendering: false
+    }});
+
+    const png = canvas.toDataURL("image/png");
+
+    diagrams.push({{
+      index,
+      id: svg.id || null,
+      png,
+      width: canvas.width,
+      height: canvas.height
+    }});
+  }} finally {{
+    tempRoot.remove();
+  }}
+}}
+
+return {{
+  success: true,
+  messageId,
+  diagramCount: diagrams.length,
+  diagrams
+}};
+"""
+
+    def scale_dimensions(
+        self,
+        width: int,
+        height: int,
+        max_width: int,
+        max_height: int,
+    ) -> tuple[int, int]:
+        if width <= 0 or height <= 0:
+            return max_width, max_height
+
+        ratio = min(
+            1.0,
+            max_width / width if max_width > 0 else 1.0,
+            max_height / height if max_height > 0 else 1.0,
         )
 
-    title = chat.get("title") or T["untitled_chat"]
-    meta = esc(T["chat_from"].format(date=fmt_date(chat.get("created_at"))))
-    if models:
-        meta += " · " + esc(", ".join(models))
-    return title, page_shell("chat", title, meta, "".join(articles))
+        new_width = max(1, int(round(width * ratio)))
+        new_height = max(1, int(round(height * ratio)))
+        return new_width, new_height
 
-
-# --------------------------------------------------------------------------
-# Styles
-# --------------------------------------------------------------------------
-STYLE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")
-STYLE_NAME_RE = re.compile(r"/\*\s*@name:\s*(.+?)\s*\*/")
-STYLE_FOR_RE = re.compile(r"/\*\s*@for:\s*(.+?)\s*\*/")
-
-
-def style_header(path: Path) -> tuple[str | None, set[str]]:
-    try:
-        head = path.read_text(encoding="utf-8", errors="replace")[:1000]
-    except OSError:
-        return None, {"note", "chat"}
-    name = STYLE_NAME_RE.search(head)
-    scope = STYLE_FOR_RE.search(head)
-    kinds = {"note", "chat"}
-    if scope:
-        words = {w.strip().lower().rstrip("s") for w in re.split(r"[,\s]+", scope.group(1)) if w.strip()}
-        kinds = (words & {"note", "chat"}) or kinds
-    return (name.group(1) if name else None), kinds
-
-
-def list_styles(kind: str) -> list[dict]:
-    """Default for notes: styles/print.css. Default for chats: styles/chat.css
-    if present, else print.css. More styles: styles/themes/<id>.css, limited
-    with /* @for: notes */ or /* @for: chats */. Files starting with _ are
-    building blocks and are not listed. Re-read on every call."""
-    styles = []
-    default = STYLE_DIR / ("chat.css" if kind == "chat" else "print.css")
-    if not default.exists():
-        default = STYLE_DIR / "print.css"
-    if default.exists():
-        name, _ = style_header(default)
-        styles.append({"id": "default", "name": name or T["default_style"], "file": default})
-    themes = STYLE_DIR / "themes"
-    if themes.is_dir():
-        for f in sorted(themes.glob("*.css")):
-            sid = f.stem.lower()
-            if sid == "default" or not STYLE_ID_RE.match(sid):
-                continue
-            name, kinds = style_header(f)
-            if kind in kinds:
-                styles.append({"id": sid, "name": name or sid.capitalize(), "file": f})
-    return styles
-
-
-# --------------------------------------------------------------------------
-# API
-# --------------------------------------------------------------------------
-@app.get("/health")
-def health():
-    return {"ok": True, "version": VERSION}
-
-
-@app.get("/pdf-export.js")
-def client_script():
-    """The browser part. Open WebUI loads it through a small stub in its
-    /static/loader.js, so updates arrive with the image."""
-    return FileResponse(
-        CLIENT_SCRIPT,
-        media_type="application/javascript",
-        headers={"Cache-Control": "no-cache"},
-    )
-
-
-@app.get("/styles")
-def styles(kind: Kind = Query("note")):
-    return [
-        {"id": s["id"], "name": s["name"], "default": i == 0}
-        for i, s in enumerate(list_styles(kind))
-    ]
-
-
-def safe_filename(title: str) -> str:
-    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", title or "export").strip()
-    return (name or "export")[:150] + ".pdf"
-
-
-@app.post("/render")
-def render(req: RenderRequest, authorization: str = Header(default="")):
-    if not authorization.lower().startswith("bearer "):
-        raise HTTPException(401, "missing token")
-    if not ID_RE.match(req.id):
-        raise HTTPException(400, "invalid id")
-
-    path = "notes" if req.kind == "note" else "chats"
-    try:
-        r = httpx.get(
-            f"{OWUI_URL}/api/v1/{path}/{req.id}",
-            headers={"Authorization": authorization, "Accept": "application/json"},
-            timeout=15,
+    def replace_mermaid_blocks_with_png(
+        self,
+        markdown_text: str,
+        diagrams: list[dict],
+        extract_error: Optional[str] = None,
+    ) -> str:
+        pattern = re.compile(
+            r"```mermaid[ \t]*\n(.*?)\n```",
+            flags=re.IGNORECASE | re.DOTALL,
         )
-    except httpx.HTTPError as e:
-        log.error("Open WebUI not reachable: %s", e)
-        raise HTTPException(502, "Open WebUI not reachable")
-    if r.status_code != 200:
-        raise HTTPException(r.status_code, "content not available")
-    data = r.json()
-    if not isinstance(data, dict):
-        raise HTTPException(404, "content not available")
 
-    title, document = build_note_html(data) if req.kind == "note" else build_chat_html(data)
+        diagram_iter = iter(diagrams)
 
-    fetcher = Fetcher(authorization)
-    # Requested style, otherwise the default. Unknown styles are not an error.
-    available = list_styles(req.kind)
-    style = next((s for s in available if s["id"] == req.style), None) or (
-        available[0] if available else None
-    )
-    # Without a shared FontConfiguration WeasyPrint ignores @font-face in
-    # external stylesheets, so custom fonts would silently not load.
-    font_config = FontConfiguration()
-    stylesheets = (
-        [CSS(filename=str(style["file"]), url_fetcher=fetcher, font_config=font_config)]
-        if style else []
-    )
-    pdf = HTML(string=document, base_url=OWUI_URL + "/", url_fetcher=fetcher).write_pdf(
-        stylesheets=stylesheets, font_config=font_config, presentational_hints=True
-    )
+        def repl(match: re.Match) -> str:
+            mermaid_code = match.group(1).strip()
 
-    log.info(
-        "PDF created: %s=%s, style=%s, %d bytes",
-        req.kind, req.id, style["file"].name if style else "-", len(pdf),
-    )
-    return Response(
-        content=pdf,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(safe_filename(title))}",
-            "Cache-Control": "no-store",
-        },
-    )
+            try:
+                item = next(diagram_iter)
+                png = item.get("png", "")
+                width = int(item.get("width", 0) or 0)
+                height = int(item.get("height", 0) or 0)
+
+                if not png.startswith("data:image/png;base64,"):
+                    raise ValueError("Invalid PNG payload")
+
+                scaled_width, scaled_height = self.scale_dimensions(
+                    width=width,
+                    height=height,
+                    max_width=self.valves.max_mermaid_width_px,
+                    max_height=self.valves.max_mermaid_height_px,
+                )
+
+                return (
+                    '\n<div class="mermaid-diagram">'
+                    f'<img src="{html.escape(png, quote=True)}" '
+                    f'alt="Mermaid diagram" '
+                    f'width="{scaled_width}" '
+                    f'height="{scaled_height}" '
+                    f'style="width:{scaled_width}px;height:{scaled_height}px;">'
+                    "</div>\n"
+                )
+
+            except Exception as e:
+                escaped = html.escape(mermaid_code)
+                details = html.escape(extract_error or str(e))
+                return (
+                    '\n<div class="mermaid-error">'
+                    '<div class="mermaid-error-title">Mermaid diagram could not be embedded</div>'
+                    f'<div class="mermaid-error-details">{details}</div>'
+                    f'<pre><code class="language-mermaid">{escaped}</code></pre>'
+                    "</div>\n"
+                )
+
+        return pattern.sub(repl, markdown_text)
+
+    def render_template(self, template: str, context: dict[str, str]) -> str:
+        result = template or ""
+        for key, value in context.items():
+            result = result.replace(f"{{{{ {key} }}}}", value)
+            result = result.replace(f"{{{{{key}}}}}", value)
+        return result
+
+    def build_template_context(
+        self,
+        rendered_body_markdown: str,
+        file_name: str,
+        message_id: str,
+        user_name: str,
+        custom_placeholders: Optional[dict[str, str]] = None,
+    ) -> dict[str, str]:
+        now = datetime.now()
+        export_date = now.strftime("%Y-%m-%d")
+        export_time = now.strftime("%H:%M")
+        export_timestamp = f"{export_date} {export_time}"
+        export_title = "Conversation Export"
+        page_number_markup = (
+            '<span class="page-number"></span>' if self.valves.show_page_numbers else ""
+        )
+        page_markup = (
+            '<span class="page-current"></span>' if self.valves.show_page_numbers else ""
+        )
+        pages_markup = (
+            '<span class="page-total"></span>' if self.valves.show_page_numbers else ""
+        )
+
+        context = {
+            "BODY_CONTENT": rendered_body_markdown,
+            "body_content": rendered_body_markdown,
+            "EXPORT_DATE": html.escape(export_date),
+            "export_date": html.escape(export_timestamp),
+            "EXPORT_TIME": html.escape(export_time),
+            "export_time": html.escape(export_time),
+            "EXPORT_TIMESTAMP": html.escape(export_timestamp),
+            "export_timestamp": html.escape(export_timestamp),
+            "EXPORT_TITLE": html.escape(export_title),
+            "export_title": html.escape(export_title),
+            "FILE_NAME": html.escape(file_name),
+            "file_name": html.escape(file_name),
+            "MESSAGE_ID": html.escape(message_id),
+            "message_id": html.escape(message_id),
+            "PAGE_NUMBER": page_number_markup,
+            "page_number": page_number_markup,
+            "PAGE": page_markup,
+            "page": page_markup,
+            "PAGES": pages_markup,
+            "pages": pages_markup,
+            "USER_NAME": html.escape(user_name),
+            "user_name": html.escape(user_name),
+        }
+
+        for key, value in (custom_placeholders or {}).items():
+            context[key] = html.escape(value or "")
+
+        return context
+
+    def build_html_document(
+        self,
+        markdown_text: str,
+        message_id: str,
+        file_name: str,
+        user_name: str = "",
+        custom_placeholders: Optional[dict[str, str]] = None,
+    ) -> str:
+        rendered_body_markdown = markdown.markdown(
+            markdown_text,
+            extensions=[
+                "extra",
+                "admonition",
+                "attr_list",
+                "tables",
+                "fenced_code",
+                "sane_lists",
+                "toc",
+                "nl2br",
+            ],
+            output_format="html5",
+        )
+        context = self.build_template_context(
+            rendered_body_markdown=rendered_body_markdown,
+            file_name=file_name,
+            message_id=message_id,
+            user_name=user_name,
+            custom_placeholders=custom_placeholders,
+        )
+
+        first_header_html = self.render_template(self.valves.first_header_html, context)
+        other_header_html_raw = (
+            self.valves.other_header_html or ""
+        ).strip() or self.valves.first_header_html
+        other_header_html = self.render_template(other_header_html_raw, context)
+        footer_html = self.render_template(self.valves.footer_html, context)
+        body_html = self.render_template(self.valves.body_html_template, context)
+
+        other_header_css = (
+            self.valves.other_header_css or ""
+        ).strip() or self.valves.first_header_css
+
+        margin = self.valves.margin_mm
+        first_header_h = self.valves.first_header_height_mm
+        other_header_h = self.valves.other_header_height_mm
+        footer_h = self.valves.footer_height_mm
+
+        page_width_mm = self.get_page_width_mm()
+        printable_width_mm = max(10.0, page_width_mm - (2 * margin))
+        page_number_css = (
+            '"Page " counter(page) " / " counter(pages)"'
+            if self.valves.show_page_numbers
+            else '""'
+        )
+        page_current_css = "counter(page)" if self.valves.show_page_numbers else '""'
+        page_total_css = (
+            "counter(pages)" if self.valves.show_page_numbers else '""'
+        )
+        document_title = context["EXPORT_TITLE"]
+
+        return f"""<!doctype html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>{document_title}</title>
+      <style>
+        @page {{
+          size: {self.valves.page_size};
+          margin:
+            {margin + other_header_h}mm
+            {margin}mm
+            {margin + footer_h}mm
+            {margin}mm;
+    
+          @top-center {{
+            content: element(pdf-other-header);
+          }}
+    
+          @bottom-center {{
+            content: element(pdf-footer);
+          }}
+        }}
+    
+        @page:first {{
+          margin:
+            {margin + first_header_h}mm
+            {margin}mm
+            {margin + footer_h}mm
+            {margin}mm;
+    
+          @top-center {{
+            content: element(pdf-first-header);
+          }}
+    
+          @bottom-center {{
+            content: element(pdf-footer);
+          }}
+        }}
+    
+        :root {{
+          --page-width-mm: {page_width_mm}mm;
+          --base-margin-mm: {margin}mm;
+          --printable-width: {printable_width_mm}mm;
+        }}
+    
+        #pdf-first-header {{
+          position: running(pdf-first-header);
+          width: var(--printable-width);
+          margin: 0 auto;
+          box-sizing: border-box;
+        }}
+    
+        #pdf-other-header {{
+          position: running(pdf-other-header);
+          width: var(--printable-width);
+          margin: 0 auto;
+          box-sizing: border-box;
+        }}
+    
+        #pdf-footer {{
+          position: running(pdf-footer);
+          width: var(--printable-width);
+          margin: 0 auto;
+          box-sizing: border-box;
+        }}
+    
+    {self.valves.global_css}
+    
+        .page-number::after {{
+          content: {page_number_css};
+        }}
+
+        .page-current::after {{
+          content: {page_current_css};
+        }}
+
+        .page-total::after {{
+          content: {page_total_css};
+        }}
+    
+    {self.valves.first_header_css}
+    
+    {other_header_css}
+    
+    {self.valves.footer_css}
+    
+    {self.valves.body_css}
+      </style>
+    </head>
+    <body>
+      <div id="pdf-first-header">
+        {first_header_html}
+      </div>
+    
+      <div id="pdf-other-header">
+        {other_header_html}
+      </div>
+    
+      <div id="pdf-footer">
+        {footer_html}
+      </div>
+    
+      <main id="pdf-body">
+        {body_html}
+      </main>
+    </body>
+    </html>
+    """
+
+    def md_to_pdf(
+        self,
+        markdown_text: str,
+        message_id: str,
+        file_name: str,
+        user_name: str = "",
+        custom_placeholders: Optional[dict[str, str]] = None,
+    ) -> bytes:
+        html_doc = self.build_html_document(
+            markdown_text,
+            message_id,
+            file_name=file_name,
+            user_name=user_name,
+            custom_placeholders=custom_placeholders,
+        )
+        return HTML(string=html_doc).write_pdf()
+
+    async def download_file(
+        self,
+        pdf_bytes: bytes,
+        filename: str,
+        __event_emitter__=None,
+        __event_call__=None,
+    ):
+        encoded = base64.b64encode(pdf_bytes).decode("ascii")
+
+        js_code = f"""
+const base64 = {json.dumps(encoded)};
+const filename = {json.dumps(filename)};
+const binary = atob(base64);
+const bytes = new Uint8Array(binary.length);
+
+for (let i = 0; i < binary.length; i++) {{
+  bytes[i] = binary.charCodeAt(i);
+}}
+
+const blob = new Blob([bytes], {{ type: "application/pdf" }});
+const url = URL.createObjectURL(blob);
+
+try {{
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}} finally {{
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}}
+
+return {{ success: true, filename, size: bytes.length }};
+"""
+
+        payload = {"type": "execute", "data": {"code": js_code}}
+
+        if __event_call__ is not None:
+            return await __event_call__(payload)
+
+        if __event_emitter__ is not None:
+            await __event_emitter__(payload)
+            return {"success": True, "filename": filename, "size": len(pdf_bytes)}
+
+        return None
+
+    async def action(
+        self,
+        body: dict,
+        __user__=None,
+        __event_emitter__=None,
+        __event_call__=None,
+        **kwargs,
+    ):
+        message_id = body.get("id")
+        if not message_id:
+            return {
+                "content": "Could not determine the current message id from body['id']."
+            }
+
+        if __event_emitter__:
+            await __event_emitter__(
+                {
+                    "type": "status",
+                    "data": {
+                        "description": "Reading message content...",
+                        "done": False,
+                    },
+                }
+            )
+
+        markdown_text = self.get_message_content(body)
+        if not markdown_text.strip():
+            if __event_emitter__:
+                await __event_emitter__(
+                    {
+                        "type": "status",
+                        "data": {
+                            "description": "No assistant message content found.",
+                            "done": True,
+                        },
+                    }
+                )
+            return {"content": "No assistant message content found."}
+
+        user_name = ""
+        if isinstance(__user__, dict):
+            user_name = (__user__.get("name") or "").strip()
+
+        filename = await self.prompt_filename(
+            message_id=message_id,
+            __event_call__=__event_call__,
+        )
+
+        all_placeholders = self.extract_placeholders_from_templates()
+        builtin_placeholders = self.get_builtin_placeholder_names()
+        custom_placeholder_names = [
+            name for name in all_placeholders if name not in builtin_placeholders
+        ]
+        custom_placeholders = await self.prompt_for_custom_placeholders(
+            custom_placeholder_names,
+            __event_call__=__event_call__,
+        )
+
+        if __event_emitter__:
+            await __event_emitter__(
+                {
+                    "type": "status",
+                    "data": {
+                        "description": "Collecting rendered Mermaid diagrams...",
+                        "done": False,
+                    },
+                }
+            )
+
+        diagrams = []
+        extract_result = None
+        extract_error = None
+
+        try:
+            if __event_call__ is None:
+                raise RuntimeError(
+                    "This action needs __event_call__ so browser JS can return Mermaid image data."
+                )
+
+            extract_js = self.build_extract_mermaid_png_js(message_id)
+            extract_result = await __event_call__(
+                {
+                    "type": "execute",
+                    "data": {"code": extract_js},
+                }
+            )
+
+            if not isinstance(extract_result, dict):
+                raise RuntimeError(
+                    f"Unexpected execute result type: {type(extract_result).__name__}"
+                )
+
+            diagrams = extract_result.get("diagrams", []) or []
+
+        except Exception as e:
+            extract_error = str(e)
+            diagrams = []
+
+        merged_markdown = self.replace_mermaid_blocks_with_png(
+            markdown_text,
+            diagrams,
+            extract_error=extract_error,
+        )
+
+        if __event_emitter__:
+            await __event_emitter__(
+                {
+                    "type": "status",
+                    "data": {"description": "Generating PDF...", "done": False},
+                }
+            )
+
+        try:
+            pdf_bytes = self.md_to_pdf(
+                merged_markdown,
+                message_id=message_id,
+                file_name=filename,
+                user_name=user_name,
+                custom_placeholders=custom_placeholders,
+            )
+        except Exception as e:
+            if __event_emitter__:
+                await __event_emitter__(
+                    {
+                        "type": "status",
+                        "data": {"description": "PDF generation failed.", "done": True},
+                    }
+                )
+            return {
+                "content": f"PDF generation failed: {e}",
+                "mermaid_extract_result": extract_result,
+                "mermaid_extract_error": extract_error,
+            }
+
+        if __event_emitter__:
+            await __event_emitter__(
+                {
+                    "type": "status",
+                    "data": {"description": "Starting download...", "done": False},
+                }
+            )
+
+        result = await self.download_file(
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+            __event_emitter__=__event_emitter__,
+            __event_call__=__event_call__,
+        )
+
+        if __event_emitter__:
+            await __event_emitter__(
+                {
+                    "type": "status",
+                    "data": {"description": "PDF export complete.", "done": True},
+                }
+            )
+
+        return {
+            "content": f"Exported message to PDF: {filename}",
+            "result": result,
+            "custom_placeholders": custom_placeholders,
+            "mermaid_diagrams_embedded": len(diagrams),
+            "mermaid_extract_result": extract_result,
+            "mermaid_extract_error": extract_error,
+        }
