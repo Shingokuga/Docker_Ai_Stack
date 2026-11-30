@@ -31,21 +31,42 @@ GPU_OK=0; NEED_REBOOT=0; NEED_SG_DOCKER=0
 YES_MODE="${YES_MODE:-0}"
 
 # ---------- sudo ----------
-if [ "$(id -u)" -eq 0 ]; then
-    SUDO=""
-else
-    if ! command -v sudo >/dev/null 2>&1; then
-        err "sudo est introuvable : lancez install.sh en root ou installez sudo."
-        exit 1
+# On ne demande les droits administrateur que si un privilege est REELLEMENT necessaire.
+# Sur une machine deja preparee (docker present et actif, utilisateur dans le groupe
+# docker, compose v2 present, runtime NVIDIA present), rien de tout cela n est
+# necessaire : exiger un mot de passe rendait une reinstallation impossible en
+# mode non interactif, alors que la machine etait deja prete.
+SUDO=""
+SUDO_DEMANDE=0
+if [ "$(id -u)" -ne 0 ]; then
+    # Besoin reel de root ? On le determine avant de demander quoi que ce soit.
+    besoin_sudo=0
+    command -v docker >/dev/null 2>&1 || besoin_sudo=1
+    if [ "$besoin_sudo" -eq 0 ]; then
+        docker info >/dev/null 2>&1 || besoin_sudo=1
     fi
-    SUDO="sudo"
-    info "Certaines étapes demandent les droits administrateur (mot de passe demandé une seule fois)."
-    if ! sudo -v; then
-        err "Impossible d'obtenir les droits sudo."
-        exit 1
+    if [ "$besoin_sudo" -eq 0 ]; then
+        id -nG | tr ' ' '\n' | grep -qx docker || besoin_sudo=1
     fi
-    # garder le ticket sudo vivant pendant toute l'installation
-    ( while kill -0 "$PPID" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) >/dev/null 2>&1 &
+    if [ "$besoin_sudo" -eq 0 ]; then
+        docker compose version >/dev/null 2>&1 || besoin_sudo=1
+    fi
+    if [ "$besoin_sudo" -eq 1 ]; then
+        if ! command -v sudo >/dev/null 2>&1; then
+            err "sudo est introuvable : lancez install.sh en root ou installez sudo."
+            exit 1
+        fi
+        SUDO="sudo"
+        info "Des privileges administrateur sont necessaires (une seule demande de mot de passe)."
+        if ! sudo -v; then
+            err "Impossible d'obtenir les droits sudo."
+            exit 1
+        fi
+        # garder le ticket sudo vivant pendant toute l'installation
+        ( while kill -0 "$PPID" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 50; done ) >/dev/null 2>&1 &
+    else
+        info "Machine deja preparee : aucun privilege administrateur necessaire."
+    fi
 fi
 
 HAS_APT=0
