@@ -120,6 +120,22 @@ def resolve(valeur, env, active, manifest):
     return valeur
 
 
+def map_valves(tool_id, valves, env):
+    """Mapper les variables d'Open WebUI vers .env (WEBUI_<TOOL_ID>_<VALVE>)"""
+    if not valves:
+        return valves
+    mapped = {}
+    for k, v in valves.items():
+        if isinstance(v, str) and v.startswith("env:"):
+            # Format standard : env:VAR_NAME
+            mapped[k] = env.get(v[4:], "")
+        else:
+            # Mapper vers .env : WEBUI_<TOOL_ID>_<VALVE>
+            env_key = f"WEBUI_{tool_id.upper()}_{k.upper()}"
+            mapped[k] = env.get(env_key, v if isinstance(v, str) else str(v))
+    return mapped
+
+
 def main():
     env = read_env()
     with open(os.path.join(TOOLS_DIR, "manifest.json"), encoding="utf-8") as f:
@@ -190,7 +206,11 @@ def main():
         actuelles = actuelles if (code == 200 and isinstance(actuelles, dict)) else {}
         nouvelles, vides = dict(actuelles), []
         for cle, brut in t.get("valves", {}).items():
-            valeur = resolve(brut, env, active, manifest)
+            # Mapper vers .env : WEBUI_<TOOL_ID>_<VALVE>
+            env_key = f"WEBUI_{t['id'].upper()}_{cle.upper()}"
+            valeur = env.get(env_key, "")
+            if not valeur:
+                valeur = resolve(brut, env, active, manifest)
             if not valeur:
                 vides.append(cle)
                 continue
