@@ -211,8 +211,8 @@ def main():
             valeur = env.get(env_key, "")
             if not valeur:
                 valeur = resolve(brut, env, active, manifest)
+            # Si la valeur est vide, on ne l'ajoute pas (l'outil utilisera son default)
             if not valeur:
-                vides.append(cle)
                 continue
             if cle in t.get("refresh", []) or actuelles.get(cle) in (None, ""):
                 nouvelles[cle] = valeur
