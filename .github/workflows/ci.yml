@@ -63,6 +63,14 @@ jobs:
       - name: Test du test de demarrage
         run: python3 scripts/test-test-stack.py
 
+      # Le graft du head MTP est appele a chaque installation client, mais la CI
+      # tourne en --no-gpu : le modele vLLM n est donc jamais telecharge et le graft
+      # n est exerce sur aucun runner. Un detail d URL a deja casse le script en
+      # silence (refs/pr/3 avec des slashes litteraux renvoie 404). Ce test verrouille
+      # l encodage et le repli, sans toucher au reseau.
+      - name: Test du graft MTP
+        run: python3 scripts/test-graft-mtp.py
+
       - name: Model dimensioning (vLLM)
         run: python3 scripts/test-vllm-models.py
 
