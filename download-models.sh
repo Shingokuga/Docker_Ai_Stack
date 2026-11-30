@@ -18,7 +18,7 @@ select_comfyui_variant() {
         nvfp4|int8) echo "ℹ  Variante ComfyUI imposée : $forced" >&2; echo "$forced"; return 0 ;;
     esac
     local cap major
-    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ')
+    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ' || true)
     major="${cap%%.*}"
     if [ -n "$major" ] && [ "$major" -ge 10 ] 2>/dev/null; then
         echo "ℹ  Carte Blackwell (compute capability $cap) : modèle de diffusion NVFP4" >&2
@@ -408,7 +408,7 @@ main() {
     # Détection Blackwell (compute capability >= 10 : RTX 50xx, B200, GB10...)
     local is_blackwell=0
     local cap major
-    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ')
+    cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ' || true)
     major="${cap%%.*}"
     if [ -n "$major" ] && [ "$major" -ge 10 ] 2>/dev/null; then
         is_blackwell=1
