@@ -1422,8 +1422,59 @@ cmd_clean() {
     return 0
 }
 
+# ./stack llm [status|qwen|inkling] — bascule entre le modèle principal (Qwen) et Inkling-2-Mini.
+# Les deux ne tiennent pas en VRAM en même temps : on éteint l'un avant d'allumer l'autre.
+cmd_llm() {
+    local target="${1:-status}"
+    local dc=(docker compose --env-file versions.env --env-file .env)
+    local qwen_up=0 inkling_up=0 running
+    running=$($dc --profile vllm --profile vllm-inkling ps --services --status running 2>/dev/null || true)
+    if printf '%s\n' "$running" | grep -qx vllm; then qwen_up=1; fi
+    if printf '%s\n' "$running" | grep -qx vllm-inkling; then inkling_up=1; fi
+    case "$target" in
+        status)
+            local qstate istate
+            if [ "$qwen_up" -eq 1 ]; then qstate='en marche'; else qstate='arrêté'; fi
+            if [ "$inkling_up" -eq 1 ]; then istate='en marche'; else istate='arrêté'; fi
+            echo "📊 Modèles de chat"
+            echo "   Qwen (modèle principal) : $qstate"
+            echo "   Inkling-2-Mini           : $istate"
+            echo ""
+            echo "Usage : ./stack llm qwen | ./stack llm inkling"
+            ;;
+        qwen)
+            if [ "$inkling_up" -eq 1 ]; then
+                echo "Arrêt d'Inkling-2-Mini (libère la VRAM)..."
+                $dc --profile vllm-inkling stop vllm-inkling || return 1
+            fi
+            echo "Démarrage du modèle principal (Qwen)..."
+            $dc --profile vllm up -d --no-deps vllm || return 1
+            echo "✅ Qwen lancé. Attends le healthcheck : ./stack versions"
+            ;;
+        inkling)
+            if [ "$qwen_up" -eq 1 ]; then
+                echo "Arrêt du modèle principal (Qwen) (libère la VRAM)..."
+                $dc stop vllm || return 1
+            fi
+            echo "Démarrage d'Inkling-2-Mini..."
+            $dc --profile vllm-inkling up -d --no-deps vllm-inkling || return 1
+            echo "✅ Inkling lancé. Attends la fin du chargement (poids + cache KV) :"
+            echo "   docker logs -f ustack-vllm-inkling-1"
+            ;;
+        *)
+            echo "❌ cible inconnue : $target (attendu : qwen, inkling ou status)" >&2
+            return 1
+            ;;
+    esac
+}
+
 # Routage des sous-commandes propres au script (doctor est traité plus haut).
 case "${1:-}" in
+    llm|modele-llm)
+        shift
+        cmd_llm "$@"
+        exit $?
+        ;;
     versions)
         cmd_versions
         exit $?

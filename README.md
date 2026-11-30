@@ -60,7 +60,16 @@ Détails et architecture : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 ./stack test-outils        # test de fumée des outils
 ./stack check-versions    # contrôle des versions d'images dans les registres (lecture seule, ~2 s)
 ./stack identifiants       # affiche les accès et mots de passe
+./stack llm status         # état du modèle principal (Qwen) et d'Inkling-2-Mini
+./stack llm inkling        # éteint Qwen, allume Inkling-2-Mini
+./stack llm qwen           # éteint Inkling, rallume Qwen
 ```
+
+> ⚠️ **N'appelez pas `docker compose` en direct.** Les versions des images vivent dans
+> `versions.env`, pas dans `.env` : sans les deux fichiers, l'interpolation échoue
+> (`error while interpolating services.s3.image: required variable IMG_S3 is missing`).
+> Passez par `./stack`, qui fournit les bons `--env-file`, ou écrivez explicitement
+> `docker compose --env-file versions.env --env-file .env ...`.
 
 **Agents prêts à l'emploi** dans le sélecteur de modèles d'Open WebUI : *Video Director*,
 *Directeur Artistique*, *Automatisation n8n*, *Compte rendu de réunion*. Chacun avec ses
@@ -99,6 +108,32 @@ Le modèle téléchargé est choisi sur le **budget vLLM** (60 % de la carte) : 
 
 Changer de backend se fait dans `.env` (`LLM_BACKEND`, `LLM_API_BASE`), sans toucher au
 `docker-compose.yml` — donc `./stack upgrade` reste possible.
+
+## Deux modèles au choix : Qwen ou Inkling-2-Mini
+
+`vllm-inkling` sert **Inkling-2-Mini** (Apache 2.0) sur le port 8001, à côté du modèle
+principal Qwen. Les deux ne tiennent pas en VRAM en même temps : on éteint l'un avant
+d'allumer l'autre.
+
+```bash
+./stack llm status     # qui tourne en ce moment
+./stack llm inkling    # Qwen s'éteint, Inkling démarre
+./stack llm qwen       # Inkling s'éteint, Qwen repart
+```
+
+Inkling est un modèle hybride convolution + attention glissante : son cache KV est très
+gourmand. Sur une RTX PRO 6000 (86 Go), 65536 tokens demandent ~18,9 Go de cache KV pour
+19 Go de poids — il faut donc `VLLM_INKLING_GPU_MEM_UTIL=0.60` (60 % de la carte). En
+dessous, le moteur refuse de démarrer (`ValueError: ... KV cache is needed`).
+
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `VLLM_INKLING_GPU_MEM_UTIL` | `0.60` | part de VRAM pour Inkling |
+| `VLLM_INKLING_MAX_MODEL_LEN` | `65536` | contexte maximal, en tokens |
+| `VLLM_INKLING_MAX_NUM_SEQS` | `2` | requêtes concurrentes |
+
+Passer à 256000 tokens demanderait ~74 Go de cache KV : ne tient pas sur une carte de
+86 Go, poids compris.
 
 ## Prérequis
 
