@@ -141,7 +141,17 @@ def main():
         return 1
     api = WebUI(base, token)
 
-    code, existants = api.call("GET", "/api/v1/tools/")
+    # Resoudre les endpoints selon le type (tool/filtre/action)
+    def endpoint_for(t):
+        typ = t.get("type", "tool")
+        if typ == "filter":
+            return "/api/v1/filters"
+        elif typ == "action":
+            return "/api/v1/actions"
+        else:
+            return "/api/v1/tools"
+    
+    code, existants = api.call("GET", endpoint_for(manifest["tools"][0]) + "/")
     ids_existants = {t["id"] for t in (existants or [])} if code == 200 else set()
 
     info("Services actifs : " + ", ".join(sorted(s for s in active if not s.endswith("-init"))))
@@ -156,23 +166,24 @@ def main():
             continue
         with open(os.path.join(TOOLS_DIR, t["file"]), encoding="utf-8") as f:
             source = f.read()
+        ep = endpoint_for(t)
         corps = {
             "id": t["id"], "name": t["name"], "content": source,
             "meta": {"description": t["description"]},
             "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}],
         }
         if t["id"] in ids_existants:
-            code, rep = api.call("POST", "/api/v1/tools/id/" + t["id"] + "/update", corps)
+            code, rep = api.call("POST", ep + "/id/" + t["id"] + "/update", corps)
             verbe = "mis a jour"
         else:
-            code, rep = api.call("POST", "/api/v1/tools/create", corps)
+            code, rep = api.call("POST", ep + "/create", corps)
             verbe = "cree"
         if code != 200 or not isinstance(rep, dict) or "id" not in rep:
             problemes.append((t["name"], "creation refusee (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:200]))
             continue
 
         # valves : on ne remplit que les valves vides, sauf celles marquees "refresh"
-        code, actuelles = api.call("GET", "/api/v1/tools/id/" + t["id"] + "/valves")
+        code, actuelles = api.call("GET", ep + "/id/" + t["id"] + "/valves")
         actuelles = actuelles if (code == 200 and isinstance(actuelles, dict)) else {}
         nouvelles, vides = dict(actuelles), []
         for cle, brut in t.get("valves", {}).items():
@@ -183,7 +194,7 @@ def main():
             if cle in t.get("refresh", []) or actuelles.get(cle) in (None, ""):
                 nouvelles[cle] = valeur
         if nouvelles != actuelles:
-            code, _ = api.call("POST", "/api/v1/tools/id/" + t["id"] + "/valves/update", nouvelles)
+            code, _ = api.call("POST", ep + "/id/" + t["id"] + "/valves/update", nouvelles)
             if code != 200:
                 problemes.append((t["name"], "valves non enregistrees (" + str(code) + ")"))
         (crees if verbe == "cree" else majs).append(t["name"])

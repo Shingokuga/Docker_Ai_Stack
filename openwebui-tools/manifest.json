@@ -435,7 +435,8 @@
         "args": {
           "chat_id": "test"
         }
-      }
+      },
+      "type": "action"
     }
   ],
   "health_services": {
