@@ -14,6 +14,7 @@ Criteres d'un cas (tous facultatifs) :
   arguments   : {fonction: {parametre: texte attendu}}        (contenu, sans casse ; "" = vide exige)
   max_appels  : nombre maximal d'appels d'outils
   contenu     : expressions regulieres a trouver dans la reponse (sans casse)
+  image       : true = une image doit etre ATTACHEE a la reponse (message.files), pas seulement generee
   fichier     : fixture a joindre au message ("contrat.pdf", "notes.md") — fabriquee par le script
   limite      : secondes d'attente (defaut 240)
 Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
@@ -186,6 +187,9 @@ def juger(cas, msg, fini):
     if "max_appels" in cas:
         res.append(("au plus " + str(cas["max_appels"]) + " appel(s)", len(appels) <= cas["max_appels"],
                     str(len(appels)) + " : " + ", ".join(noms)))
+    if cas.get("image"):
+        images = [f for f in (msg.get("files") or []) if isinstance(f, dict) and f.get("type") == "image"]
+        res.append(("image attachee a la reponse", bool(images), str(len(images)) + " image(s) dans message.files"))
     contenu = msg.get("content") or ""
     for motif in cas.get("contenu", []):
         res.append(("reponse contient /" + motif + "/", bool(re.search(motif, contenu, re.I | re.S)), contenu[:120].replace("\n", " ")))

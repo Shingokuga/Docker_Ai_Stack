@@ -1,8 +1,8 @@
 """
 title: Generation d'images (ComfyUI)
 author: Stack Universelle AI
-version: 1.0.0
-description: Genere une image a partir d'une description avec Qwen-Image 2.1 sur ComfyUI et l'affiche dans le chat.
+version: 1.1.0
+description: Genere une image a partir d'une description avec Qwen-Image 2.1 sur ComfyUI et l'attache a la reponse dans le chat.
 requirements: httpx, pydantic
 """
 
@@ -23,6 +23,33 @@ NOEUD_REECRITURE = "459:471"  # TextGenerate : reecriture optionnelle du prompt
 NOEUD_FORMAT = "13"          # ResolutionSelector : aspect_ratio + megapixels
 NOEUD_SAMPLER = "459:458"    # KSampler : graine et pas
 
+# 1.1.0 : l'image est enregistree dans les fichiers d'Open WebUI et attachee au message (evenement
+# chat:message:files), exactement comme le generateur d'images integre. Avant, un evenement « message »
+# ajoutait un lien Markdown vers l'adresse publique de ComfyUI : en mode natif, la reponse du modele
+# l'ecrasait, et le navigateur ne joignait pas toujours cette adresse. Repli sur ce lien si l'API
+# interne d'Open WebUI n'est pas disponible.
+CONSIGNE_IMAGE = ("L'image est deja affichee dans la conversation, au-dessus de ta reponse. Tu ne la vois pas : "
+                  "ne la decris pas comme si tu l'avais regardee. Dis en une phrase qu'elle est prete, puis donne "
+                  "la description utilisee (pour la reproduire) et propose une variante.")
+
+
+async def _attacher_au_message(octets, type_contenu, nom, request, user, chat_id, message_id, emetteur):
+    """Enregistre l'image dans Open WebUI et l'attache au message. Renvoie True si c'est fait."""
+    from open_webui.models.chats import Chats
+    from open_webui.models.users import UserModel
+    from open_webui.routers.images import upload_image
+
+    utilisateur = UserModel(**{k: v for k, v in (user or {}).items() if k != "valves"})
+    _, image = await upload_image(request, octets, type_contenu, {}, utilisateur, name=nom)
+    fichiers = [{"type": "image", **image}]
+    if chat_id and message_id and not str(chat_id).startswith("local:"):
+        enregistres = await Chats.add_message_files_by_id_and_message_id(chat_id, message_id, fichiers)
+        if enregistres is not None:
+            fichiers = enregistres
+    if emetteur:
+        await emetteur({"type": "chat:message:files", "data": {"files": fichiers}})
+    return True
+
 
 class Tools:
     class Valves(BaseModel):
@@ -40,6 +67,11 @@ class Tools:
         format_image: str = "1:1 (Square)",
         graine: int = -1,
         __event_emitter__=None,
+        __request__=None,
+        __user__: dict = None,
+        __chat_id__: str = None,
+        __message_id__: str = None,
+        __metadata__: dict = None,
     ) -> str:
         """
         Genere une image a partir d'une description et l'affiche dans la conversation. A utiliser quand
@@ -85,11 +117,25 @@ class Tools:
                         for sortie in histo[pid].get("outputs", {}).values():
                             for img in sortie.get("images", []):
                                 q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")})
+                                meta = __metadata__ or {}
+                                chat_id = __chat_id__ or meta.get("chat_id")
+                                message_id = __message_id__ or meta.get("message_id")
+                                if __request__ is not None and __user__:
+                                    try:
+                                        v = await c.get(base + "/view?" + q, timeout=60.0)
+                                        v.raise_for_status()
+                                        type_contenu = (v.headers.get("content-type") or "image/png").split(";")[0]
+                                        await _attacher_au_message(v.content, type_contenu, img["filename"].rsplit(".", 1)[0],
+                                                                   __request__, __user__, chat_id, message_id, __event_emitter__)
+                                        await statut("Image prete", True)
+                                        return CONSIGNE_IMAGE + " Graine utilisee : " + str(wf[NOEUD_SAMPLER]["inputs"]["seed"]) + " (fichier " + img["filename"] + ")."
+                                    except Exception as e:  # repli : lien vers ComfyUI
+                                        await statut("Image prete (lien direct : " + type(e).__name__ + ")", True)
                                 url = self.valves.URL_PUBLIQUE.rstrip("/") + "/view?" + q
                                 await statut("Image prete", True)
-                                if __event_emitter__:
-                                    await __event_emitter__({"type": "message", "data": {"content": "![Image generee](" + url + ")"}})
-                                return "Image generee et affichee dans la conversation (fichier " + img["filename"] + ")."
+                                return ("Image generee. Recopie TEL QUEL cette ligne au debut de ta reponse pour l'afficher : "
+                                        "![Image generee](" + url + ") — puis donne la description utilisee. Tu ne vois pas "
+                                        "l'image : ne la decris pas.")
                 return "Delai depasse (" + str(self.valves.ATTENTE_MAX) + " s) : l'image n'est pas prete. Reessaie ou augmente ATTENTE_MAX."
         except (httpx.HTTPError, KeyError, ValueError) as e:
             await statut("Echec", True)

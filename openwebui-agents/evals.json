@@ -1,5 +1,5 @@
 {
-  "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), fichier (fixture jointe : contrat.pdf, notes.md), limite (s). Ajouter un cas a chaque bug de comportement corrige.",
+  "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, image (true = image attachee a la reponse), un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), fichier (fixture jointe : contrat.pdf, notes.md), limite (s). Ajouter un cas a chaque bug de comportement corrige.",
   "cas": [
     {
       "id": "orch-image",
@@ -19,7 +19,8 @@
         }
       },
       "max_appels": 1,
-      "limite": 360
+      "limite": 360,
+      "image": true
     },
     {
       "id": "orch-image-portrait",
@@ -34,7 +35,8 @@
         }
       },
       "max_appels": 1,
-      "limite": 360
+      "limite": 360,
+      "image": true
     },
     {
       "id": "orch-etat",
@@ -121,7 +123,8 @@
           "format_image": "1:1"
         }
       },
-      "limite": 360
+      "limite": 360,
+      "image": true
     },
     {
       "id": "n8n-liste",
