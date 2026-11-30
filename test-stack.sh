@@ -43,6 +43,7 @@ NO_GPU=$(get_env NO_GPU "0")
 BASE_DOMAIN=$(get_env BASE_DOMAIN "local")
 HTTP_PORT=$(get_env HTTP_PORT "80")
 HTTPS_PORT=$(get_env HTTPS_PORT "443")
+COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES "")
 
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
@@ -207,6 +208,33 @@ else
             FAIL=$((FAIL + 1))
         fi
     done
+fi
+
+# Le backend de chat doit TOURNER : son absence ne doit pas etre toleree.
+# (llama-server si profil llamacpp, vllm si profil vllm, vllm-b12x si profil vllm-b12x).
+# Sans ce controle, une stack dont le chat n'a pas demarre passait le test.
+if [ "$NO_GPU" != "1" ]; then
+    chat_service=""
+    case ",${COMPOSE_PROFILES}," in
+        *,llamacpp,*) chat_service="llama-server" ;;
+        *,vllm-b12x,*) chat_service="vllm-b12x" ;;
+        *,vllm,*) chat_service="vllm" ;;
+    esac
+    if [ -n "$chat_service" ]; then
+        has_chat=$(/usr/bin/grep -c "^${chat_service}\\t" <<< "$CONTAINER_DATA" || true)
+        if [ "$has_chat" -eq 0 ]; then
+            TOTAL=$((TOTAL + 1))
+            fail "Backend de chat $chat_service (profil : $COMPOSE_PROFILES) : service absent"
+            FAIL=$((FAIL + 1))
+        else
+            ok "Backend de chat $chat_service : present"
+            PASS=$((PASS + 1))
+        fi
+    else
+        info "Backend de chat : aucun profil de chat actif ($COMPOSE_PROFILES) — controle ignore"
+    fi
+else
+    info "Backend de chat : ignore (mode sans GPU)"
 fi
 
 # 3. Vérification des points d'accès HTTP pour les services critiques
