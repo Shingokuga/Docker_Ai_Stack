@@ -378,7 +378,8 @@
         "args": {
           "text": "Test mind map with some content that is long enough to be processed."
         }
-      }
+      },
+      "type": "action"
     },
     {
       "id": "smart_infographic",
@@ -398,7 +399,8 @@
         "args": {
           "text": "Test infographic with some data points."
         }
-      }
+      },
+      "type": "action"
     },
     {
       "id": "export_to_pdf",
@@ -415,7 +417,8 @@
           "chat_id": "test",
           "message_id": "test"
         }
-      }
+      },
+      "type": "action"
     },
     {
       "id": "export_to_excel",
