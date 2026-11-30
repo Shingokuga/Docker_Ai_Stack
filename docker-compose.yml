@@ -1230,6 +1230,53 @@ services:
     #   mem_limit: 16g
     #   cpus: 4.0
 
+  # ---------------- vllm-inkling (Inkling-2-Mini, optionnel) ----------------
+  # Second modèle vLLM pour Inkling-2-Mini (26.4B MoE, 5.4B actifs, Apache 2.0).
+  # Démarrer à la demande : docker compose --profile vllm-inkling up -d vllm-inkling
+  # Arrêter : docker compose --profile vllm-inkling stop vllm-inkling
+  # Port 8001 pour éviter le conflit avec vllm (port 8000).
+  vllm-inkling:
+    image: ${IMG_VLLM:?IMG_VLLM manquant (versions.env)}
+    profiles: ["vllm-inkling"]
+    restart: unless-stopped
+    environment:
+      VLLM_WORKER_MULTIPROC_METHOD: spawn
+    command:
+      - /models/${VLLM_INKLING_MODEL_DIR:-Inkling-2-Mini-NVFP4}
+      - --config
+      - /vllm-config/inkling.yaml
+      - --served-model-name
+      - inkling
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8001'
+      - --tensor-parallel-size
+      - '1'
+      - --gpu-memory-utilization
+      - '0.35'
+      - --max-model-len
+      - '65536'
+      - --max-num-seqs
+      - '2'
+      - --max-num-batched-tokens
+      - '8192'
+      - --enable-prefix-caching
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: [gpu]
+              count: all
+              driver: nvidia
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+      - ./config/vllm:/vllm-config:ro
+    networks:
+      - stack
+    depends_on:
+      - litellm
+
 networks:
   ai_net:
     driver: bridge
