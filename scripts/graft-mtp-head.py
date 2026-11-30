@@ -26,6 +26,7 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 
 REPO_QAD = 'nvidia/Qwen3.8-27B-NVFP4-QAD'
@@ -54,9 +55,10 @@ def sha256(path):
 
 
 def url(repo, revision, nom):
-    if revision == 'main':
-        return 'https://huggingface.co/%s/resolve/main/%s' % (repo, nom)
-    return 'https://huggingface.co/%s/resolve/%s/%s' % (repo, revision, nom)
+    # La revision doit etre encodee : « refs/pr/3 » avec des slashes litteraux
+    # renvoie 404 sur Hugging Face, il faut « refs%2Fpr%2F3 ».
+    rev = 'main' if revision == 'main' else urllib.parse.quote(revision, safe='')
+    return 'https://huggingface.co/%s/resolve/%s/%s' % (repo, rev, nom)
 
 
 def main():
