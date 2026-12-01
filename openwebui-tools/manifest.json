@@ -627,7 +627,8 @@
       "valves": {
         "MAX_ITERATIONS": "50",
         "APPROVE_AGENT_TOOL_CALLS_ONCE": "False",
-        "ENABLE_CONTEXT_COMPACTION": "True"
+        "ENABLE_CONTEXT_COMPACTION": "True",
+        "EXCLUDED_TOOL_IDS": "sub_agent"
       },
       "smoke": {
         "method": "run_sub_agent",

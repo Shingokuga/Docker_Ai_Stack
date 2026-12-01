@@ -527,7 +527,8 @@
         "stack_health",
         "documents_office",
         "vision_images",
-        "server:mcp:obscura"
+        "server:mcp:obscura",
+        "sub_agent"
       ],
       "tags": [
         "orchestrateur"
@@ -606,7 +607,8 @@
         "stack_health",
         "documents_office",
         "vision_images",
-        "server:mcp:obscura"
+        "server:mcp:obscura",
+        "sub_agent"
       ],
       "tags": [
         "orchestrateur",
