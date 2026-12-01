@@ -359,6 +359,16 @@
         "generer_image"
       ],
       "limite": 900
+    },
+    {
+      "id": "video-sous-runs",
+      "agent": "video-director",
+      "message": "Fais une vidéo de 30 secondes en 5 scènes sur le cycle de vie du koala (naissance, poche, eucalyptus, sommeil, adulte), motion design épuré vert et crème, musique libre, sans voix. Projet test-eval-koala.",
+      "un_parmi": [
+        "run_sub_agent",
+        "run_parallel_sub_agents"
+      ],
+      "limite": 1800
     }
   ]
 }
