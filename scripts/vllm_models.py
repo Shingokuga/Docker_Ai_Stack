@@ -229,10 +229,13 @@ MODELS = {
     },
 }
 
+# Inkling-2-Mini (Apache-2.0) en tete : modele principal des qu'il tient dans le budget vLLM (cartes de
+# ~60 Go et plus). Les Qwen restent pour les cartes plus petites (quantifications NVIDIA et AWQ du Qwen
+# officiel, sans retrait des garde-fous).
 ORDRE = (
+    "thinkingmachines/Inkling-2-Mini",
     "nvidia/Qwen3.8-Flash-Next-FP4-Local",
     "nvidia/Qwen3.8-27B-NVFP4-QAD",
-    "thinkingmachines/Inkling-2-Mini",
     "cyankiwi/Qwen3.5-9B-AWQ-4bit",
     "cyankiwi/Qwen3.5-4B-AWQ-4bit",
 )

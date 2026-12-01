@@ -89,6 +89,14 @@ images.{$BASE_DOMAIN} {
         X-Content-Type-Options nosniff
         Referrer-Policy no-referrer
     }
+    # Interface ComfyUI FERMEE par defaut : elle genere sans aucune moderation. La generation et la
+    # modification d'images passent par le chat (outil comfyui_images, avec moderation). La page d'accueil
+    # repond 200 (test de sante), tout le reste 403. COMFYUI_UI_PUBLIC=true dans .env pour la rouvrir.
+    @ferme expression `{env.COMFYUI_UI_PUBLIC} != "true"`
+    handle @ferme {
+        respond / "Interface ComfyUI fermée : générez et modifiez les images depuis le chat (avec modération). Administrateur : COMFYUI_UI_PUBLIC=true dans .env pour l'ouvrir." 200
+        respond 403
+    }
     reverse_proxy comfyui:8188
 }
 

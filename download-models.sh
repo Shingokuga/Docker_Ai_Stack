@@ -72,9 +72,9 @@ with open('.env', 'w') as f:
 # Table des sommes SHA-256 attendues (nom de fichier → hash)
 # Sources : lfs.oid de l'API Hugging Face
 declare -A EXPECTED_HASHES
-EXPECTED_HASHES["Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"]="bc7a6cf2bcc78d1190aaf04d1ab1c5cb845b6ff23aa0e7d24fe0d2ea6d3a7c7c"
-EXPECTED_HASHES["mmproj-qwen38-27b-F16.gguf"]="82e620db8cb83267e9775e5aad3e8d8aa5af7ace825e94c52d3d730eb35af88a"
-EXPECTED_HASHES["Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf"]="d7eb4fac9389d53fa576f64a6ff53e914a00bc7705dc354d1065887565147320"
+# Modeles de chat GGUF (repli llama.cpp), sans version « Uncensored / Heretic » : garde-fous d'origine.
+# Palier L : Inkling-2-Mini (Apache-2.0, unsloth) ; paliers M et S : Qwen3.5-9B officiel (Apache-2.0, unsloth).
+EXPECTED_HASHES["Qwen3.5-9B-Q4_K_M.gguf"]="03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
 EXPECTED_HASHES["mmproj-qwen35-9b-F16.gguf"]="f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f"
 EXPECTED_HASHES["qwen_image_2.1_int8_convrot.safetensors"]="cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d"
 EXPECTED_HASHES["qwen_image_2.1_nvfp4.safetensors"]="4fdbaec94c19f7b8888f1e1ddbae05354c014492f9b2547b1cd8dca0ce923526"
@@ -91,12 +91,9 @@ EXPECTED_HASHES["Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"]="
 # RAG : embeddings BGE-M3 (MIT) et reranker BGE-reranker-v2-m3 (Apache-2.0)
 EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
 EXPECTED_HASHES["bge-reranker-v2-m3-Q8_0.gguf"]="a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
-# Inkling 2 Mini (Thinking Machines Lab, Apache 2.0) — repli non-Blackwell (16 GB)
-# Pas de somme de reference encore : la verification SHA-256 est desactivee pour ces
-# deux fichiers (un hash placeholder ferait echouer la verification et bouclerait le
-# telechargement). AVERRIR une fois les sommes publiees par le depot HF.
-EXPECTED_HASHES["Inkling-2-Mini-UD-Q4_K_M.gguf"]=""
-EXPECTED_HASHES["mmproj-inkling2mini-F16.gguf"]=""
+# Inkling 2 Mini (Thinking Machines Lab, Apache 2.0), GGUF unsloth (lfs.sha256 de l'API Hugging Face)
+EXPECTED_HASHES["Inkling-2-Mini-UD-Q4_K_M.gguf"]="78fcedcf93c5d1bfe83e225513b71392bb52259be0eaa5f8899c856a2e5834ae"
+EXPECTED_HASHES["mmproj-inkling2mini-F16.gguf"]="3bff75ffeb2d6e0371ba7bd42e30d26a7d98aea681fa44b03b5a20891cfa2c5f"
 
 # Vérifie l'intégrité SHA-256 d'un fichier. Retourne 0 si OK, 1 sinon.
 # Écrit un fichier <nom>.sha256 pour éviter de recalculer à chaque relance.
@@ -449,30 +446,31 @@ main() {
     # est vide, donc sans cette écriture .env gardait LLM_GGUF vide et la validation échouait.
     
     # Détection Blackwell (compute capability >= 10 : RTX 50xx, B200, GB10...)
-    local is_blackwell=0
     local cap major
     cap=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ' || true)
     major="${cap%%.*}"
     if [ -n "$major" ] && [ "$major" -ge 10 ] 2>/dev/null; then
-        is_blackwell=1
         info "Carte Blackwell détectée (compute capability $cap)"
     else
         info "Carte non-Blackwell détectée (compute capability ${cap:-inconnue})"
     fi
 
+    # Migration : les anciennes installations ont un modele « Uncensored / Heretic » (DavidAU) dans .env ;
+    # on le retire pour reprendre la selection ci-dessous (modeles aux garde-fous d'origine).
+    case "$llm_gguf" in
+        *Uncen*|*Uncnr*|*Heretic*)
+            info "Ancien modele retire (version sans garde-fous) : $llm_gguf"
+            llm_gguf=""
+            llm_mmproj=""
+            ;;
+    esac
     if [ -z "$llm_gguf" ]; then
-        if [ "$is_blackwell" = "1" ] && [ "$gpu_tier" = "L" ]; then
-            # Blackwell + carte large : Qwen3.8-27B (24 GB+ VRAM)
-            llm_gguf="Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"
-        elif [ "$is_blackwell" = "0" ] && [ "$gpu_tier" != "L" ]; then
-            # Non-Blackwell + carte 16 GB : Inkling 2 Mini (Apache 2.0, 16.6 GB Q4)
+        if [ "$gpu_tier" = "L" ]; then
+            # Carte 24 Go et plus : Inkling-2-Mini (16,6 Go en Q4 ; llama.cpp le charge depuis b12843, arch inkling2)
             llm_gguf="Inkling-2-Mini-UD-Q4_K_M.gguf"
-        elif [ "$gpu_tier" = "L" ]; then
-            # Carte 24 GB+ non-Blackwell : Qwen3.8-27B
-            llm_gguf="Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"
         else
-            # Autre cas : Qwen3.5-9B (safe pour 16 GB)
-            llm_gguf="Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf"
+            # Paliers M et S : Qwen3.5-9B officiel (5,7 Go en Q4)
+            llm_gguf="Qwen3.5-9B-Q4_K_M.gguf"
         fi
         info "LLM_GGUF défini automatiquement: $llm_gguf"
     fi
@@ -481,8 +479,6 @@ main() {
     if [ -z "$llm_mmproj" ]; then
         if [ "$llm_gguf" = "Inkling-2-Mini-UD-Q4_K_M.gguf" ]; then
             llm_mmproj="mmproj-inkling2mini-F16.gguf"
-        elif [ "$gpu_tier" = "L" ]; then
-            llm_mmproj="mmproj-qwen38-27b-F16.gguf"
         else
             llm_mmproj="mmproj-qwen35-9b-F16.gguf"
         fi
@@ -494,10 +490,8 @@ main() {
     local repo_gguf
     if [ "$llm_gguf" = "Inkling-2-Mini-UD-Q4_K_M.gguf" ]; then
         repo_gguf="unsloth/Inkling-2-Mini-GGUF"
-    elif [ "$gpu_tier" = "L" ]; then
-        repo_gguf="DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF"
     else
-        repo_gguf="DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF"
+        repo_gguf="unsloth/Qwen3.5-9B-GGUF"
     fi
     info "Repo HF: $repo_gguf"
 
@@ -548,16 +542,16 @@ main() {
         fi
         if [ -z "$llm_gguf" ]; then
             if [ "$gpu_tier" = "L" ]; then
-                llm_gguf="Qwen3.8-27B-TurboFCFusion-735-882-Here-Uncen-NEO-CODER-MAX-MTP-Q4_K_M.gguf"
+                llm_gguf="Inkling-2-Mini-UD-Q4_K_M.gguf"
             else
-                llm_gguf="Qwen3.5-9B-The-Defiant-Fable-Uncnr-Heretic-NEO-MAX-MTP-Q4_K_M.gguf"
+                llm_gguf="Qwen3.5-9B-Q4_K_M.gguf"
             fi
             write_env "LLM_GGUF" "$llm_gguf"
             ok "LLM_GGUF (repli llama.cpp)=${llm_gguf}"
         fi
         if [ -z "$llm_mmproj" ]; then
             if [ "$gpu_tier" = "L" ]; then
-                llm_mmproj="mmproj-qwen38-27b-F16.gguf"
+                llm_mmproj="mmproj-inkling2mini-F16.gguf"
             else
                 llm_mmproj="mmproj-qwen35-9b-F16.gguf"
             fi

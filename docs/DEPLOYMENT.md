@@ -31,9 +31,12 @@ le modèle est donc réduit automatiquement.
 |---|---|---|---|---|---|
 | RTX 5080 | 17,2 Go | 10,3 Go | Qwen3.5-4B-AWQ-4bit | 4,0 Go | 32 768 |
 | RTX 5090 | 34,4 Go | 20,6 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
-| RTX 6000D | 62,5 Go | 37,5 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
-| RTX PRO 6000, sans ComfyUI | 103 Go | 100,4 Go | **Qwen3.8-Flash-Next-FP4-Local** (MoE 512 experts, PLE en RAM) | 102,2 Go | 32 768 |
-| RTX PRO 6000, avec ComfyUI | 103 Go | 61,8 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
+| RTX 6000D | 62,5 Go | 37,5 Go | **Inkling-2-Mini** | 20,2 Go | 32 768 |
+| RTX PRO 6000, avec ou sans ComfyUI | 103 Go | 61,8 Go | **Inkling-2-Mini** | 20,2 Go | 32 768 |
+
+**Inkling-2-Mini** (Apache-2.0) passe en tête depuis le 2026-12-01 : il est retenu dès qu'il tient dans le
+budget vLLM (cartes de ~60 Go et plus). Son cache KV est plus lourd que celui des Qwen : pour un contexte
+long, le palier retenu est plus court (64k sur 60 Go, 128k sur 90 Go, au lieu de 128k / 256k).
 
 **Qwen3.8-Flash-Next-FP4-Local** exige 97,5 % de la carte : il ne partage pas la carte avec ComfyUI
 et tourne dans le conteneur communautaire `ghcr.io/local-inference-lab/vllm` (**amd64 uniquement**,
@@ -83,8 +86,8 @@ sudo rm -rf ~/Docker_stack_universelle
 
 | Palier | GGUF + mmproj | ComfyUI (optionnel) | Total estimé |
 |--------|---------------|---------------------|--------------|
-| L | 19,4 Go | +41,3 Go | ~20 Go ou ~61 Go |
-| M / S | 7,9 Go | +41,3 Go | ~8 Go ou ~49 Go |
+| L | 17,3 Go (Inkling-2-Mini Q4 + mmproj) | +41,3 Go (+31 Go édition) | ~17 Go ou ~89 Go |
+| M / S | 6,6 Go (Qwen3.5-9B Q4 + mmproj) | +41,3 Go (+31 Go édition) | ~7 Go ou ~79 Go |
 
 Au premier démarrage, ollama-init télécharge kev:9b-q4_K_M (5,6 Go ; rien sans GPU), le service whisper télécharge large-v3 (3,1 Go), et download-models.sh récupère les modèles RAG : bge-m3-q8_0.gguf (0,6 Go) et bge-reranker-v2-m3-Q8_0.gguf (0,6 Go). Les poids des images Docker n'ont pas été mesurés.
 
@@ -98,9 +101,12 @@ Le palier détermine le modèle GGUF chargé. Détection automatique basée sur 
 
 | Palier | Condition | Modèle |
 |--------|-----------|--------|
-| L | ≥ 24 Go VRAM | Qwen3.8-27B |
-| M | ≥ 8 Go VRAM | Qwen3.5-9B |
-| S | < 8 Go VRAM ou sans GPU | Qwen3.5-9B |
+| L | ≥ 24 Go VRAM | Inkling-2-Mini (unsloth, Q4_K_M) |
+| M | ≥ 8 Go VRAM | Qwen3.5-9B officiel (unsloth, Q4_K_M) |
+| S | < 8 Go VRAM ou sans GPU | Qwen3.5-9B officiel (unsloth, Q4_K_M) |
+
+Aucun modèle « Uncensored / Heretic » : les modèles gardent les garde-fous de leur éditeur. Une ancienne
+installation qui en avait un dans `.env` le remplace automatiquement au prochain `./stack upgrade`.
 
 Si `nvidia-smi` indique [N/A] pour la VRAM (mémoire unifiée), la mémoire système est utilisée. Sans `nvidia-smi`, palier S.
 

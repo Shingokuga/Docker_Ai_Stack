@@ -25,22 +25,24 @@ KV_ATTENDU = {
 CASES = [
     (16384, True, 'Qwen3.5-4B-AWQ-4bit'),      # RTX 5080, 16 Go
     (32768, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 5090, 32 Go
-    (59599, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 60 Go
-    (85651, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 90 Go (carte du proprietaire)
-    (98304, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX PRO 6000, 96 Go
-    (98304, False, 'Qwen3.8-Flash-Next-FP4-Local'),  # RTX PRO 6000 sans ComfyUI : Flash-Next
+    # Inkling-2-Mini en tete (2026-12-01) : retenu des qu'il tient dans le budget vLLM
+    (59599, True, 'Inkling-2-Mini'),       # RTX 6000D, 60 Go
+    (85651, True, 'Inkling-2-Mini'),       # RTX 6000D, 90 Go (carte du proprietaire)
+    (98304, True, 'Inkling-2-Mini'),       # RTX PRO 6000, 96 Go
+    (98304, False, 'Inkling-2-Mini'),      # RTX PRO 6000 sans ComfyUI
 ]
 
 
 # (Mio, ComfyUI, modele attendu, contexte) : contextes longs choisis par l'utilisateur (VLLM_MAX_MODEL_LEN)
 CASES_CTX = [
-    (85651, True, 'Qwen3.8-27B-NVFP4-QAD', 256000),   # RTX 6000D, 90 Go, contexte 256k
-    (85651, True, 'Qwen3.8-27B-NVFP4-QAD', 131072),
+    (85651, True, 'Inkling-2-Mini', 131072),   # RTX 6000D, 90 Go, contexte 128k
+    (85651, True, 'Inkling-2-Mini', 65536),
 ]
 
 # (Mio, ComfyUI, contexte demande, contexte retenu) : le contexte est reduit par paliers, pas d'un coup a 16k
 CASES_REDUIT = [
-    (59599, True, 256000, 131072),   # RTX 6000D 60 Go : 256k ne tient pas, 128k oui
+    (59599, True, 256000, 65536),    # RTX 6000D 60 Go : Inkling (cache KV lourd), 64k tient
+    (85651, True, 256000, 131072),   # RTX 6000D 90 Go : Inkling, 256k ne tient pas, 128k oui
     (32768, True, 256000, 32768),    # RTX 5090 32 Go : le 27B laisse peu de place au cache KV
     (16384, True, 256000, 65536),    # RTX 5080 16 Go : le 4B a un cache plus leger
 ]

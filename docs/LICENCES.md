@@ -55,8 +55,11 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 
 | Modèle | Licence | Base | Lien |
 |--------|---------|------|------|
-| DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF | apache-2.0 / null | DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU (apache-2.0 / null), puis Qwen/Qwen3.8-27B (apache-2.0 / null) | [repo](https://huggingface.co/DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF) |
-| DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF | apache-2.0 / null | DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP (apache-2.0 / null, sans base_model déclaré) ; le README nomme Qwen/Qwen3.5-9B (apache-2.0 / null), dont le base_model est Qwen/Qwen3.5-9B-Base (apache-2.0 / null) | [repo](https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF) |
+| unsloth/Inkling-2-Mini-GGUF | apache-2.0 / null | thinkingmachines/Inkling-2-Mini (apache-2.0) | [repo](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) |
+| thinkingmachines/Inkling-2-Mini | apache-2.0 / null | aucun base_model déclaré | [repo](https://huggingface.co/thinkingmachines/Inkling-2-Mini) |
+| unsloth/Qwen3.5-9B-GGUF | apache-2.0 / null | Qwen/Qwen3.5-9B (apache-2.0) | [repo](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) |
+| Comfy-Org/Qwen-Image-Edit_ComfyUI (qwen_image_edit_2511) | apache-2.0 | Qwen/Qwen-Image-Edit-2511 (apache-2.0) | [repo](https://huggingface.co/Qwen/Qwen-Image-Edit-2511) |
+| lightx2v/Qwen-Image-Edit-2511-Lightning | apache-2.0 / null | Qwen/Qwen-Image-Edit-2511 (apache-2.0) | [repo](https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning) |
 | Qwen/Qwen-Image-2.1 | other / qwen-research | aucun base_model déclaré | [repo](https://huggingface.co/Qwen/Qwen-Image-2.1) |
 | Comfy-Org/Qwen-Image-2.1 | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
 | BennyDaBall/Qwen-Image-2.1-NVFP4 | other / qwen-research-license | Comfy-Org/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/BennyDaBall/Qwen-Image-2.1-NVFP4) |
@@ -187,11 +190,10 @@ Les clauses de n8n, d'Open WebUI, de Redis, de la GPL, de l'AGPL, d'Obscura et d
 > "Licensed under the Apache License, Version 2.0" — source: https://raw.githubusercontent.com/h4ckf0r0day/obscura/v0.2.5/LICENSE
 > "Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form." — source: https://raw.githubusercontent.com/h4ckf0r0day/obscura/v0.2.5/LICENSE
 
-### Q6 Modèles DavidAU et abenzerps
+### Q6 Modèles de chat GGUF (depuis le 2026-12-01)
 
-- DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NEO-CODER-MAX-MTP-GGUF : license apache-2.0, license_name null ; base_model DavidAU/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU (apache-2.0), dont le base_model est Qwen/Qwen3.8-27B (apache-2.0, sans base_model) ; le LICENSE de Qwen/Qwen3.8-27B est le texte Apache License Version 2.0 (première citation).
-- DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP-GGUF : license apache-2.0, license_name null ; base_model DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP (apache-2.0, sans base_model déclaré) ; son README nomme Qwen/Qwen3.5-9B comme Original model : apache-2.0, base_model Qwen/Qwen3.5-9B-Base (apache-2.0, sans base_model) ; le LICENSE de Qwen/Qwen3.5-9B est le texte Apache License Version 2.0 (seconde citation).
-- introuvable : fichier LICENSE dans les trois dépôts DavidAU 27B, DavidAU 9B et abenzerps ; commande : `curl -s -o /dev/null -w '%{http_code}' https://huggingface.co/<dépôt>/raw/main/LICENSE` → 404 pour chacun ; les licences déclarées viennent de `cardData` (API).
+- Les modèles DavidAU (« Uncensored / Heretic », garde-fous retirés) ne sont plus utilisés : `download-models.sh` télécharge `unsloth/Inkling-2-Mini-GGUF` (palier L) ou `unsloth/Qwen3.5-9B-GGUF` (paliers M et S), tous deux apache-2.0, bases thinkingmachines/Inkling-2-Mini et Qwen/Qwen3.5-9B (apache-2.0).
+- Licences relevées avec `curl -s https://huggingface.co/api/models/<dépôt>` (cardData.license) le 2026-12-01.
 
 > "Licensed under the Apache License, Version 2.0" — source: https://huggingface.co/Qwen/Qwen3.8-27B/raw/main/LICENSE
 > "Licensed under the Apache License, Version 2.0" — source: https://huggingface.co/Qwen/Qwen3.5-9B/raw/main/LICENSE

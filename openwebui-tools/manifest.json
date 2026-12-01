@@ -41,6 +41,28 @@
       "smoke": null
     },
     {
+      "id": "moderation_images",
+      "file": "moderation_images.py",
+      "name": "Modération des images",
+      "description": "Bloque les demandes d'images illégales, haineuses ou dangereuses, y compris par la génération native d'Open WebUI.",
+      "requires": [
+        "open-webui",
+        "comfyui",
+        "litellm"
+      ],
+      "type": "filter",
+      "valves": {
+        "MODERATION_URL": "http://litellm:4000/v1",
+        "MODERATION_CLE": "env:LITELLM_MASTER_KEY",
+        "MODERATION_MODELE": "chat"
+      },
+      "refresh": [
+        "MODERATION_CLE",
+        "MODERATION_URL"
+      ],
+      "smoke": null
+    },
+    {
       "id": "bouton_image",
       "file": "bouton_outil.py",
       "name": "Bouton · Image",
@@ -411,12 +433,21 @@
       ],
       "valves": {
         "BASE_URL": "http://comfyui:8188",
-        "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}"
+        "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}",
+        "MODERATION": "True",
+        "MODERATION_URL": "http://litellm:4000/v1",
+        "MODERATION_CLE": "env:LITELLM_MASTER_KEY",
+        "MODERATION_MODELE": "chat"
       },
       "smoke": {
         "method": "etat_comfyui",
         "args": {}
-      }
+      },
+      "refresh": [
+        "MODERATION",
+        "MODERATION_CLE",
+        "MODERATION_URL"
+      ]
     },
     {
       "id": "kokoro_voice",

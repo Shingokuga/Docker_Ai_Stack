@@ -89,6 +89,11 @@ jobs:
 
       # Boutons d'outils de la barre de saisie : charge sur chaque page d'Open WebUI, une erreur de syntaxe
       # casserait tous les boutons (sans toucher au reste de l'interface).
+      # Moderation des images (condition de l'usage commercial de Qwen-Image) : les deux copies du code sont
+      # identiques, les refus attendus sont faits, et la moderation en panne REFUSE au lieu de laisser passer.
+      - name: Test de la moderation des images
+        run: python3 scripts/test-moderation.py
+
       - name: Syntaxe de openwebui-ui/loader.js
         run: node --check openwebui-ui/loader.js
 

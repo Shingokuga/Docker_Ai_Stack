@@ -825,6 +825,8 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       BASE_DOMAIN: ${BASE_DOMAIN:-local}
+      # Interface ComfyUI (images.<domaine>) fermee par defaut : elle genere sans moderation (Caddyfile)
+      COMFYUI_UI_PUBLIC: ${COMFYUI_UI_PUBLIC:-false}
       # Caddy stocke sous $XDG_DATA_HOME/caddy => /data/caddy (root CA: /data/caddy/pki/authorities/local/root.crt)
       XDG_DATA_HOME: /data
 
