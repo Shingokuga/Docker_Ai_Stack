@@ -262,9 +262,18 @@ def activer_sous_agents(api):
     return True
 
 
+def lire_prompt(agent, agent_dir):
+    """Prompt systeme du depot : prompt.md, suivi des complements « prompt_extra » de cet agent
+    (ex. orchestrateur-spark : meme prompt que L'orchestrateur + consignes propres au modele sans vision)."""
+    morceaux = []
+    for nom in [agent["prompt"]] + list(agent.get("prompt_extra") or []):
+        with open(os.path.join(agent_dir, nom), encoding="utf-8") as f:
+            morceaux.append(f.read().strip())
+    return "\n\n".join(morceaux)
+
+
 def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
-    with open(os.path.join(agent_dir, agent["prompt"]), encoding="utf-8") as f:
-        prompt = f.read().strip()
+    prompt = lire_prompt(agent, agent_dir)
     outils, absents_outils = outils_voulus(agent, outils_dispo)
     for t in absents_outils:
         info("outil absent, non attache : " + t + " (service inactif ?). ./stack outils puis ./stack agents l'ajoutera.")

@@ -105,8 +105,11 @@ def main():
                      "modele « " + agent["name"] + " » present", "modele « " + agent["name"] + " » ABSENT (./stack agents)"):
             continue
         meta = m.get("meta") or {}
-        with open(os.path.join(agent_dir, agent["prompt"]), encoding="utf-8") as f:
-            prompt = f.read().strip()
+        morceaux = []
+        for nom in [agent["prompt"]] + list(agent.get("prompt_extra") or []):
+            with open(os.path.join(agent_dir, nom), encoding="utf-8") as f:
+                morceaux.append(f.read().strip())
+        prompt = "\n\n".join(morceaux)
         check(m.get("base_model_id") == agent["base_model"], "  modele de base : " + str(m.get("base_model_id")),
               "  modele de base " + str(m.get("base_model_id")) + " au lieu de " + agent["base_model"])
         systeme = (m.get("params") or {}).get("system", "").strip()

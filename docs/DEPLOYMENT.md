@@ -101,7 +101,8 @@ Au premier démarrage, ollama-init télécharge kev:9b-q4_K_M (5,6 Go ; rien san
 Profil `petite-carte` : **Spark-X2.6-4B** (Apache-2.0, 3,5 Go en Q4) accéléré par son **DSpark** (décodage
 spéculatif, 1,25 Go), servi par llama.cpp (service `llama-spark`, modèle LiteLLM `spark`), et **LFM3-VL-2B**
 (1,5 Go, service `llama-vision`, modèle `vision`) qui décrit les images pour Spark, qui n'a pas de vision
-(filtre Open WebUI `vision_relais`, sans effet sur les autres modèles). Spark est déclaré en anglais et
+(filtre Open WebUI `vision_relais` pour les images jointes, et outil `voir_image` pour les images générées
+ou modifiées et les questions précises ; sans effet sur les autres modèles). Spark est déclaré en anglais et
 chinois : sa qualité en français est à évaluer (`./stack eval orchestrateur-spark`). Licence de LFM3-VL :
 voir `docs/LICENCES.md` (Q7, seuil de 10 M$ de chiffre d'affaires).
 
@@ -113,7 +114,7 @@ pour Blackwell RTX 5090 / PRO 6000). Le llama.cpp officiel charge Spark mais pas
 ```bash
 ./stack petite-carte installer   # télécharge les 4 fichiers (~6,3 Go, SHA-256 vérifiés)
 ./stack petite-carte creer       # construit llama.cpp (XHToken), crée les conteneurs à l'arrêt (Portainer)
-./stack petite-carte demarrer    # démarre + crée le filtre vision_relais et « L'orchestrateur (Spark, test) »
+./stack petite-carte demarrer    # démarre + crée vision_relais, voir_image et « L'orchestrateur (Spark, test) »
 ./stack petite-carte arreter
 ```
 

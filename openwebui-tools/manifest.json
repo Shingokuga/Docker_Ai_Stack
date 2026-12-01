@@ -86,6 +86,27 @@
       "smoke": null
     },
     {
+      "id": "vision_images",
+      "file": "vision_images.py",
+      "name": "Voir une image (petites cartes)",
+      "description": "Regarde une image de la conversation (jointe, générée ou modifiée) avec LFM3-VL-2B, pour les modèles sans vision (Spark).",
+      "requires": [
+        "open-webui",
+        "litellm",
+        "llama-vision"
+      ],
+      "valves": {
+        "VISION_URL": "http://litellm:4000/v1",
+        "VISION_CLE": "env:LITELLM_MASTER_KEY",
+        "VISION_MODELE": "vision"
+      },
+      "refresh": [
+        "VISION_CLE",
+        "VISION_URL"
+      ],
+      "smoke": null
+    },
+    {
       "id": "bouton_image",
       "file": "bouton_outil.py",
       "name": "Bouton · Image",

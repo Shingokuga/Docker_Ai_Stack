@@ -564,6 +564,9 @@
         "owner"
       ],
       "prompt": "prompt.md",
+      "prompt_extra": [
+        "prompt-spark.md"
+      ],
       "skills": "all",
       "skill_refs": [
         "design-image-prompt-engineer",
@@ -582,14 +585,15 @@
         "fileshed",
         "rustfs_storage",
         "stack_health",
-        "documents_office"
+        "documents_office",
+        "vision_images"
       ],
       "tags": [
         "orchestrateur",
         "test",
         "petite-carte"
       ],
-      "description": "Test du pipeline « petite carte » : même rôle et mêmes outils que L'orchestrateur, sur Spark-X2.6-4B (llama.cpp + DSpark) ; les images sont décrites par LFM3-VL-2B.",
+      "description": "Test du pipeline « petite carte » : même rôle et mêmes outils que L'orchestrateur, sur Spark-X2.6-4B (llama.cpp + DSpark) ; les images sont lues par LFM3-VL-2B (filtre vision_relais et outil voir_image).",
       "suggestions": [
         {
           "title": [

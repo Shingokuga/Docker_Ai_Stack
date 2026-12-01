@@ -1494,7 +1494,7 @@ cmd_petite_carte() {
         demarrer)
             dc_compose --profile petite-carte up -d --no-deps --no-build llama-spark llama-vision || { echo "   (image llama-spark absente ? lancer d'abord ./stack petite-carte creer)" >&2; return 1; }
             echo "Outils et agent de test (vision_relais, « L'orchestrateur (Spark) »)..."
-            python3 scripts/create-webui-tools.py vision_relais || true
+            python3 scripts/create-webui-tools.py vision_relais vision_images || true
             python3 scripts/create-webui-agents.py orchestrateur-spark --sets owner --no-knowledge || true
             echo "✅ Demarres. Suivre le chargement : ./stack logs -f llama-spark llama-vision"
             ;;
