@@ -31,12 +31,13 @@ le modèle est donc réduit automatiquement.
 |---|---|---|---|---|---|
 | RTX 5080 | 17,2 Go | 10,3 Go | Qwen3.5-4B-AWQ-4bit | 4,0 Go | 32 768 |
 | RTX 5090 | 34,4 Go | 20,6 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
-| RTX 6000D | 62,5 Go | 37,5 Go | **Inkling-2-Mini** | 20,2 Go | 32 768 |
-| RTX PRO 6000, avec ou sans ComfyUI | 103 Go | 61,8 Go | **Inkling-2-Mini** | 20,2 Go | 32 768 |
+| RTX 6000D | 62,5 Go | 37,5 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
+| RTX PRO 6000, avec ou sans ComfyUI | 103 Go | 61,8 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
 
-**Inkling-2-Mini** (Apache-2.0) passe en tête depuis le 2026-12-01 : il est retenu dès qu'il tient dans le
-budget vLLM (cartes de ~60 Go et plus). Son cache KV est plus lourd que celui des Qwen : pour un contexte
-long, le palier retenu est plus court (64k sur 60 Go, 128k sur 90 Go, au lieu de 128k / 256k).
+**Qwen3.8-27B** (quantification NVIDIA) est retenu pour toutes les cartes à partir de la RTX 5090. Aucun
+modèle « Uncensored / Heretic ». **Inkling-2-Mini** reste disponible (`./stack llm inkling`) mais n'est pas
+retenu automatiquement : malgré ses 3,5 milliards de paramètres actifs, il demande **plus** de mémoire de
+carte que le 27B (20 Go de poids, cache KV lourd).
 
 **Qwen3.8-Flash-Next-FP4-Local** exige 97,5 % de la carte : il ne partage pas la carte avec ComfyUI
 et tourne dans le conteneur communautaire `ghcr.io/local-inference-lab/vllm` (**amd64 uniquement**,

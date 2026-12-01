@@ -229,13 +229,14 @@ MODELS = {
     },
 }
 
-# Inkling-2-Mini (Apache-2.0) en tete : modele principal des qu'il tient dans le budget vLLM (cartes de
-# ~60 Go et plus). Les Qwen restent pour les cartes plus petites (quantifications NVIDIA et AWQ du Qwen
-# officiel, sans retrait des garde-fous).
+# Qwen3.8-27B (quantification NVIDIA) en tete pour les grosses cartes (RTX 5090, RTX 6000D, RTX PRO 6000) :
+# decision du 2026-12-01. Inkling-2-Mini (Apache-2.0) vient ensuite : il demande PLUS de memoire que le
+# 27B NVFP4 (20 Go de poids, cache KV lourd), il n'est donc jamais retenu a sa place. Plus petits : Qwen3.5
+# officiel en AWQ 4 bits. Aucun modele « Uncensored / Heretic ».
 ORDRE = (
+    "nvidia/Qwen3.8-27B-NVFP4-QAD",
     "thinkingmachines/Inkling-2-Mini",
     "nvidia/Qwen3.8-Flash-Next-FP4-Local",
-    "nvidia/Qwen3.8-27B-NVFP4-QAD",
     "cyankiwi/Qwen3.5-9B-AWQ-4bit",
     "cyankiwi/Qwen3.5-4B-AWQ-4bit",
 )
