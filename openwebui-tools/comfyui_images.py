@@ -1,7 +1,7 @@
 """
 title: Generation d'images (ComfyUI)
 author: Stack Universelle AI
-version: 1.3.0
+version: 1.4.0
 description: Genere une image a partir d'une description avec Qwen-Image 2.1 sur ComfyUI et l'attache a la reponse dans le chat ; modifie une image de la conversation avec Qwen-Image-Edit-2511.
 requirements: httpx, pydantic
 """
@@ -189,6 +189,31 @@ async def _images_de_la_conversation(chat_id):
     return images
 
 
+async def _image_par_id(fid: str, user: dict):
+    """(nom, octets, type) d'une image d'Open WebUI designee par son identifiant (chercher_fichiers), si elle
+    appartient a l'utilisateur (ou s'il est administrateur)."""
+    import inspect
+    from open_webui.models.files import Files
+    from open_webui.storage.provider import Storage
+
+    modele = Files.get_file_by_id(fid)
+    modele = await modele if inspect.isawaitable(modele) else modele
+    if not modele or not getattr(modele, "path", None):
+        raise ValueError("aucune image avec l'identifiant " + fid)
+    if (user or {}).get("role") != "admin" and modele.user_id != (user or {}).get("id"):
+        raise ValueError("cette image appartient a un autre utilisateur")
+    ct = ((getattr(modele, "meta", None) or {}).get("content_type")) or "image/png"
+    if not ct.startswith("image/"):
+        raise ValueError("ce fichier n'est pas une image")
+    chemin = await asyncio.to_thread(Storage.get_file, modele.path)
+
+    def lire():
+        with open(chemin, "rb") as h:
+            return h.read()
+
+    return (getattr(modele, "filename", "") or (fid + ".png"), await asyncio.to_thread(lire), ct)
+
+
 def _choisir(images, n: int):
     idx = n - 1 if n > 0 else len(images) + n
     return images[idx] if 0 <= idx < len(images) else None
@@ -321,6 +346,7 @@ class Tools:
         images_reference: str = "",
         rapide: bool = True,
         graine: int = -1,
+        image_id: str = "",
         __event_emitter__=None,
         __request__=None,
         __user__: dict = None,
@@ -339,6 +365,7 @@ class Tools:
         :param images_reference: Une ou deux images de reference, numeros separes par une virgule (ex. "-2" ou "1,3"), ou vide.
         :param rapide: Vrai (defaut) = 4 etapes avec la LoRA Lightning (quelques secondes) ; faux = 40 etapes, qualite maximale.
         :param graine: Graine aleatoire pour reproduire un resultat (-1 pour une graine aleatoire).
+        :param image_id: L'identifiant d'une image d'une autre conversation, donne par chercher_fichiers : elle devient l'image a modifier (« image 1 »), a la place de image ; les images_reference restent des numeros de cette conversation.
         :return: Une confirmation (l'image modifiee est jointe a la reponse) ou un message d'erreur.
         """
         meta = __metadata__ or {}
@@ -361,9 +388,17 @@ class Tools:
             images = await _images_de_la_conversation(chat_id)
         except Exception as e:
             return "Lecture des images de la conversation impossible : " + type(e).__name__ + " " + str(e)[:200]
-        if not images:
-            return "Aucune image dans la conversation : demande a l'utilisateur de joindre l'image a modifier, ou genere-la d'abord."
-        choix = [_choisir(images, image)]
+        if image_id.strip():
+            try:
+                principale = await _image_par_id(image_id.strip(), __user__)
+            except Exception as e:
+                return "Image introuvable : " + str(e) + ". Utilise chercher_fichiers pour trouver son identifiant."
+        elif not images:
+            return ("Aucune image dans la conversation : demande a l'utilisateur de joindre l'image a modifier, genere-la "
+                    "d'abord, ou retrouve-la dans une autre conversation avec chercher_fichiers puis image_id.")
+        else:
+            principale = _choisir(images, image)
+        choix = [principale]
         for n in [x.strip() for x in (images_reference or "").split(",") if x.strip()][:2]:
             try:
                 choix.append(_choisir(images, int(n)))

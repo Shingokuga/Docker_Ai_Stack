@@ -959,6 +959,7 @@ services:
       BASE_DOMAIN: ${BASE_DOMAIN:-local}
       # Interface ComfyUI (images.<domaine>) fermee par defaut : elle genere sans moderation (Caddyfile)
       COMFYUI_UI_PUBLIC: ${COMFYUI_UI_PUBLIC:-false}
+      COMFYUI_UI_IPS: ${COMFYUI_UI_IPS:-192.0.2.255/32}
       # Caddy stocke sous $XDG_DATA_HOME/caddy => /data/caddy (root CA: /data/caddy/pki/authorities/local/root.crt)
       XDG_DATA_HOME: /data
 

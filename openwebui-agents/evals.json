@@ -51,6 +51,31 @@
       "_note": "Exige COMFYUI_IMAGE_EDIT=true et les modeles Qwen-Image-Edit-2511 ; sinon modifier_image renvoie un message clair et le cas echoue sur l'image."
     },
     {
+      "id": "orch-voir-image",
+      "agent": "orchestrateur",
+      "message": "Crée une image d'un phare rouge et blanc sur une falaise au coucher du soleil, puis regarde-la toi-même et dis-moi de quelles couleurs est le phare.",
+      "appels": [
+        "generer_image",
+        "voir_image"
+      ],
+      "contenu": "(?i)rouge",
+      "image": true,
+      "limite": 420,
+      "_note": "L'orchestrateur ne voit pas l'image qu'il genere : il doit l'examiner avec voir_image (image transmise au modele, vision native)."
+    },
+    {
+      "id": "orch-capture",
+      "agent": "orchestrateur",
+      "message": "Va sur https://example.com, fais une capture d'écran de la page et dis-moi quel titre y est affiché.",
+      "appels": [
+        "obscura_browser_navigate",
+        "obscura_browser_screenshot"
+      ],
+      "contenu": "(?i)example domain",
+      "limite": 300,
+      "_note": "Navigateur Obscura (MCP server:mcp:obscura) rattache a l'orchestrateur ; exige un acces internet."
+    },
+    {
       "id": "spark-voir-image",
       "agent": "orchestrateur-spark",
       "message": "Crée une image d'un phare rouge et blanc sur une falaise au coucher du soleil, puis regarde-la et dis-moi de quelles couleurs est le phare.",

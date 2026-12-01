@@ -1,7 +1,7 @@
 """
 title: Transcription + diarisation des locuteurs
 author: Stack Universelle AI
-version: 2.2.0
+version: 2.3.0
 description: Transcrit un fichier audio ou video et identifie les locuteurs (qui parle quand). Combine Whisper (texte) et la diarisation pyannote (tours de parole), en local ; le service de diarisation a besoin d'un token Hugging Face dans .env.
 requirements: httpx, pydantic
 """
@@ -160,8 +160,8 @@ class Tools:
             )
         return "\n".join(lignes) if lignes else rep.get("text", "")
 
-    async def transcrire_audio(self, url: str = "", langue: str = "", fichier: str = "", __files__: list = None,
-                               __user__: dict = None, __event_emitter__=None) -> str:
+    async def transcrire_audio(self, url: str = "", langue: str = "", fichier: str = "", fichier_id: str = "",
+                               __files__: list = None, __user__: dict = None, __event_emitter__=None) -> str:
         """
         Transcrit en texte la parole d'un fichier audio ou video (mp3, wav, m4a, mp4...) joint a la conversation
         ou accessible par adresse, en distinguant les locuteurs quand la diarisation est disponible.
@@ -170,11 +170,24 @@ class Tools:
         :param url: L'adresse complete (http ou https) du fichier, ou vide si le fichier est joint a la conversation.
         :param langue: La langue parlee (fr, en...) ou vide pour utiliser la preference de l'utilisateur.
         :param fichier: Le nom du fichier joint a transcrire (ex. "reunion.m4a"), ou vide pour le dernier audio ou video joint.
+        :param fichier_id: L'identifiant d'un enregistrement deja stocke dans Open WebUI (envoye dans une autre conversation), donne par chercher_fichiers, ou vide.
         :return: Le texte transcrit, un segment par ligne avec ses horodatages (et le locuteur si la
                  diarisation est active), ou un message d'erreur.
         """
         joint = None
-        if url:
+        if fichier_id.strip():
+            # Enregistrement d'une autre conversation (chercher_fichiers) : seulement ceux de l'utilisateur.
+            import inspect
+            from open_webui.models.files import Files
+
+            modele = Files.get_file_by_id(fichier_id.strip())
+            modele = await modele if inspect.isawaitable(modele) else modele
+            if not modele:
+                return "Aucun fichier avec l'identifiant " + fichier_id + " : utilise chercher_fichiers pour le trouver."
+            if (__user__ or {}).get("role") != "admin" and modele.user_id != (__user__ or {}).get("id"):
+                return "Ce fichier appartient a un autre utilisateur."
+            joint = {"id": modele.id, "name": getattr(modele, "filename", "") or "audio"}
+        elif url:
             if not url.startswith(("http://", "https://")):
                 return "Adresse invalide : elle doit commencer par http:// ou https://."
         else:

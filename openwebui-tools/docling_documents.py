@@ -1,8 +1,8 @@
 """
 title: Lecture de documents (Docling)
 author: Stack Universelle AI
-version: 1.1.0
-description: Convertit en Markdown propre (tableaux compris) un document (PDF, Word, PowerPoint, page web) joint a la conversation ou accessible par adresse.
+version: 1.2.0
+description: Convertit en Markdown propre (tableaux compris) un document (PDF, Word, PowerPoint, page web) joint a la conversation, deja stocke dans Open WebUI (identifiant donne par chercher_fichiers) ou accessible par adresse.
 requirements: httpx, pydantic
 """
 
@@ -56,6 +56,22 @@ async def _lire_joint(f):
     return (getattr(modele, "filename", "") or _nom_joint(f) or "fichier"), await asyncio.to_thread(lire)
 
 
+async def _lire_par_id(fid: str, user: dict):
+    """(nom, octets) d'un fichier d'Open WebUI designe par son identifiant (chercher_fichiers). Seulement les
+    fichiers de l'utilisateur (ou tous pour un administrateur)."""
+    import inspect
+    from open_webui.models.files import Files
+
+    modele = Files.get_file_by_id(fid)
+    if inspect.isawaitable(modele):
+        modele = await modele
+    if not modele:
+        raise ValueError("aucun fichier avec l'identifiant " + fid)
+    if (user or {}).get("role") != "admin" and modele.user_id != (user or {}).get("id"):
+        raise ValueError("ce fichier appartient a un autre utilisateur")
+    return await _lire_joint({"id": fid, "name": getattr(modele, "filename", "")})
+
+
 def _lister_joints(fichiers) -> str:
     noms = [_nom_joint(f) for f in (fichiers or []) if isinstance(f, dict) and _id_joint(f)]
     return ", ".join(n for n in noms if n) or "aucun"
@@ -74,18 +90,25 @@ class Tools:
     def __init__(self):
         self.valves = self.Valves()
 
-    async def convertir_document(self, url: str = "", fichier: str = "", __files__: list = None,
-                                 __event_emitter__=None) -> str:
+    async def convertir_document(self, url: str = "", fichier: str = "", fichier_id: str = "", __files__: list = None,
+                                 __user__: dict = None, __event_emitter__=None) -> str:
         """
-        Convertit en Markdown un document (PDF, DOCX, PPTX, XLSX, HTML, image scannee...) joint a la conversation
-        ou accessible par adresse. A utiliser pour lire, resumer ou analyser un document de l'utilisateur.
+        Convertit en Markdown un document (PDF, DOCX, PPTX, XLSX, HTML, image scannee...) joint a la conversation,
+        deja stocke dans Open WebUI (envoye ou cree dans une autre conversation) ou accessible par adresse. A utiliser
+        pour lire, resumer ou analyser un document de l'utilisateur.
 
-        :param url: L'adresse complete (http ou https) du document, ou vide si le document est joint a la conversation.
-        :param fichier: Le nom du fichier joint a lire (ex. "contrat.pdf"), ou vide pour le dernier document joint.
+        :param url: L'adresse complete (http ou https) du document, ou vide.
+        :param fichier: Le nom du fichier joint a cette conversation (ex. "contrat.pdf"), ou vide pour le dernier document joint.
+        :param fichier_id: L'identifiant d'un document d'Open WebUI donne par chercher_fichiers (document d'une autre conversation), ou vide.
         :return: Le contenu en Markdown (tronque si tres long) ou un message d'erreur.
         """
         source = None
-        if url:
+        if fichier_id.strip():
+            try:
+                source = await _lire_par_id(fichier_id.strip(), __user__)
+            except Exception as e:
+                return "Lecture du fichier impossible : " + str(e) + ". Utilise chercher_fichiers pour trouver son identifiant."
+        elif url:
             if not url.startswith(("http://", "https://")):
                 return "Adresse invalide : elle doit commencer par http:// ou https://."
         else:

@@ -88,12 +88,10 @@
     {
       "id": "vision_images",
       "file": "vision_images.py",
-      "name": "Voir une image (petites cartes)",
-      "description": "Regarde une image de la conversation (jointe, générée ou modifiée) avec LFM3-VL-2B, pour les modèles sans vision (Spark).",
+      "name": "Images et fichiers d'Open WebUI",
+      "description": "Montre une image au modèle (générée, d'un message précédent, capture d'écran d'Obscura, autre conversation, adresse web) et retrouve les fichiers de l'utilisateur dans Open WebUI. Sans vision (Spark) : description par LFM3-VL-2B.",
       "requires": [
-        "open-webui",
-        "litellm",
-        "llama-vision"
+        "open-webui"
       ],
       "valves": {
         "VISION_URL": "http://litellm:4000/v1",

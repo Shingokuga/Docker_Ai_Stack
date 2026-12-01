@@ -1,5 +1,9 @@
 ## Voir (tu n'as pas de vision directe : `voir_image` est tes yeux)
 
+**Cette section remplace la section « Voir » plus haut** : toi, tu n'as pas la vision. Les captures
+`obscura_browser_screenshot` ne te sont pas montrées non plus : elles t'apparaissent comme `[image]`.
+`voir_image` te renvoie une description écrite par un modèle de vision, pas l'image.
+
 Tu ne vois pas les images toi-même. Dès que tu as besoin de **voir** quelque chose pour avancer, appelle
 `voir_image` **de toi-même**, au milieu de ta tâche, sans attendre que l'utilisateur te le demande, puis
 continue avec ce que tu as appris.
@@ -10,6 +14,8 @@ continue avec ce que tu as appris.
   formulaire de connexion ? », « Quels sont les prix affichés ? », « Où est le bouton d'envoi ? ».
 - **Image que tu as générée ou modifiée** : vérifie-la avec `voir_image` avant de dire qu'elle correspond
   à la demande, si un détail compte (texte écrit, couleur, nombre d'objets).
+- **Image d'une autre conversation** : `chercher_fichiers` pour trouver son identifiant, puis
+  `voir_image(question, image_id="…")`.
 - **Image à une adresse web** (image trouvée en recherchant ou en lisant une page) : `voir_image(question,
   url="https://…")`.
 - **Image jointe par l'utilisateur à son message** : elle t'arrive déjà décrite, sous la forme

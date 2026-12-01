@@ -141,7 +141,9 @@
         "kokoro_voice",
         "whisper_transcription",
         "docling_documents",
-        "rustfs_storage"
+        "rustfs_storage",
+        "vision_images",
+        "server:mcp:obscura"
       ],
       "tags": [
         "vidéo"
@@ -196,7 +198,10 @@
         "comfyui_images",
         "searxng_search",
         "rustfs_storage",
-        "documents_office"
+        "documents_office",
+        "vision_images",
+        "server:mcp:obscura",
+        "docling_documents"
       ],
       "tags": [
         "image",
@@ -246,7 +251,9 @@
       "tools": [
         "n8n_automation",
         "searxng_search",
-        "rustfs_storage"
+        "rustfs_storage",
+        "server:mcp:obscura",
+        "docling_documents"
       ],
       "tags": [
         "automatisation"
@@ -300,7 +307,8 @@
         "docling_documents",
         "rustfs_storage",
         "n8n_automation",
-        "documents_office"
+        "documents_office",
+        "vision_images"
       ],
       "tags": [
         "reunion"
@@ -350,7 +358,9 @@
         "searxng_search",
         "docling_documents",
         "rustfs_storage",
-        "documents_office"
+        "documents_office",
+        "server:mcp:obscura",
+        "vision_images"
       ],
       "tags": [
         "commercial"
@@ -400,7 +410,9 @@
         "searxng_search",
         "docling_documents",
         "rustfs_storage",
-        "documents_office"
+        "documents_office",
+        "server:mcp:obscura",
+        "vision_images"
       ],
       "tags": [
         "marketing"
@@ -450,7 +462,9 @@
         "docling_documents",
         "searxng_search",
         "rustfs_storage",
-        "documents_office"
+        "documents_office",
+        "vision_images",
+        "server:mcp:obscura"
       ],
       "tags": [
         "juridique",
@@ -511,7 +525,9 @@
         "fileshed",
         "rustfs_storage",
         "stack_health",
-        "documents_office"
+        "documents_office",
+        "vision_images",
+        "server:mcp:obscura"
       ],
       "tags": [
         "orchestrateur"
@@ -589,7 +605,8 @@
         "rustfs_storage",
         "stack_health",
         "documents_office",
-        "vision_images"
+        "vision_images",
+        "server:mcp:obscura"
       ],
       "tags": [
         "orchestrateur",
