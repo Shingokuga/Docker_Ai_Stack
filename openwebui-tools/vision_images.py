@@ -1,7 +1,7 @@
 """
 title: Voir une image (petites cartes)
 author: Stack Universelle AI
-version: 1.2.0
+version: 1.3.0
 description: Pour les modeles sans vision (Spark-X2.6-4B sur petite carte) : regarde une image avec LFM3-VL-2B (jointe, generee, modifiee, capture d'ecran renvoyee par un outil comme le navigateur Obscura, ou image a une adresse web) et la decrit, ou repond a une question precise a son sujet.
 requirements: httpx, pydantic
 """
@@ -20,11 +20,17 @@ import re
 
 from pydantic import BaseModel, Field
 
+REGLES_VISION = (
+    "Regles : decris uniquement ce qui est visible dans l'image. N'invente rien et n'interprete pas : pas de "
+    "detail que tu supposes (matiere, texture, partie cachee, intention, marque) sans le voir clairement. Si un "
+    "element est flou, petit, cache ou ambigu, ecris « incertain » a cote. Si tu ne peux pas repondre d'apres "
+    "l'image, reponds « je ne vois pas ». Pour un nombre d'objets, compte-les un par un en indiquant leur position."
+)
 CONSIGNE = (
-    "Decris cette image en francais, precisement et sans interpretation : ce qu'elle montre (sujet, objets, "
-    "personnes et leurs actions), le texte lisible recopie mot pour mot, les couleurs, la disposition, le "
-    "style (photo, dessin, capture d'ecran, schema, document scanne). S'il s'agit d'un document ou d'un "
-    "tableau, recopie son contenu. Pas de preambule."
+    "Decris cette image en francais, precisement : ce qu'elle montre (sujet, objets, personnes et leurs "
+    "actions), le texte lisible recopie mot pour mot, les couleurs, la disposition, le style (photo, dessin, "
+    "capture d'ecran, schema, document scanne). S'il s'agit d'un document ou d'un tableau, recopie son contenu. "
+    "Pas de preambule.\n\n" + REGLES_VISION
 )
 
 
@@ -195,20 +201,32 @@ class Tools:
                 return "Image illisible (fichier introuvable dans le stockage d'Open WebUI)."
             origine = "l'image " + str(i + 1) + " sur " + str(len(ids))
         await statut("Je regarde l'image...")
-        consigne = (question.strip() + "\n\nReponds en francais, precisement, d'apres l'image seule.") if question.strip() else CONSIGNE
-        # Image avant la consigne (ordre de la fiche LFM3-VL). 4096 jetons : raisonnement (plafonne a 2048 par le
-        # serveur, --reasoning-budget) + reponse. Echantillonnage : celui du serveur (reglages de la fiche).
-        corps = {"model": self.valves.VISION_MODELE, "max_tokens": 4096,
-                 "messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": data_url}},
-                                                           {"type": "text", "text": consigne}]}]}
+        q = question.strip()
+        consigne = (q + "\n\nReponds en francais, d'apres l'image seule.\n\n" + REGLES_VISION) if q else CONSIGNE
+        # Si la reponse revient vide (raisonnement trop long), une seule relance, plus courte.
+        relance = ((q + "\n\nReponds en une ou deux phrases, d'apres l'image seule. Si tu ne sais pas, "
+                    "reponds « je ne vois pas ».") if q else
+                   "Decris cette image en francais en trois phrases : sujet, elements principaux, texte lisible. "
+                   "N'invente rien.")
         entetes = {"Authorization": "Bearer " + self.valves.VISION_CLE} if self.valves.VISION_CLE else {}
         try:
             import httpx
 
             async with httpx.AsyncClient(timeout=self.valves.TIMEOUT) as c:
-                r = await c.post(self.valves.VISION_URL.rstrip("/") + "/chat/completions", json=corps, headers=entetes)
-                r.raise_for_status()
-                texte = _reponse(r.json())
+                for tentative, texte_consigne in enumerate((consigne, relance)):
+                    # Image avant la consigne (ordre de la fiche LFM3-VL). 4096 jetons : raisonnement (plafonne a
+                    # 2048 par le serveur, --reasoning-budget) + reponse. Echantillonnage : celui du serveur.
+                    corps = {"model": self.valves.VISION_MODELE, "max_tokens": 4096,
+                             "messages": [{"role": "user", "content": [
+                                 {"type": "image_url", "image_url": {"url": data_url}},
+                                 {"type": "text", "text": texte_consigne}]}]}
+                    r = await c.post(self.valves.VISION_URL.rstrip("/") + "/chat/completions", json=corps, headers=entetes)
+                    r.raise_for_status()
+                    texte = _reponse(r.json())
+                    if texte and not texte.startswith("(reponse incomplete"):
+                        break
+                    if tentative == 0:
+                        await statut("Réponse vide, je reformule...")
         except Exception as e:
             await statut("Lecture impossible", True)
             return ("Lecture de l'image impossible (" + type(e).__name__ + ") : le service de vision "

@@ -1,7 +1,7 @@
 """
 title: Vision relais (petites cartes)
 author: Stack Universelle AI
-version: 1.1.0
+version: 1.2.0
 description: Pour les modeles sans vision (Spark-X2.6-4B sur petite carte) : chaque image jointe est decrite par un petit modele de vision (LFM3-VL-2B) et remplacee par sa description. Sans effet sur les autres modeles.
 requirements: httpx, pydantic
 """
@@ -27,11 +27,17 @@ if _C is None:
     sys.modules["_vision_relais_cache"] = _C
 CACHE = _C.CACHE
 
+REGLES_VISION = (
+    "Regles : decris uniquement ce qui est visible dans l'image. N'invente rien et n'interprete pas : pas de "
+    "detail que tu supposes (matiere, texture, partie cachee, intention, marque) sans le voir clairement. Si un "
+    "element est flou, petit, cache ou ambigu, ecris « incertain » a cote. Si tu ne peux pas repondre d'apres "
+    "l'image, reponds « je ne vois pas ». Pour un nombre d'objets, compte-les un par un en indiquant leur position."
+)
 CONSIGNE = (
-    "Decris cette image en francais, precisement et sans interpretation : ce qu'elle montre (sujet, objets, "
-    "personnes et leurs actions), le texte lisible recopie mot pour mot, les couleurs, la disposition, le "
-    "style (photo, dessin, capture d'ecran, schema, document scanne). S'il s'agit d'un document ou d'un "
-    "tableau, recopie son contenu. Pas de preambule."
+    "Decris cette image en francais, precisement : ce qu'elle montre (sujet, objets, personnes et leurs "
+    "actions), le texte lisible recopie mot pour mot, les couleurs, la disposition, le style (photo, dessin, "
+    "capture d'ecran, schema, document scanne). S'il s'agit d'un document ou d'un tableau, recopie son contenu. "
+    "Pas de preambule.\n\n" + REGLES_VISION
 )
 
 
