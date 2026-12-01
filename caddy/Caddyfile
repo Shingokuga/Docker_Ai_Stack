@@ -92,7 +92,7 @@ images.{$BASE_DOMAIN} {
     # Interface ComfyUI FERMEE par defaut : elle genere sans aucune moderation. La generation et la
     # modification d'images passent par le chat (outil comfyui_images, avec moderation). La page d'accueil
     # repond 200 (test de sante), tout le reste 403. COMFYUI_UI_PUBLIC=true dans .env pour la rouvrir a tous ;
-    # COMFYUI_UI_IPS="192.168.1.58 192.168.1.18" (IP ou plages CIDR, separees par des espaces) pour l'ouvrir
+    # COMFYUI_UI_IPS="192.0.2.10 198.51.100.0/24" (IP ou plages CIDR, separees par des espaces) pour l'ouvrir
     # seulement aux postes de l'administrateur. Jamais chez un client : pas de moderation (accord Qwen-Image).
     # Valeur par defaut 192.0.2.255/32 : adresse de documentation (RFC 5737), jamais attribuee.
     @ferme {
