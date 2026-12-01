@@ -1,7 +1,7 @@
 """
-title: Images et fichiers d'Open WebUI
+title: Voir les images et retrouver les fichiers
 author: Stack Universelle AI
-version: 2.0.0
+version: 2.0.1
 description: Montre une image au modele (jointe, generee, modifiee, capture d'ecran d'un outil comme le navigateur Obscura, image d'une autre conversation ou d'une adresse web) et retrouve les fichiers de l'utilisateur dans Open WebUI (images, documents, audio deja crees ou envoyes, toutes conversations). Modele avec vision (Qwen) : il voit l'image elle-meme. Modele sans vision (Spark) : LFM3-VL-2B la decrit.
 requirements: httpx, pydantic
 """
