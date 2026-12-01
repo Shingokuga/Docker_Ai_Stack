@@ -220,13 +220,24 @@ services:
     #   cpus: 8.0
 
   # ---------------- Pipeline « petite carte » (profil petite-carte, optionnel) ----------------
-  # Spark-X2.6-4B (Apache-2.0, texte) accelere par son DSpark (decodage speculatif, integre a llama.cpp
-  # officiel depuis b12843), et LFM3-VL-2B (vision, LFM Open License : usage commercial reserve aux entites
-  # de moins de 10 M$ de chiffre d'affaires) qui decrit les images pour Spark (filtre vision_relais).
+  # Spark-X2.6-4B (Apache-2.0, texte) accelere par son DSpark (decodage speculatif), et LFM3-VL-2B (vision,
+  # LFM Open License : usage commercial reserve aux entites de moins de 10 M$ de chiffre d'affaires) qui
+  # decrit les images pour Spark (filtre vision_relais).
   # Non demarres par defaut. ./stack petite-carte installer | creer | demarrer | arreter
   # (creer : conteneurs crees a l'arret, visibles dans Portainer).
+  # llama-spark tourne sur le llama.cpp de XHToken, construit localement (commit fige SPARK_LLAMA_REF, versions.env) :
+  # le llama.cpp officiel charge Spark mais pas son draft DSpark (son chargeur dflash exige attn_q_norm, absent
+  # du draft de Spark ; « Integration into upstream llama.cpp is in progress » selon XHToken). Revenir a
+  # ${IMG_LLAMA} des que l'officiel le gere. SPARK_CUDA_ARCH (ex. 120 pour Blackwell) : fixe par
+  # ./stack petite-carte creer d'apres la carte ; « default » = toutes les architectures (bien plus long).
   llama-spark:
-    image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
+    image: ustack-llama-spark:${SPARK_LLAMA_REF:?SPARK_LLAMA_REF manquant (versions.env)}
+    build:
+      context: https://github.com/XHToken/llama.cpp.git#${SPARK_LLAMA_REF}
+      dockerfile: .devops/cuda.Dockerfile
+      target: server
+      args:
+        CUDA_DOCKER_ARCH: ${SPARK_CUDA_ARCH:-default}
     <<: *gpu
     restart: unless-stopped
     profiles: ["petite-carte"]

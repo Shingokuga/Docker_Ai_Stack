@@ -1477,14 +1477,25 @@ cmd_petite_carte() {
             bash download-models.sh --petite-carte-only
             ;;
         creer)
+            # Architecture CUDA de la carte (12.0 -> 120) : construit pour elle seule, quelques minutes au lieu
+            # d'une heure pour toutes. Forcable via SPARK_CUDA_ARCH dans .env.
+            if [ -z "${SPARK_CUDA_ARCH:-}" ]; then
+                SPARK_CUDA_ARCH=$(env_file_value .env SPARK_CUDA_ARCH 2>/dev/null || true)
+            fi
+            if [ -z "${SPARK_CUDA_ARCH:-}" ]; then
+                SPARK_CUDA_ARCH=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' .' || true)
+            fi
+            export SPARK_CUDA_ARCH="${SPARK_CUDA_ARCH:-default}"
+            echo "Construction de llama.cpp (XHToken, DSpark) pour l'architecture CUDA ${SPARK_CUDA_ARCH} (plusieurs minutes)..."
+            dc_compose --profile petite-carte build llama-spark || return 1
             dc_compose --profile petite-carte create llama-spark llama-vision || return 1
             echo "✅ Conteneurs llama-spark et llama-vision crees (a l'arret) : visibles dans Portainer."
             ;;
         demarrer)
-            dc_compose --profile petite-carte up -d --no-deps llama-spark llama-vision || return 1
+            dc_compose --profile petite-carte up -d --no-deps --no-build llama-spark llama-vision || { echo "   (image llama-spark absente ? lancer d'abord ./stack petite-carte creer)" >&2; return 1; }
             echo "Outils et agent de test (vision_relais, « L'orchestrateur (Spark) »)..."
             python3 scripts/create-webui-tools.py vision_relais || true
-            python3 scripts/create-webui-agents.py orchestrateur-spark --no-knowledge || true
+            python3 scripts/create-webui-agents.py orchestrateur-spark --sets owner --no-knowledge || true
             echo "✅ Demarres. Suivre le chargement : ./stack logs -f llama-spark llama-vision"
             ;;
         arreter)
