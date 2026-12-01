@@ -100,8 +100,8 @@ images.{$BASE_DOMAIN} {
         not remote_ip {$COMFYUI_UI_IPS:192.0.2.255/32}
     }
     handle @ferme {
-        respond / "Interface ComfyUI fermée : générez et modifiez les images depuis le chat (avec modération). Administrateur : COMFYUI_UI_PUBLIC=true dans .env pour l'ouvrir." 200
-        respond 403
+        respond / "Interface ComfyUI fermée : générez et modifiez les images depuis le chat (avec modération). Administrateur : COMFYUI_UI_IPS dans .env pour l'ouvrir à vos postes (IP vue par Caddy : {remote_host})." 200
+        respond "Interdit (IP vue par Caddy : {remote_host})" 403
     }
     reverse_proxy comfyui:8188
 }

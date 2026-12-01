@@ -1,7 +1,7 @@
 """
 title: Generation d'images (ComfyUI)
 author: Stack Universelle AI
-version: 1.4.0
+version: 1.5.0
 description: Genere une image a partir d'une description avec Qwen-Image 2.1 sur ComfyUI et l'attache a la reponse dans le chat ; modifie une image de la conversation avec Qwen-Image-Edit-2511.
 requirements: httpx, pydantic
 """
@@ -25,6 +25,29 @@ NOEUD_PROMPT = "459:474"     # ComfySwitchNode : entree on_false = texte du prom
 NOEUD_REECRITURE = "459:471"  # TextGenerate : reecriture optionnelle du prompt
 NOEUD_FORMAT = "13"          # ResolutionSelector : aspect_ratio + megapixels
 NOEUD_SAMPLER = "459:458"    # KSampler : graine et pas
+
+# Formats acceptes par le noeud ResolutionSelector (ComfyUI a renomme « Landscape » / « Portrait » en
+# « Widescreen » / « Portrait Widescreen ») : on accepte « 16:9 », l'ancien libelle ou le nouveau.
+FORMATS = ["1:1 (Square)", "2:3 (Portrait Photo)", "3:2 (Photo)", "3:4 (Portrait Standard)", "4:3 (Standard)",
+           "9:16 (Portrait Widescreen)", "16:9 (Widescreen)", "21:9 (Ultrawide)"]
+
+
+def _format(texte) -> str:
+    ratio = str(texte or "").strip().split(" ")[0].replace("/", ":").replace("x", ":")
+    for f in FORMATS:
+        if f.split(" ")[0] == ratio:
+            return f
+    return FORMATS[0]
+
+
+def _sans_image(histo_pid: dict, erreurs) -> Optional[str]:
+    """Message d'erreur si ComfyUI a fini sans produire d'image (sortie image refusee a la validation)."""
+    etat = histo_pid.get("status", {})
+    if not etat.get("completed") and etat.get("status_str") != "success":
+        return None
+    if any(s.get("images") for s in histo_pid.get("outputs", {}).values()):
+        return None
+    return "ComfyUI a termine sans produire d'image" + (" : " + json.dumps(erreurs)[:500] if erreurs else ".")
 
 # 1.3.0 : moderation avant toute generation ou modification (meme code que openwebui-tools/moderation_images.py,
 # verifie par scripts/test-moderation.py). Refus si la moderation est indisponible.
@@ -269,7 +292,7 @@ class Tools:
         (sujet, style, lumiere, ambiance), de preference en anglais.
 
         :param description: La description detaillee de l'image souhaitee.
-        :param format_image: Le format : '1:1 (Square)', '16:9 (Landscape)' ou '9:16 (Portrait)'.
+        :param format_image: Le format : '1:1', '16:9' (paysage), '9:16' (portrait), '3:2', '2:3', '4:3', '3:4' ou '21:9'.
         :param graine: Graine aleatoire pour reproduire une image (-1 pour une graine aleatoire).
         :return: Une confirmation (l'image est affichee dans le chat) ou un message d'erreur.
         """
@@ -284,7 +307,7 @@ class Tools:
         wf = json.loads(json.dumps(WORKFLOW))
         wf[NOEUD_PROMPT]["inputs"]["on_false"] = description
         wf[NOEUD_REECRITURE]["inputs"]["prompt"] = description
-        wf[NOEUD_FORMAT]["inputs"]["aspect_ratio"] = format_image
+        wf[NOEUD_FORMAT]["inputs"]["aspect_ratio"] = _format(format_image)
         wf[NOEUD_SAMPLER]["inputs"]["seed"] = graine if graine >= 0 else random.randint(0, 2**48)
         wf[NOEUD_SAMPLER]["inputs"]["steps"] = self.valves.ETAPES
 
@@ -301,6 +324,10 @@ class Tools:
                     return "ComfyUI refuse le workflow : " + r.text[:600] + " (verifie le format_image ou que les modeles sont installes)."
                 r.raise_for_status()
                 pid = r.json()["prompt_id"]
+                erreurs = r.json().get("node_errors") or {}
+                if erreurs:
+                    await statut("Echec", True)
+                    return "ComfyUI refuse le workflow : " + json.dumps(erreurs)[:600]
                 for essai in range(self.valves.ATTENTE_MAX // 2):
                     await asyncio.sleep(2)
                     if essai % 5 == 0:
@@ -312,6 +339,10 @@ class Tools:
                         statut_h = histo[pid].get("status", {})
                         if statut_h.get("status_str") == "error":
                             return "La generation a echoue dans ComfyUI : " + json.dumps(statut_h.get("messages", []))[:500]
+                        vide = _sans_image(histo[pid], statut_h.get("messages"))
+                        if vide:
+                            await statut("Echec", True)
+                            return vide
                         for sortie in histo[pid].get("outputs", {}).values():
                             for img in sortie.get("images", []):
                                 q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")})
@@ -439,6 +470,10 @@ class Tools:
                     return "ComfyUI refuse le workflow d'edition : " + r.text[:600]
                 r.raise_for_status()
                 pid = r.json()["prompt_id"]
+                erreurs = r.json().get("node_errors") or {}
+                if erreurs:
+                    await statut("Echec", True)
+                    return "ComfyUI refuse le workflow d'edition : " + json.dumps(erreurs)[:600]
                 for essai in range(self.valves.ATTENTE_MAX // 2):
                     await asyncio.sleep(2)
                     if essai % 5 == 0:
@@ -451,6 +486,10 @@ class Tools:
                     etat = histo[pid].get("status", {})
                     if etat.get("status_str") == "error":
                         return "La modification a echoue dans ComfyUI : " + json.dumps(etat.get("messages", []))[:500]
+                    vide = _sans_image(histo[pid], etat.get("messages"))
+                    if vide:
+                        await statut("Echec", True)
+                        return vide
                     for sortie in histo[pid].get("outputs", {}).values():
                         for img in sortie.get("images", []):
                             q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")})

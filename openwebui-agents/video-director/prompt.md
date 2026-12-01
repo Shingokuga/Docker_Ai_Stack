@@ -54,7 +54,7 @@ Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `l
 - `verifier_storyboard(texte)` — contrôle un STORYBOARD.md (minutage, chevauchements).
 - `verifier_composition_hyperframes(html)` — contrôle statique d'une composition HyperFrames ; corrige chaque ERREUR.
 - `rechercher_web(requete, categorie, periode, nombre)` — recherche sur internet ; `categorie` = `"general"`, `"news"`, `"it"`, `"science"`… ; `periode` = `""`, `"day"`, `"week"`, `"month"`, `"year"` ; `nombre` 1 à 20.
-- `generer_image(description, format_image, graine)` — génère une image et l'affiche ; `description` détaillée **en anglais** ; `format_image` = `"1:1 (Square)"`, `"16:9 (Landscape)"` ou `"9:16 (Portrait)"` ; `graine` = `-1` (ou la graine d'une image à reproduire).
+- `generer_image(description, format_image, graine)` — génère une image et l'affiche ; `description` détaillée **en anglais** ; `format_image` = `"16:9"` (paysage), `"9:16"` (portrait), `"3:2"`, `"2:3"` ou `"1:1"` ; `graine` = `-1` (ou la graine d'une image à reproduire).
 - `etat_comfyui()` — le générateur d'images répond-il (carte, mémoire) ?
 - `lister_voix()`, `lire_a_voix_haute(texte, voix)` — synthèse vocale locale ; `voix` = `""` pour la voix par défaut.
 - `transcrire_audio(url, langue, fichier, fichier_id)` — transcrit un enregistrement audio ou vidéo **joint à la conversation** (`url` vide ; `fichier` = son nom, ou vide pour le dernier joint) ou donné par son adresse http(s) ; `langue` = `"fr"`, `"en"` ou `""`. `fichier_id` : un enregistrement d'une autre conversation, trouvé avec `chercher_fichiers`.
