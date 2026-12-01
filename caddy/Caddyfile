@@ -114,6 +114,11 @@ http://certificat.{$BASE_DOMAIN} {
         header Content-Disposition "attachment; filename=root.crt"
         file_server
     }
+    handle /marque-pages.html {
+        root * /srv/certificat
+        header Content-Disposition "attachment; filename=marque-pages-stack.html"
+        file_server
+    }
     handle {
         root * /srv/certificat
         file_server

@@ -1628,6 +1628,9 @@ case "${1:-}" in
     identifiants|credentials)
         exec bash scripts/show-credentials.sh
         ;;
+    marque-pages|favoris|bookmarks)
+        exec bash scripts/marque-pages.sh "${@:2}"
+        ;;
     comptes|accounts)
         exec bash scripts/init-accounts.sh
         ;;

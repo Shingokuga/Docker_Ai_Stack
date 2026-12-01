@@ -1235,6 +1235,9 @@ final_summary() {
     # Adresses + identifiants de chaque service
     bash scripts/show-credentials.sh || warn "Affichage des identifiants impossible : ils sont dans le fichier .env"
 
+    # Dossier de marque-pages a importer (et ouverture des pages si session graphique locale)
+    bash scripts/marque-pages.sh --ouvrir || warn "Marque-pages non generes : ./stack marque-pages"
+
     # Agents Open WebUI : modeles prets a l'emploi (bases, skills, suggestions)
     python3 scripts/show-agents.py || true
 
