@@ -53,8 +53,8 @@ def main():
     if not cid:
         print("❌ Open WebUI n'est pas demarre.")
         return 1
-    ip = subprocess.run(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", cid],
-                        capture_output=True, text=True).stdout.strip()
+    ip = subprocess.run(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", cid],
+                        capture_output=True, text=True).stdout.split()[0]
     base = "http://" + ip + ":8080"
     # WEBUI_TOKEN : evite de se reconnecter a chaque appel (Open WebUI limite les tentatives de login)
     token = os.environ.get("WEBUI_TOKEN", "")

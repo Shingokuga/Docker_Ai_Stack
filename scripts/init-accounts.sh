@@ -35,7 +35,7 @@ container_ip() {
     local cid
     cid=$(compose ps -q "$1" 2>/dev/null | head -1)
     [ -n "$cid" ] || return 1
-    docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cid" 2>/dev/null
+    docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$cid" 2>/dev/null | awk '{print $1}'  # une IP par reseau : la premiere
 }
 
 # Appel HTTP : api <ip> <port> <methode> <chemin> [json] [header...]

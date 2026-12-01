@@ -48,10 +48,10 @@ def container_ip(service):
     if not cid:
         return None
     r = subprocess.run(
-        ["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", cid[0]],
+        ["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", cid[0]],
         capture_output=True, text=True,
     )
-    return r.stdout.strip() or None
+    return (r.stdout.split() or [None])[0]  # une IP par reseau : la premiere suffit (joignable depuis l hote)
 
 
 def login(base, email, password):
