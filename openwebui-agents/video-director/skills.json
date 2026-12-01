@@ -197,6 +197,13 @@
       "origin": "openclaw"
     },
     {
+      "id": "earshot",
+      "name": "earshot",
+      "description": "Listen with earshot whenever you must judge, choose, trim, verify or compare sound you cannot hear: pick music or a sound effect from candidates (rank), check a recording is real (realness), measure loudness and when each sound lands (measure, timeline), build a film's sound effects from the shipped bank (sfx, kit). Commands run in the studio: executer_video(projet, \"earshot\", \"...\").",
+      "kb": "son-montage",
+      "origin": "own"
+    },
+    {
       "id": "plan-sonore",
       "name": "plan-sonore",
       "kb": "son-montage",

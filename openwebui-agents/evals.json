@@ -344,6 +344,21 @@
       "appels": [
         "verifier_storyboard"
       ]
+    },
+    {
+      "id": "video-studio-rendu",
+      "agent": "video-director",
+      "message": "Test rapide du studio : fais une vidéo de 3 secondes, fond vert foncé, le titre « Bonjour » qui apparaît en fondu, sans son (silence voulu). Projet test-eval-bonjour. Rends-la et joins le MP4.",
+      "appels": [
+        "creer_projet_video",
+        "ecrire_fichier_video",
+        "rendre_video",
+        "livrer_video"
+      ],
+      "interdits": [
+        "generer_image"
+      ],
+      "limite": 900
     }
   ]
 }

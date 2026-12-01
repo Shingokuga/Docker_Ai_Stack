@@ -30,6 +30,11 @@ Les licences sont lues à la ref épinglée dans `versions.env`, `docker-compose
 | Caddy | 2.11.7 | Apache-2.0 | [LICENSE](https://raw.githubusercontent.com/caddyserver/caddy/v2.11.7/LICENSE) | Aucune restriction d'usage commercial |
 | Obscura | 0.2.5 | Apache-2.0 | [LICENSE](https://raw.githubusercontent.com/h4ckf0r0day/obscura/v0.2.5/LICENSE) | Aucune restriction d'usage commercial (voir Q5) |
 | ComfyUI | nightly-20261030 | GPL-3.0 | [LICENSE](https://raw.githubusercontent.com/comfyanonymous/ComfyUI/b5a432157de6b8884f81104cd02926adf4d597e4/LICENSE) | Voir obligations GPL (Q4) |
+| Studio vidéo (image construite localement, studio-video/Dockerfile) : HyperFrames CLI | 0.9.38 | Apache-2.0 (package.json) | [npm](https://www.npmjs.com/package/hyperframes/v/0.9.38) | Aucune restriction d'usage commercial. Télémétrie coupée ; commandes cloud refusées par le studio |
+| Studio vidéo : earshot | v0.4.1 | MIT | [LICENSE](https://raw.githubusercontent.com/Leonxlnx/earshot/v0.4.1/LICENSE) | Aucune restriction d'usage commercial. Banque de sons fournie avec le paquet |
+| Studio vidéo : FFmpeg (build statique BtbN, variante gpl) | n8.0.1 | GPL-3.0 (build « gpl ») | [FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) | Utilisé sans modification, image construite sur la machine du client (pas de redistribution de binaire par l'intégrateur) ; voir Q4 |
+| Studio vidéo : chrome-headless-shell (Chrome for Testing) | stable à la construction | Conditions de Google Chrome for Testing / Chromium (BSD-3-Clause et tiers) | [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/) | Téléchargé à la construction de l'image, non redistribué |
+| Voix française (image construite localement, voix-fr/Dockerfile) : paquet neutts | 1.4.1 | Dépôt neuphonic/neutts : NeuTTS Open License v1.0 (fichier LICENSE) | [LICENSE](https://raw.githubusercontent.com/neuphonic/neutts/main/LICENSE) | Voir Q8 (seuil de chiffre d'affaires) |
 | ComfyUI-Docker (image yanwk/comfyui-boot) | nightly-20261030-b1aa558 | Mulan Public License, Version 2 (Mulan PubL v2) ; gh api : NOASSERTION | [LICENSE](https://raw.githubusercontent.com/YanWenKun/ComfyUI-Docker/b1aa558f82c544b6a5dd0a8cbc56b06897e8e98e/LICENSE) | Voir Obligations détaillées |
 
 - ComfyUI : aucun tag n'est épinglé, l'image déployée est `yanwk/comfyui-boot:nightly-20261030-b1aa558` (`docker-compose.yml`) ; le lien lit LICENSE au dernier commit de master avant le 2026-10-31 (`gh api -X GET repos/Comfy-Org/ComfyUI/commits -f sha=master -f until=2026-10-30T23:59:59Z -f per_page=1` → b5a432157de6b8884f81104cd02926adf4d597e4).
@@ -65,6 +70,9 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | Qwen/Qwen-Image-2.1 | other / qwen-research | aucun base_model déclaré | [repo](https://huggingface.co/Qwen/Qwen-Image-2.1) |
 | Comfy-Org/Qwen-Image-2.1 | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
 | BennyDaBall/Qwen-Image-2.1-NVFP4 | other / qwen-research-license | Comfy-Org/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/BennyDaBall/Qwen-Image-2.1-NVFP4) |
+| neuphonic/neutts-nano-french-q8-gguf (voix-fr ; dépôt soumis à acceptation, HF_TOKEN) | other (NeuTTS Open License v1.0) | neuphonic/neutts-nano-french | [repo](https://huggingface.co/neuphonic/neutts-nano-french-q8-gguf) |
+| neuphonic/neucodec (voix-fr) | apache-2.0 | aucun base_model déclaré | [repo](https://huggingface.co/neuphonic/neucodec) |
+| laion/larger_clap_general et MIT/ast-finetuned-audioset-10-10-0.4593 (earshot, studio-video, téléchargés au premier usage) | apache-2.0 / bsd-3-clause | — | [CLAP](https://huggingface.co/laion/larger_clap_general) · [AST](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593) |
 | ggml-org/bge-m3-Q8_0-GGUF | mit / null | BAAI/bge-m3 (mit / null) | [repo](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF) |
 | gpustack/bge-reranker-v2-m3-GGUF | apache-2.0 / null | BAAI/bge-reranker-v2-m3 (apache-2.0 / null) | [repo](https://huggingface.co/gpustack/bge-reranker-v2-m3-GGUF) |
 
@@ -209,3 +217,12 @@ Les clauses de n8n, d'Open WebUI, de Redis, de la GPL, de l'AGPL, d'Obscura et d
 - Licence LFM Open License v1.0 (texte : https://huggingface.co/LiquidAI/LFM3-VL-2B/raw/main/LICENSE), relevée le 2026-12-01.
 - Article 5 « Commercial Use Limitation » : l'usage commercial n'est accordé qu'aux entités dont le chiffre d'affaires annuel est inférieur au seuil (« Threshold » : 10 millions de dollars US). Une entité au-delà du seuil n'est pas licenciée pour un usage commercial.
 - Conséquence : à vérifier pour l'intégrateur ET pour chaque client qui fait tourner le modèle. Le profil `petite-carte` n'est pas activé par défaut.
+
+### Q8 Voix française NeuTTS (service voix-fr) et musique du studio vidéo
+
+- Licence NeuTTS Open License v1.0 (texte : https://raw.githubusercontent.com/neuphonic/neutts/main/LICENSE, « Last Updated: 11 December 2025 »), relevée le 2026-12-01.
+- Article 1 : « "Threshold" shall mean annual revenue of 5 million United States dollars ($5,000,000) or more. » Article 5 : l'usage commercial du modèle, de ses dérivés **et de ses sorties** (« Outputs », donc les voix off produites) n'est accordé que si l'entité qui l'utilise ne dépasse pas ce seuil ; au-delà, une licence payante de Neuphonic est nécessaire.
+- Conséquence : à vérifier pour l'intégrateur ET pour chaque client qui fait tourner la voix (chiffre d'affaires annuel < 5 M$). Au-delà : la voix off du studio se replie sur Kokoro (Apache-2.0, `hyperframes tts --voice ff_siwis`), à indiquer au client.
+- Le dépôt Hugging Face est soumis à acceptation : le client (ou l'intégrateur) accepte la licence avec son compte et renseigne `HUGGING_FACE_TOKEN` dans `.env`. Les sorties sont tatouées (watermark Perth) par la bibliothèque.
+- Musique Openverse : licences CC0 ou CC BY par défaut. CC BY impose de **créditer l'auteur** là où la vidéo est publiée : le studio écrit le crédit dans `assets/CREDITS.md` et l'agent le rappelle dans son rapport de livraison.
+

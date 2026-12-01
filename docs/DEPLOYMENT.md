@@ -262,6 +262,37 @@ Le service `comfyui` (5 fichiers, ~41,3 Go) est le seul service supplémentaire 
 
 ---
 
+## Studio vidéo et voix française
+
+L'agent **Video Director** fabrique ses vidéos jusqu'au MP4 dans le service `studio-video` (outil Open WebUI
+`studio_video`), comme un agent avec terminal, mais sans terminal libre.
+
+| Service | Rôle | Image |
+|---|---|---|
+| `studio-video` | HyperFrames 0.9.38 (init, check, snapshot, render…), navigateur de rendu, ffmpeg figé, earshot (mesure et banque de sons, CPU), Openverse (musique libre) | construite localement (`studio-video/Dockerfile`) |
+| `voix-fr` (profil `voix-fr`) | Voix off française NeuTTS Nano French (CPU), API `/v1/audio/speech` | construite localement (`voix-fr/Dockerfile`) |
+
+- **Profil `voix-fr`** : ajouté automatiquement à `COMPOSE_PROFILES` sur x86_64 (par `install.sh`, ou une seule fois par
+  `./stack upgrade`, qui note `VOIXFR_PROFIL=propose` : retiré à la main, il n'est pas remis).
+- **Construction** : `install.sh` et `./stack upgrade` construisent les deux images (environ 15 min la première fois :
+  navigateur, PyTorch CPU, compilation de llama-cpp-python). À la main : `./stack build studio-video voix-fr`, puis
+  `./stack up -d studio-video voix-fr` et `./stack openwebui` (outil et prompt de l'agent).
+- **Sécurité** : liste fermée de programmes et de sous-commandes (pas de `publish`, `cloud`, `share`, `preview`,
+  `--describe`…), pas de shell, chemins limités au projet, URL refusées (sauf `hyperframes capture`). Réseau
+  `studio_net` seul (avec Open WebUI) : le studio n'atteint ni ComfyUI (la génération d'images reste modérée) ni les
+  bases. Clé `STUDIO_VIDEO_CLE` (générée par `scripts/gen-secrets.sh`, ajoutée par `./stack upgrade`).
+- **Projets** : `data/studio-video/projets/<id utilisateur>/<projet>/` ; rendus dans `renders/<projet>-v<N>.mp4`.
+  Le MP4 final est joint à la réponse de l'agent (fichiers Open WebUI).
+- **Premier usage** : earshot télécharge ses modèles (CLAP, AST, ~2,5 Go) dans `data/studio-video/cache`.
+- **Voix** : `HUGGING_FACE_TOKEN` requis, avec la licence NeuTTS acceptée sur
+  https://huggingface.co/neuphonic/neutts-nano-french-q8-gguf (usage commercial gratuit seulement sous 5 M$ de CA
+  annuel, `docs/LICENCES.md` Q8). Sans jeton, l'agent se replie sur Kokoro (`ff_siwis`). Voix fournie : `juliette` ;
+  ajouter une voix = un extrait propre de 3 à 15 s `data/voix-fr/voix/<nom>.wav` + son texte exact `<nom>.txt`.
+- **Limites** : voix-fr sur x86_64 uniquement (le paquet neutts n'existe pas pour ARM) ; rendu HyperFrames seulement (Remotion : fichiers écrits par l'agent, rendu sur une autre machine) ;
+  `STUDIO_MEM_LIMIT` / `STUDIO_CPUS` et `VOIXFR_MEM_LIMIT` / `VOIXFR_CPUS` dans `.env` pour borner les ressources.
+- **Diagnostic** : `./stack logs studio-video`, `./stack logs voix-fr` ; santé : `curl` depuis open-webui sur
+  `http://studio-video:8000/sante` et `http://voix-fr:8000/health` (indique si le modèle de voix est chargé).
+
 ## Gestion de la stack
 
 `./stack` est un wrapper autour de `docker compose` utilisant les fichiers `versions.env` et `.env`.

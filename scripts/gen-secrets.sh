@@ -93,6 +93,8 @@ fill_secret "S3_ROOT_PASSWORD" gen_hex
 fill_secret "OBSCURA_CDP_TOKEN" gen_hex
 # Obscura MCP token (id. pour le serveur MCP interne http://obscura-mcp:3000/mcp)
 fill_secret "OBSCURA_MCP_TOKEN" gen_hex
+# Studio video : cle entre Open WebUI (outil studio_video) et le service studio-video
+fill_secret "STUDIO_VIDEO_CLE" gen_hex
 
 # Open WebUI admin
 # Email par défaut si vide ; mot de passe >= 24 caractères (gen_pass24)

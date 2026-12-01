@@ -1272,7 +1272,10 @@ cmd_upgrade() {
         fi
     done < .env.example
     echo "    ✅ $added variable(s) ajoutee(s) au .env"
+    # nouvelles cles secretes (ex. STUDIO_VIDEO_CLE) : remplies si vides, les valeurs existantes ne bougent pas
+    bash scripts/gen-secrets.sh .env >/dev/null || { echo "❌ generation des secrets impossible" >&2; upgrade_rollback; return 1; }
     ensure_chat_profile
+    ensure_voix_profile
     local changed
     changed=$(git diff --name-only "$old_head" HEAD)
 
@@ -1295,6 +1298,13 @@ cmd_upgrade() {
     # diarization : image construite localement (pas de pull) ; le cache Docker rend le rebuild rapide
     if ! "${dc[@]}" build diarization >/dev/null 2>&1; then
         echo "❌ construction de l'image diarization impossible (voir ./stack logs diarization)" >&2
+        upgrade_rollback; return 1
+    fi
+    # studio-video (et voix-fr si son profil est actif) : idem, versions figees dans versions.env. 1re fois : ~15 min.
+    local a_construire=(studio-video)
+    [[ ",$(env_file_value .env COMPOSE_PROFILES || echo "")," == *,voix-fr,* ]] && a_construire+=(voix-fr)
+    if ! "${dc[@]}" build "${a_construire[@]}" >/dev/null 2>&1; then
+        echo "❌ construction de ${a_construire[*]} impossible (relancer : ./stack build ${a_construire[*]})" >&2
         upgrade_rollback; return 1
     fi
     if [ "$(env_file_value .env NO_GPU || echo 0)" = "1" ]; then
@@ -1376,6 +1386,19 @@ ensure_chat_profile() {
     echo "    ✅ Profil du backend de chat ajoute : $backend (COMPOSE_PROFILES=$(env_file_value .env COMPOSE_PROFILES || echo ""))"
 }
 
+# Voix francaise (service voix-fr) : profil ajoute une seule fois, sur x86_64 (neutts n'existe pas pour ARM).
+# VOIXFR_PROFIL=propose marque que c'est fait : si l'administrateur retire le profil, il n'est pas remis.
+ensure_voix_profile() {
+    [ "$(uname -m)" = "x86_64" ] || return 0
+    [ -n "$(env_file_value .env VOIXFR_PROFIL || echo "")" ] && return 0
+    local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
+    if [[ ",${profils}," != *,voix-fr,* ]]; then
+        set_env_value .env COMPOSE_PROFILES "${profils:+${profils},}voix-fr"
+        echo "    ✅ Profil voix-fr ajoute (voix off francaise du studio video ; HUGGING_FACE_TOKEN requis, voir docs/LICENCES.md Q8)"
+    fi
+    set_env_value .env VOIXFR_PROFIL propose
+}
+
 # Nettoyage complet de l installation (conteneurs, volumes, donnees, depot).
 # Les conteneurs (ClickHouse, Redis, Open WebUI...) creent des fichiers root dans data/ :
 # sans chown, un « rm -rf » utilisateur echoue. On retablit les droits d abord.
@@ -1384,7 +1407,7 @@ cmd_clean() {
     [ "${1:-}" = "--all" ] && tout=1
     echo "🧹 Nettoyage de la stack"
     local p
-    for p in llamacpp vllm vllm-b12x comfyui; do
+    for p in llamacpp vllm vllm-b12x comfyui voix-fr; do
         docker compose --env-file versions.env --env-file .env --profile "$p" stop >/dev/null 2>&1 || true
     done
     docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm --profile vllm-b12x --profile comfyui down -v --remove-orphans >/dev/null 2>&1 || true

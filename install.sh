@@ -575,6 +575,10 @@ create_env() {
     if [ "$COMFYUI_ENABLED" -eq 1 ]; then
         profiles="${profiles:+$profiles,}comfyui"
     fi
+    # Voix francaise NeuTTS (studio video) : le paquet neutts n'existe que pour x86_64
+    if [ "$(uname -m)" = "x86_64" ]; then
+        profiles="${profiles:+$profiles,}voix-fr"
+    fi
     set_env COMPOSE_PROFILES "$profiles"
     COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES)
 
@@ -1006,11 +1010,14 @@ start_stack() {
 
         # diarization est construit localement (pas d image distante) : il sort de la liste du pull
         local pull_list
-        pull_list=$(echo "$service_list" | tr ' ' '\n' | /usr/bin/grep -v '^diarization$' | xargs)
+        pull_list=$(echo "$service_list" | tr ' ' '\n' | /usr/bin/grep -vE '^(diarization|studio-video|voix-fr)$' | xargs)
         info "Pull des images pour les services sans GPU..."
         ./stack pull $pull_list
         info "Construction de l'image de diarisation (pyannote) : environ 10 min la premiere fois (telechargement de PyTorch CPU ~200 Mo). Les suivantes sont en cache."
         compose build diarization
+    info "Construction du studio video et de la voix francaise : environ 15 min la premiere fois (navigateur, PyTorch CPU)."
+    compose build studio-video
+    if [[ ",$(get_env COMPOSE_PROFILES)," == *,voix-fr,* ]]; then compose build voix-fr; fi
         prepare_postgres
         info "Démarrage des services sans GPU..."
         compose_up_or_explain $service_list
@@ -1026,6 +1033,9 @@ start_stack() {
     ok "Images téléchargées"
     info "Construction de l'image de diarisation (pyannote) : environ 10 min la premiere fois (telechargement de PyTorch CPU ~200 Mo). Les suivantes sont en cache."
     compose build diarization
+    info "Construction du studio video et de la voix francaise : environ 15 min la premiere fois (navigateur, PyTorch CPU)."
+    compose build studio-video
+    if [[ ",$(get_env COMPOSE_PROFILES)," == *,voix-fr,* ]]; then compose build voix-fr; fi
 
     prepare_postgres
     info "Démarrage de la stack..."

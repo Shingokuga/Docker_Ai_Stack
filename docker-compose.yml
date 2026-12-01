@@ -775,7 +775,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 90s
-    networks: [ai_net]
+    networks: [ai_net, studio_net]
     logging: *default-logging
     #   mem_limit: 4g
     #   cpus: 2.0
@@ -1050,6 +1050,64 @@ services:
     logging: *default-logging
     #   mem_limit: 4g
     #   cpus: 2.0
+
+  # ---------------- Studio video (agent Video Director : rendu HyperFrames, son, controle) ----------------
+  # Image CONSTRUITE localement (studio-video/Dockerfile) : Node + navigateur de rendu + ffmpeg fige +
+  # HyperFrames + earshot (CPU) + Openverse. L'agent ne l'atteint que par l'outil Open WebUI studio_video
+  # (liste fermee de commandes, pas de terminal libre). Reseau studio_net SEUL : pas d'acces a ComfyUI
+  # (la generation d'images reste moderee) ni aux bases ; sortie internet pour Openverse et les modeles earshot.
+  studio-video:
+    build:
+      context: ./studio-video
+      args:
+        HYPERFRAMES_VERSION: ${STUDIO_HYPERFRAMES_VERSION:?STUDIO_HYPERFRAMES_VERSION manquant (versions.env)}
+        EARSHOT_REF: ${STUDIO_EARSHOT_REF:?STUDIO_EARSHOT_REF manquant (versions.env)}
+    image: ustack-studio-video:${STUDIO_HYPERFRAMES_VERSION}
+    restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : STUDIO_MEM_LIMIT=8g, STUDIO_CPUS=6
+    mem_limit: ${STUDIO_MEM_LIMIT:-0}
+    cpus: ${STUDIO_CPUS:-0}
+    shm_size: 1gb
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      STUDIO_VIDEO_CLE: ${STUDIO_VIDEO_CLE:?STUDIO_VIDEO_CLE manquant (./stack upgrade le genere)}
+      VOIX_URL: http://voix-fr:8000
+    volumes:
+      - ${DATA_DIR:-./data}/studio-video/projets:/projets
+      - ${DATA_DIR:-./data}/studio-video/cache:/cache
+    expose:
+      - "8000"
+    networks: [studio_net]
+    logging: *default-logging
+
+  # ---------------- Voix francaise (NeuTTS Nano French, CPU, API /v1/audio/speech) ----------------
+  # Image CONSTRUITE localement (voix-fr/Dockerfile). Modele telecharge au premier demarrage avec
+  # HUGGING_FACE_TOKEN (depot soumis a acceptation de la licence NeuTTS Open License v1.0 : usage commercial
+  # gratuit seulement sous 5 M$ de CA annuel, voir docs/LICENCES.md). Voix ajoutees : wav + txt dans data/voix-fr/voix.
+  voix-fr:
+    # Profil voix-fr : ajoute automatiquement sur x86_64 (install.sh, ./stack upgrade) ; le paquet neutts n'existe
+    # pas pour ARM. Sans lui, la voix off du studio se replie sur Kokoro.
+    profiles: ["voix-fr"]
+    build:
+      context: ./voix-fr
+      args:
+        NEUTTS_VERSION: ${NEUTTS_VERSION:?NEUTTS_VERSION manquant (versions.env)}
+        NEUTTS_REPO_REF: ${NEUTTS_REPO_REF:?NEUTTS_REPO_REF manquant (versions.env)}
+    image: ustack-voix-fr:${NEUTTS_VERSION}
+    restart: unless-stopped
+    mem_limit: ${VOIXFR_MEM_LIMIT:-0}
+    cpus: ${VOIXFR_CPUS:-0}
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      HF_TOKEN: ${HUGGING_FACE_TOKEN:-}
+      VOIX_DEFAUT: ${VOIXFR_VOIX_DEFAUT:-juliette}
+    volumes:
+      - ${DATA_DIR:-./data}/voix-fr/cache:/cache
+      - ${DATA_DIR:-./data}/voix-fr/voix:/voix
+    expose:
+      - "8000"
+    networks: [studio_net]
+    logging: *default-logging
 
   # ---------------- Whisper (STT, speaches = faster-whisper, API OpenAI /v1/audio/transcriptions) ----------------
   whisper:
@@ -1417,6 +1475,9 @@ services:
 
 networks:
   ai_net:
+    driver: bridge
+  # Studio video et voix : isoles du reste de la stack (seul Open WebUI y est aussi).
+  studio_net:
     driver: bridge
 
 volumes:

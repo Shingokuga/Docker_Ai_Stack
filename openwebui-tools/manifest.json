@@ -566,6 +566,25 @@
       }
     },
     {
+      "id": "studio_video",
+      "file": "studio_video.py",
+      "name": "Studio vidéo (rendu, son, contrôle)",
+      "description": "Fabrique une vidéo jusqu'au MP4 dans le service studio-video : projet HyperFrames, commandes (hyperframes, earshot, ffmpeg, Openverse), voix off française locale, aperçus vus par le modèle, rendu, contrôle et MP4 joint à la réponse.",
+      "requires": [
+        "open-webui",
+        "studio-video"
+      ],
+      "valves": {
+        "STUDIO_URL": "http://studio-video:8000",
+        "STUDIO_CLE": "env:STUDIO_VIDEO_CLE"
+      },
+      "refresh": [
+        "STUDIO_CLE",
+        "STUDIO_URL"
+      ],
+      "smoke": null
+    },
+    {
       "id": "fileshed",
       "file": "Fileshed.py",
       "name": "Fileshed (workspace persistant)",
