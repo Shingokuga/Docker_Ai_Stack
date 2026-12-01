@@ -231,6 +231,8 @@ services:
   # du draft de Spark ; « Integration into upstream llama.cpp is in progress » selon XHToken). Revenir a
   # ${IMG_LLAMA} des que l'officiel le gere. SPARK_CUDA_ARCH (ex. 120 pour Blackwell) : fixe par
   # ./stack petite-carte creer d'apres la carte ; « default » = toutes les architectures (bien plus long).
+  # SPARK_CTX (defaut 131072) : le prompt de l'orchestrateur (outils, skills, sous-agents) fait deja ~33k jetons.
+  # Grace aux couches a fenetre glissante (27/36), le cache coute ~36 Ko/jeton : ~4,7 Go a 128k. 65536 sur 16 Go.
   llama-spark:
     image: ustack-llama-spark:${SPARK_LLAMA_REF:?SPARK_LLAMA_REF manquant (versions.env)}
     build:
@@ -263,7 +265,7 @@ services:
       - --alias
       - spark
       - -c
-      - "${SPARK_CTX:-32768}"
+      - "${SPARK_CTX:-131072}"
       - --jinja
       - --host
       - 0.0.0.0
@@ -275,6 +277,8 @@ services:
       - "on"
       - --parallel
       - "2"
+      # Cache partage entre les 2 conversations : une seule peut utiliser tout le contexte (sinon SPARK_CTX / 2).
+      - --kv-unified
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
       interval: 20s
