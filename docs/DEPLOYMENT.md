@@ -105,7 +105,7 @@ spéculatif, 1,25 Go), servi par llama.cpp (service `llama-spark`, modèle LiteL
 chinois : sa qualité en français est à évaluer (`./stack eval orchestrateur-spark`). Licence de LFM3-VL :
 voir `docs/LICENCES.md` (Q7, seuil de 10 M$ de chiffre d'affaires).
 
-`llama-spark` tourne sur le **llama.cpp de XHToken** (commit figé `SPARK_LLAMA_REF` dans `versions.env`),
+`llama-spark` tourne sur le **llama.cpp de XHToken** (`llama-spark/Dockerfile`, commit figé `SPARK_LLAMA_REF` dans `versions.env`),
 construit localement par `creer` pour l'architecture CUDA de la carte (`SPARK_CUDA_ARCH`, détectée ; 120
 pour Blackwell RTX 5090 / PRO 6000). Le llama.cpp officiel charge Spark mais pas son draft DSpark (erreur
 `tensor 'blk.0.attn_q_norm.weight' not found`) ; revenir à l'image officielle quand il le gérera.

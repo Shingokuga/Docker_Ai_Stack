@@ -225,7 +225,8 @@ services:
   # decrit les images pour Spark (filtre vision_relais).
   # Non demarres par defaut. ./stack petite-carte installer | creer | demarrer | arreter
   # (creer : conteneurs crees a l'arret, visibles dans Portainer).
-  # llama-spark tourne sur le llama.cpp de XHToken, construit localement (commit fige SPARK_LLAMA_REF, versions.env) :
+  # llama-spark tourne sur le llama.cpp de XHToken, construit localement (llama-spark/Dockerfile, commit fige
+  # SPARK_LLAMA_REF dans versions.env) :
   # le llama.cpp officiel charge Spark mais pas son draft DSpark (son chargeur dflash exige attn_q_norm, absent
   # du draft de Spark ; « Integration into upstream llama.cpp is in progress » selon XHToken). Revenir a
   # ${IMG_LLAMA} des que l'officiel le gere. SPARK_CUDA_ARCH (ex. 120 pour Blackwell) : fixe par
@@ -233,10 +234,9 @@ services:
   llama-spark:
     image: ustack-llama-spark:${SPARK_LLAMA_REF:?SPARK_LLAMA_REF manquant (versions.env)}
     build:
-      context: https://github.com/XHToken/llama.cpp.git#${SPARK_LLAMA_REF}
-      dockerfile: .devops/cuda.Dockerfile
-      target: server
+      context: ./llama-spark
       args:
+        LLAMA_REF: ${SPARK_LLAMA_REF}
         CUDA_DOCKER_ARCH: ${SPARK_CUDA_ARCH:-default}
     <<: *gpu
     restart: unless-stopped
