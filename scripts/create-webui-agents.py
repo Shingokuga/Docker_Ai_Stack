@@ -183,7 +183,15 @@ def sync_skills(api, skills_dir, skills):
                 inchanges += 1
                 dispo.append(s["id"])
                 continue
-            code, rep = api.call("POST", "/api/v1/skills/id/" + s["id"] + "/update", corps, timeout=300)
+            # Open WebUI 0.13.5 : mise a jour des fichiers d'un skill = verrou optimiste (expected_version_id,
+            # la version lue juste avant). Un skill sans version (cree avant) est supprime puis recree, meme id.
+            if actuel.get("version_id"):
+                corps["expected_version_id"] = actuel["version_id"]
+                code, rep = api.call("POST", "/api/v1/skills/id/" + s["id"] + "/update", corps, timeout=300)
+            else:
+                api.call("DELETE", "/api/v1/skills/id/" + s["id"] + "/delete")
+                corps["access_grants"] = GRANT_ALL_READ
+                code, rep = api.call("POST", "/api/v1/skills/create", corps, timeout=300)
             verbe = "maj"
         else:
             corps["access_grants"] = GRANT_ALL_READ
