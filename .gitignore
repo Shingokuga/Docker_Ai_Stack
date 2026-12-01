@@ -8,3 +8,6 @@ data/
 # Artefacts de compilation Python (ne jamais livrer aux clients)
 __pycache__/
 *.pyc
+
+# Documents internes (vente, communication) : jamais livres aux clients
+docs/BRIEF-VENTE.md
