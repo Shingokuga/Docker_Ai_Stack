@@ -1,7 +1,7 @@
 """
 title: Studio video (HyperFrames, son, rendu, controle)
 author: Stack Universelle AI
-version: 1.0.0
+version: 1.1.0
 description: Fabrique une video jusqu'au MP4 dans le service studio-video : projet HyperFrames, fichiers, commandes (hyperframes, earshot, ffmpeg, ffprobe, Openverse), voix off francaise locale, apercus et images du film montres au modele, rendu, controle et livraison du MP4 dans la conversation.
 requirements: httpx, pydantic
 """
@@ -365,15 +365,18 @@ class Tools:
         return sorted(mp4, key=lambda c: (len(c), c))[-1] if mp4 else ""
 
     # ------------------------------------------------------------------ rendu, controle, livraison
-    async def rendre_video(self, projet: str, qualite: str = "delivery", __user__: dict = None,
-                           __event_emitter__=None) -> str:
+    async def rendre_video(self, projet: str, qualite: str = "delivery", joindre: bool = True, __user__: dict = None,
+                           __request__=None, __chat_id__: str = None, __message_id__: str = None,
+                           __metadata__: dict = None, __event_emitter__=None) -> str:
         """
-        Rend la video en MP4 (hyperframes render) dans renders/<projet>-v<N>.mp4, journal a cote, puis controle
-        le journal (cibles GSAP absentes, fichiers 404) et le fichier (ffprobe). A lancer apres un check sans
-        erreur. Environ 1,2 fois la duree du film.
+        Rend la video en MP4 (hyperframes render) dans renders/<projet>-v<N>.mp4, journal a cote, controle le
+        journal (cibles GSAP absentes, fichiers 404), le fichier (ffprobe) et le son (earshot), puis JOINT le MP4
+        a ta reponse tout de suite si le rendu est propre : l'utilisateur le voit sans attendre la fin de ta QA.
+        A lancer apres un check sans erreur. Environ 1,2 fois la duree du film.
         :param projet: Nom du projet.
-        :param qualite: 'draft' (rapide, pour essayer), 'looks' ou 'delivery' (livraison, par defaut).
-        :return: Le resultat du rendu et du controle.
+        :param qualite: 'delivery' (livraison, par defaut) ou 'draft' (essai rapide, non joint).
+        :param joindre: True (defaut) = joindre le MP4 des que le rendu est propre ; False = ne pas le joindre.
+        :return: Le resultat du rendu, du controle, et si le MP4 a ete joint.
         """
         uid = self._uid(__user__)
         await self._statut(__event_emitter__, "Rendu en cours (environ 1,2 x la duree du film)...")
@@ -387,8 +390,20 @@ class Tools:
             return "RENDU EN ECHEC :\n" + _resume(r, 4000)
         await self._statut(__event_emitter__, "Rendu termine, controle...", False)
         controle = await self.controler_video(projet, "", __user__, None)
+        sortie = "Rendu termine en " + str(r["duree_s"]) + " s.\n" + controle
+        propre = "codec_type=video" in controle and "ERREURS DANS LE JOURNAL" not in controle
+        if joindre and qualite != "draft" and propre:
+            livre = await self.livrer_video(projet, "", __user__, __request__, __chat_id__, __message_id__,
+                                            __metadata__, __event_emitter__)
+            if livre.startswith("La video"):
+                sortie += "\n\nMP4 JOINT A TA REPONSE (l'utilisateur le voit deja) : " + livre + \
+                          " Ne rappelle pas livrer_video pour ce rendu. Fais ta QA (voir_video) ; si tu re-rends, le nouveau MP4 sera joint aussi."
+            else:
+                sortie += "\n\nMP4 NON JOINT (" + livre + ") : essaie livrer_video apres ta QA."
+        elif joindre and qualite != "draft":
+            sortie += "\n\nMP4 NON JOINT : corrige les erreurs ci-dessus et re-rends."
         await self._statut(__event_emitter__, "Rendu termine", True)
-        return "Rendu termine en " + str(r["duree_s"]) + " s.\n" + controle
+        return sortie
 
     async def controler_video(self, projet: str, video: str = "", __user__: dict = None, __event_emitter__=None) -> str:
         """
@@ -438,8 +453,8 @@ class Tools:
                            __chat_id__: str = None, __message_id__: str = None, __metadata__: dict = None,
                            __event_emitter__=None) -> str:
         """
-        Joint le MP4 a ta reponse dans la conversation (l'utilisateur le lit et le telecharge). Derniere etape,
-        apres controler_video et voir_video.
+        Joint un MP4 a ta reponse dans la conversation. rendre_video le fait deja apres un rendu propre : sers-t'en
+        seulement pour renvoyer un ancien rendu ou un rendu non joint.
         :param projet: Nom du projet.
         :param video: Chemin du MP4 (vide = le dernier rendu).
         :return: Confirmation (le fichier est attache sous ta reponse).
@@ -461,4 +476,4 @@ class Tools:
             return "Livraison impossible : " + str(e)
         await self._statut(__event_emitter__, "Video jointe", True)
         return ("La video " + video + " (" + str(round(len(octets) / 1e6, 1)) + " Mo) est jointe a ta reponse. Lien : "
-                + f["url"] + ". Ecris le rapport de livraison.")
+                + f["url"] + ".")

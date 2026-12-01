@@ -17,11 +17,11 @@ Un projet = un seul framework (HyperFrames ici). Les rendus sont numérotés aut
 
 1. **Check** : `executer_video(projet, "hyperframes", "lint")` puis `"check --json"` → 0 erreur.
 2. **Aperçu** : `apercu_video(projet)` → regarde chaque plan (texte lisible, rien ne déborde, rien de vide).
-3. **Rendu** : `rendre_video(projet)` (qualité `delivery`). Il renvoie le code de sortie, les lignes fautives du journal et ffprobe.
+3. **Rendu** : `rendre_video(projet)` (qualité `delivery`), une seule fois, quand l'aperçu est bon. Il renvoie le code de sortie, les lignes fautives du journal, ffprobe et la mesure du son, et **joint aussitôt le MP4** à ta réponse si le rendu est propre.
 4. **Mesure** : `controler_video(projet)` (loudness) et, s'il y a des effets, `executer_video(projet, "earshot", "timeline renders/<f>.mp4 --cues audio/cues.json --detail low")`.
 5. **Images** : `voir_video(projet, instants="…")` à 3 à 5 moments clés, comparés au storyboard.
 6. **Documents** : `REVIEW.md` (check, avertissements gardés, point faible) et `assets/CREDITS.md`.
-7. **Livraison** : `livrer_video(projet)`, puis le rapport.
+7. **Livraison** : le rapport. Le MP4 est déjà joint (`livrer_video` seulement si `rendre_video` n'a pas pu le joindre).
 
 ## Definition of Done — toutes les cases, sinon ce n'est pas fini
 
