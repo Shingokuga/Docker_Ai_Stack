@@ -1,7 +1,7 @@
 """
 title: Voir une image (petites cartes)
 author: Stack Universelle AI
-version: 1.1.0
+version: 1.2.0
 description: Pour les modeles sans vision (Spark-X2.6-4B sur petite carte) : regarde une image avec LFM3-VL-2B (jointe, generee, modifiee, capture d'ecran renvoyee par un outil comme le navigateur Obscura, ou image a une adresse web) et la decrit, ou repond a une question precise a son sujet.
 requirements: httpx, pydantic
 """
@@ -126,12 +126,25 @@ async def _data_url(fid: str):
     return "data:" + ct + ";base64," + base64.b64encode(octets).decode()
 
 
+def _reponse(donnees: dict) -> str:
+    """Reponse de LFM3-VL. Modele qui raisonne (<think>) : si la reponse finale est vide (raisonnement coupe),
+    on rend la fin du raisonnement plutot que rien."""
+    message = ((donnees.get("choices") or [{}])[0].get("message") or {})
+    texte = (message.get("content") or "").strip()
+    if texte:
+        return texte
+    raisonnement = (message.get("reasoning_content") or "").strip()
+    if raisonnement:
+        return "(reponse incomplete, fin du raisonnement du modele de vision) ..." + raisonnement[-1500:]
+    return ""
+
+
 class Tools:
     class Valves(BaseModel):
         VISION_URL: str = Field(default="http://litellm:4000/v1", description="API compatible OpenAI (LiteLLM)")
         VISION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)")
         VISION_MODELE: str = Field(default="vision", description="Modele de vision (LFM3-VL-2B, service llama-vision)")
-        TIMEOUT: float = Field(default=120.0, description="Delai maximal d'une lecture (secondes)")
+        TIMEOUT: float = Field(default=180.0, description="Delai maximal d'une lecture (secondes)")
 
     def __init__(self):
         self.valves = self.Valves()
@@ -183,9 +196,11 @@ class Tools:
             origine = "l'image " + str(i + 1) + " sur " + str(len(ids))
         await statut("Je regarde l'image...")
         consigne = (question.strip() + "\n\nReponds en francais, precisement, d'apres l'image seule.") if question.strip() else CONSIGNE
-        corps = {"model": self.valves.VISION_MODELE, "temperature": 0.1, "max_tokens": 700,
-                 "messages": [{"role": "user", "content": [{"type": "text", "text": consigne},
-                                                           {"type": "image_url", "image_url": {"url": data_url}}]}]}
+        # Image avant la consigne (ordre de la fiche LFM3-VL). 4096 jetons : raisonnement (plafonne a 2048 par le
+        # serveur, --reasoning-budget) + reponse. Echantillonnage : celui du serveur (reglages de la fiche).
+        corps = {"model": self.valves.VISION_MODELE, "max_tokens": 4096,
+                 "messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": data_url}},
+                                                           {"type": "text", "text": consigne}]}]}
         entetes = {"Authorization": "Bearer " + self.valves.VISION_CLE} if self.valves.VISION_CLE else {}
         try:
             import httpx
@@ -193,7 +208,7 @@ class Tools:
             async with httpx.AsyncClient(timeout=self.valves.TIMEOUT) as c:
                 r = await c.post(self.valves.VISION_URL.rstrip("/") + "/chat/completions", json=corps, headers=entetes)
                 r.raise_for_status()
-                texte = (((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+                texte = _reponse(r.json())
         except Exception as e:
             await statut("Lecture impossible", True)
             return ("Lecture de l'image impossible (" + type(e).__name__ + ") : le service de vision "

@@ -92,7 +92,7 @@ EXPECTED_HASHES["Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"]="
 # et LFM3-VL-2B (LFM Open License v1.0 : usage commercial pour les entites < 10 M$ de CA annuel)
 EXPECTED_HASHES["Spark-X2.6-4B-Q4_K_M.gguf"]="91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9"
 EXPECTED_HASHES["Spark-X2.6-4B-DSpark.gguf"]="5f460ae36413609e3d1dd02ab6b5ac73ce0b7401569d934dce6e01116084f4b7"
-EXPECTED_HASHES["LFM3-VL-2B-Q4_K_M.gguf"]="56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb"
+EXPECTED_HASHES["LFM3-VL-2B-QAD-Q4_0.gguf"]="621c455376cb96a20891697deb9975c6fb47dd5ea98ed3ad1f3b7e8f24f0b1e6"
 EXPECTED_HASHES["mmproj-LFM3-VL-2B-F16.gguf"]="1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e"
 # RAG : embeddings BGE-M3 (MIT) et reranker BGE-reranker-v2-m3 (Apache-2.0)
 EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
@@ -428,7 +428,7 @@ download_petite_carte_models() {
     local fichiers=(
         "https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/resolve/main/Spark-X2.6-4B-Q4_K_M.gguf|Spark-X2.6-4B-Q4_K_M.gguf"
         "https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF/resolve/main/Spark-X2.6-4B-DSpark.gguf|Spark-X2.6-4B-DSpark.gguf"
-        "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/main/LFM3-VL-2B-Q4_K_M.gguf|LFM3-VL-2B-Q4_K_M.gguf"
+        "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/main/LFM3-VL-2B-QAD-Q4_0.gguf|LFM3-VL-2B-QAD-Q4_0.gguf"
         "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/main/mmproj-LFM3-VL-2B-F16.gguf|mmproj-LFM3-VL-2B-F16.gguf"
     )
     for entree in "${fichiers[@]}"; do

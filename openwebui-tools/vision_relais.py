@@ -1,7 +1,7 @@
 """
 title: Vision relais (petites cartes)
 author: Stack Universelle AI
-version: 1.0.0
+version: 1.1.0
 description: Pour les modeles sans vision (Spark-X2.6-4B sur petite carte) : chaque image jointe est decrite par un petit modele de vision (LFM3-VL-2B) et remplacee par sa description. Sans effet sur les autres modeles.
 requirements: httpx, pydantic
 """
@@ -65,6 +65,19 @@ async def _image_en_data_url(url: str) -> Optional[str]:
     return "data:" + ct + ";base64," + base64.b64encode(octets).decode()
 
 
+def _reponse(donnees: dict) -> str:
+    """Reponse de LFM3-VL. Modele qui raisonne (<think>) : si la reponse finale est vide (raisonnement coupe),
+    on rend la fin du raisonnement plutot que rien."""
+    message = ((donnees.get("choices") or [{}])[0].get("message") or {})
+    texte = (message.get("content") or "").strip()
+    if texte:
+        return texte
+    raisonnement = (message.get("reasoning_content") or "").strip()
+    if raisonnement:
+        return "(reponse incomplete, fin du raisonnement du modele de vision) ..." + raisonnement[-1500:]
+    return ""
+
+
 class Filter:
     class Valves(BaseModel):
         priority: int = Field(default=-5, description="Passe avant les autres filtres (apres la moderation)")
@@ -73,7 +86,7 @@ class Filter:
         VISION_URL: str = Field(default="http://litellm:4000/v1", description="API compatible OpenAI (LiteLLM)")
         VISION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)")
         VISION_MODELE: str = Field(default="vision", description="Modele de vision (LFM3-VL-2B, service llama-vision)")
-        TIMEOUT: float = Field(default=120.0, description="Delai maximal d'une description (secondes)")
+        TIMEOUT: float = Field(default=180.0, description="Delai maximal d'une description (secondes)")
 
     def __init__(self):
         self.valves = self.Valves()
@@ -91,15 +104,17 @@ class Filter:
             return CACHE[cle]
         import httpx
 
-        corps = {"model": self.valves.VISION_MODELE, "temperature": 0.1, "max_tokens": 700,
-                 "messages": [{"role": "user", "content": [{"type": "text", "text": CONSIGNE},
-                                                           {"type": "image_url", "image_url": {"url": data_url}}]}]}
+        # Image avant la consigne (ordre de la fiche LFM3-VL). 4096 jetons : raisonnement (plafonne a 2048 par le
+        # serveur, --reasoning-budget) + reponse. Echantillonnage : celui du serveur (reglages de la fiche).
+        corps = {"model": self.valves.VISION_MODELE, "max_tokens": 4096,
+                 "messages": [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": data_url}},
+                                                           {"type": "text", "text": CONSIGNE}]}]}
         entetes = {"Authorization": "Bearer " + self.valves.VISION_CLE} if self.valves.VISION_CLE else {}
         try:
             async with httpx.AsyncClient(timeout=self.valves.TIMEOUT) as c:
                 r = await c.post(self.valves.VISION_URL.rstrip("/") + "/chat/completions", json=corps, headers=entetes)
                 r.raise_for_status()
-                texte = ((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                texte = _reponse(r.json())
         except Exception as e:
             return "(description indisponible : " + type(e).__name__ + " ; le service de vision est-il demarre ?)"
         texte = texte.strip() or "(aucune description)"

@@ -300,15 +300,39 @@ services:
       - "8080"
     volumes:
       - ${DATA_DIR:-./data}/models:/models:ro
+    # Reglages de la fiche LiquidAI/LFM3-VL-2B : QAD-Q4_0 (entraine pour la quantification Q4_0, plus fidele que
+    # Q4_K_M), temp 0.1 / top-k 50 / top-p 1.0 / min-p 0 / repeat-penalty 1.1, --no-reasoning-preserve.
+    # LFM3-VL raisonne (<think>) avant de repondre : sans plafond, une question difficile (compter, lire) epuise
+    # max_tokens dans le raisonnement et la reponse revient vide ou tronquee. --reasoning-budget force la fin de
+    # la reflexion apres N jetons ; le client (vision_relais, voir_image) demande 4096 jetons au total.
+    # Images : resolution native (1 jeton par bloc de 32x32 px), plafonnees a 4096 jetons (capture d'ecran pleine page).
     command:
       - -m
-      - /models/LFM3-VL-2B-Q4_K_M.gguf
+      - /models/LFM3-VL-2B-QAD-Q4_0.gguf
       - --mmproj
       - /models/mmproj-LFM3-VL-2B-F16.gguf
       - --alias
       - vision
       - -c
-      - "8192"
+      - "16384"
+      - --kv-unified
+      - --image-max-tokens
+      - "4096"
+      - --temp
+      - "0.1"
+      - --top-k
+      - "50"
+      - --top-p
+      - "1.0"
+      - --min-p
+      - "0.0"
+      - --repeat-penalty
+      - "1.1"
+      - --reasoning-budget
+      - "2048"
+      - --reasoning-budget-message
+      - "Je dois maintenant donner ma reponse."
+      - --no-reasoning-preserve
       - --jinja
       - --host
       - 0.0.0.0
