@@ -60,6 +60,8 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | unsloth/Qwen3.5-9B-GGUF | apache-2.0 / null | Qwen/Qwen3.5-9B (apache-2.0) | [repo](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) |
 | Comfy-Org/Qwen-Image-Edit_ComfyUI (qwen_image_edit_2511) | apache-2.0 | Qwen/Qwen-Image-Edit-2511 (apache-2.0) | [repo](https://huggingface.co/Qwen/Qwen-Image-Edit-2511) |
 | lightx2v/Qwen-Image-Edit-2511-Lightning | apache-2.0 / null | Qwen/Qwen-Image-Edit-2511 (apache-2.0) | [repo](https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning) |
+| XHToken/Spark-X2.6-4B-GGUF et XHToken/Spark-X2.6-4B-DSpark-GGUF (profil petite-carte, optionnel) | apache-2.0 / null | XHToken/Spark-X2.6-4B (apache-2.0) | [repo](https://huggingface.co/XHToken/Spark-X2.6-4B) |
+| LiquidAI/LFM3-VL-2B-GGUF (profil petite-carte, optionnel) | other / lfm1.0 (LFM Open License v1.0) | LiquidAI/LFM3-1.7B-Base | [repo](https://huggingface.co/LiquidAI/LFM3-VL-2B) |
 | Qwen/Qwen-Image-2.1 | other / qwen-research | aucun base_model déclaré | [repo](https://huggingface.co/Qwen/Qwen-Image-2.1) |
 | Comfy-Org/Qwen-Image-2.1 | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
 | BennyDaBall/Qwen-Image-2.1-NVFP4 | other / qwen-research-license | Comfy-Org/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/BennyDaBall/Qwen-Image-2.1-NVFP4) |
@@ -200,3 +202,10 @@ Les clauses de n8n, d'Open WebUI, de Redis, de la GPL, de l'AGPL, d'Obscura et d
 > "You are granted a non-exclusive, worldwide, non-transferable and royalty-free limited license under our intellectual property or other rights owned by us embodied in the Materials to use, reproduce, distribute, copy, create derivative works of, and make modifications to the Materials FOR NON-COMMERCIAL PURPOSES ONLY." — source: https://huggingface.co/Qwen/Qwen-Image-2.1/raw/main/LICENSE
 
 À faire valider par un juriste.
+
+
+### Q7 LFM3-VL-2B (profil petite-carte, optionnel)
+
+- Licence LFM Open License v1.0 (texte : https://huggingface.co/LiquidAI/LFM3-VL-2B/raw/main/LICENSE), relevée le 2026-12-01.
+- Article 5 « Commercial Use Limitation » : l'usage commercial n'est accordé qu'aux entités dont le chiffre d'affaires annuel est inférieur au seuil (« Threshold » : 10 millions de dollars US). Une entité au-delà du seuil n'est pas licenciée pour un usage commercial.
+- Conséquence : à vérifier pour l'intégrateur ET pour chaque client qui fait tourner le modèle. Le profil `petite-carte` n'est pas activé par défaut.

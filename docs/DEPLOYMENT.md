@@ -96,6 +96,22 @@ Au premier démarrage, ollama-init télécharge kev:9b-q4_K_M (5,6 Go ; rien san
 
 **Contexte du modèle (par client)** : `VLLM_MAX_MODEL_LEN` dans `.env` (défaut 32768). Plus il est long, plus le cache KV prend de VRAM ; la sélection du modèle en tient compte. Si la valeur demandée est trop grande pour la carte, `install.sh` retient le plus long palier qui tient (256k, 128k, 64k, 32k, 16k) et l'indique par un avertissement. À l'installation : `VLLM_MAX_MODEL_LEN=131072 bash install.sh`. Après installation : modifier `.env`, puis `./stack up -d vllm`. Ne pas modifier `docker-compose.yml` : cela bloque `./stack upgrade`.
 
+### Pipeline « petite carte » (optionnel, en test)
+
+Profil `petite-carte` : **Spark-X2.6-4B** (Apache-2.0, 3,5 Go en Q4) accéléré par son **DSpark** (décodage
+spéculatif, 1,25 Go), servi par llama.cpp (service `llama-spark`, modèle LiteLLM `spark`), et **LFM3-VL-2B**
+(1,5 Go, service `llama-vision`, modèle `vision`) qui décrit les images pour Spark, qui n'a pas de vision
+(filtre Open WebUI `vision_relais`, sans effet sur les autres modèles). Spark est déclaré en anglais et
+chinois : sa qualité en français est à évaluer (`./stack eval orchestrateur-spark`). Licence de LFM3-VL :
+voir `docs/LICENCES.md` (Q7, seuil de 10 M$ de chiffre d'affaires).
+
+```bash
+./stack petite-carte installer   # télécharge les 4 fichiers (~6,3 Go, SHA-256 vérifiés)
+./stack petite-carte creer       # crée les conteneurs à l'arrêt (visibles dans Portainer)
+./stack petite-carte demarrer    # démarre + crée le filtre vision_relais et « L'orchestrateur (Spark, test) »
+./stack petite-carte arreter
+```
+
 ### Paliers GPU
 
 Le palier détermine le modèle GGUF chargé. Détection automatique basée sur la mémoire GPU (`nvidia-smi`) :

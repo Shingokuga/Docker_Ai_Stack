@@ -28,6 +28,20 @@ model_list:
       api_base: http://vllm-inkling:8001/v1
       api_key: none
 
+  # Pipeline « petite carte » (profil petite-carte, optionnel) : Spark-X2.6-4B + DSpark, et LFM3-VL-2B qui
+  # decrit les images pour Spark (filtre Open WebUI vision_relais). Sans le profil, ces deux entrees ne
+  # repondent pas (aucun effet sur le reste).
+  - model_name: spark
+    litellm_params:
+      model: openai/spark
+      api_base: http://llama-spark:8080/v1
+      api_key: none
+  - model_name: vision
+    litellm_params:
+      model: openai/vision
+      api_base: http://llama-vision:8080/v1
+      api_key: none
+
   # Embeddings multilingues BGE-M3 (1024 dims, llama.cpp) — passthrough OpenAI-compatible.
   # Modèle d'embeddings du RAG : la dimension Qdrant est figée à la création de la
   # collection, ne JAMAIS changer ce modèle après avoir indexé des documents.

@@ -88,6 +88,12 @@ EXPECTED_HASHES["qwen_image_edit_2511_int8_convrot.safetensors"]="11b5af5ac60182
 EXPECTED_HASHES["qwen_2.5_vl_7b_fp8_scaled.safetensors"]="cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4"
 EXPECTED_HASHES["qwen_image_vae.safetensors"]="a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
 EXPECTED_HASHES["Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"]="22226e8d05d354bb356627d428809f5afd7819399b077238a2b70a82883a904f"
+# Pipeline « petite carte » (profil petite-carte, optionnel) : Spark-X2.6-4B + DSpark (Apache-2.0, XHToken)
+# et LFM3-VL-2B (LFM Open License v1.0 : usage commercial pour les entites < 10 M$ de CA annuel)
+EXPECTED_HASHES["Spark-X2.6-4B-Q4_K_M.gguf"]="91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9"
+EXPECTED_HASHES["Spark-X2.6-4B-DSpark.gguf"]="5f460ae36413609e3d1dd02ab6b5ac73ce0b7401569d934dce6e01116084f4b7"
+EXPECTED_HASHES["LFM3-VL-2B-Q4_K_M.gguf"]="56dac2e192ff0d9ab8507f4f1aeb4aed0463449bbbefaac79497f041c95f21eb"
+EXPECTED_HASHES["mmproj-LFM3-VL-2B-F16.gguf"]="1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e"
 # RAG : embeddings BGE-M3 (MIT) et reranker BGE-reranker-v2-m3 (Apache-2.0)
 EXPECTED_HASHES["bge-m3-q8_0.gguf"]="aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
 EXPECTED_HASHES["bge-reranker-v2-m3-Q8_0.gguf"]="a43c7c9b11a4c1517e5bf95151960e1621d1b72f7a493364b01e386cf1aaa1d3"
@@ -411,6 +417,29 @@ download_comfyui_models() {
 }
 
 # -------------------------------------------------------
+# Pipeline « petite carte » : Spark-X2.6-4B + DSpark, LFM3-VL-2B (~6,3 Go)
+# Telecharge si COMPOSE_PROFILES contient petite-carte, ou a la demande (--petite-carte-only,
+# utilise par « ./stack petite-carte installer »).
+# -------------------------------------------------------
+download_petite_carte_models() {
+    local data_dir="$1"
+    local manquants=0 entree
+    info "Modeles « petite carte » : Spark-X2.6-4B + DSpark (llama.cpp), LFM3-VL-2B (vision)..."
+    local fichiers=(
+        "https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/resolve/main/Spark-X2.6-4B-Q4_K_M.gguf|Spark-X2.6-4B-Q4_K_M.gguf"
+        "https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF/resolve/main/Spark-X2.6-4B-DSpark.gguf|Spark-X2.6-4B-DSpark.gguf"
+        "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/main/LFM3-VL-2B-Q4_K_M.gguf|LFM3-VL-2B-Q4_K_M.gguf"
+        "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/main/mmproj-LFM3-VL-2B-F16.gguf|mmproj-LFM3-VL-2B-F16.gguf"
+    )
+    for entree in "${fichiers[@]}"; do
+        if ! download_file "${entree%%|*}" "${data_dir}/models/${entree##*|}" "Petite carte (${entree##*|})"; then
+            manquants=$((manquants + 1))
+        fi
+    done
+    return $manquants
+}
+
+# -------------------------------------------------------
 # Main
 # -------------------------------------------------------
 main() {
@@ -561,6 +590,12 @@ main() {
         exit 0
     fi
 
+    # Mode --petite-carte-only : seulement Spark + DSpark + LFM3-VL (« ./stack petite-carte installer »)
+    if [ "${1:-}" = "--petite-carte-only" ]; then
+        download_petite_carte_models "$data_dir"
+        return $?
+    fi
+
     # Mode --comfyui-only : seulement les modèles ComfyUI (utilisé par « ./stack modele-image »)
     if [ "${1:-}" = "--comfyui-only" ]; then
         download_comfyui_models "$data_dir" "$compose_profiles"
@@ -601,6 +636,13 @@ main() {
     # Télécharger les modèles ComfyUI (si profil activé)
     if ! download_comfyui_models "$data_dir" "$compose_profiles"; then
         warn "Certains fichiers ComfyUI manquent."
+    fi
+
+    # Pipeline « petite carte » (si profil petite-carte active)
+    if echo "$compose_profiles" | /usr/bin/grep -q "petite-carte"; then
+        if ! download_petite_carte_models "$data_dir"; then
+            warn "Certains fichiers « petite carte » manquent : ./stack petite-carte installer"
+        fi
     fi
 
     echo ""

@@ -550,6 +550,78 @@
         "marketing",
         "juridique"
       ]
+    },
+    {
+      "id": "orchestrateur-spark",
+      "name": "L'orchestrateur (Spark, test)",
+      "dir": "orchestrateur",
+      "base_model": "spark",
+      "requires": [
+        "open-webui",
+        "llama-spark"
+      ],
+      "sets": [
+        "owner"
+      ],
+      "prompt": "prompt.md",
+      "skills": "all",
+      "skill_refs": [
+        "design-image-prompt-engineer",
+        "qwen-image-2-1-prompting"
+      ],
+      "knowledge": [],
+      "tools": [
+        "comfyui_images",
+        "searxng_search",
+        "docling_documents",
+        [
+          "whisper_diarization",
+          "whisper_transcription"
+        ],
+        "kokoro_voice",
+        "fileshed",
+        "rustfs_storage",
+        "stack_health",
+        "documents_office"
+      ],
+      "tags": [
+        "orchestrateur",
+        "test",
+        "petite-carte"
+      ],
+      "description": "Test du pipeline « petite carte » : même rôle et mêmes outils que L'orchestrateur, sur Spark-X2.6-4B (llama.cpp + DSpark) ; les images sont décrites par LFM3-VL-2B.",
+      "suggestions": [
+        {
+          "title": [
+            "Image",
+            "en une phrase"
+          ],
+          "content": "Crée-moi une image d'un chat zébré qui vole au-dessus d'un olivier."
+        },
+        {
+          "title": [
+            "Que sais-tu faire ?",
+            "et quel agent pour quoi"
+          ],
+          "content": "Que sais-tu faire, et vers quel agent dois-je aller pour un travail plus poussé ?"
+        },
+        {
+          "title": [
+            "État de la stack",
+            "tout fonctionne ?"
+          ],
+          "content": "Est-ce que tous les services de la stack fonctionnent ?"
+        }
+      ],
+      "subagents": [
+        "video-director",
+        "directeur-artistique",
+        "automatisation-n8n",
+        "compte-rendu-reunion",
+        "commercial",
+        "marketing",
+        "juridique"
+      ]
     }
   ]
 }

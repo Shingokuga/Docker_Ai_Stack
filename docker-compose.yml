@@ -219,6 +219,98 @@ services:
     #   mem_limit: 32g
     #   cpus: 8.0
 
+  # ---------------- Pipeline « petite carte » (profil petite-carte, optionnel) ----------------
+  # Spark-X2.6-4B (Apache-2.0, texte) accelere par son DSpark (decodage speculatif, integre a llama.cpp
+  # officiel depuis b12843), et LFM3-VL-2B (vision, LFM Open License : usage commercial reserve aux entites
+  # de moins de 10 M$ de chiffre d'affaires) qui decrit les images pour Spark (filtre vision_relais).
+  # Non demarres par defaut. ./stack petite-carte installer | creer | demarrer | arreter
+  # (creer : conteneurs crees a l'arret, visibles dans Portainer).
+  llama-spark:
+    image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
+    <<: *gpu
+    restart: unless-stopped
+    profiles: ["petite-carte"]
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    expose:
+      - "8080"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+    command:
+      - -m
+      - /models/Spark-X2.6-4B-Q4_K_M.gguf
+      - --spec-draft-model
+      - /models/Spark-X2.6-4B-DSpark.gguf
+      - --spec-type
+      - draft-dspark
+      - --spec-draft-n-max
+      - "7"
+      - --spec-draft-p-min
+      - "0"
+      - --spec-draft-ngl
+      - "99"
+      - --alias
+      - spark
+      - -c
+      - "${SPARK_CTX:-32768}"
+      - --jinja
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -ngl
+      - "99"
+      - --flash-attn
+      - "on"
+      - --parallel
+      - "2"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 120s
+    networks: [ai_net]
+    logging: *default-logging
+
+  llama-vision:
+    image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
+    <<: *gpu
+    restart: unless-stopped
+    profiles: ["petite-carte"]
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    expose:
+      - "8080"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+    command:
+      - -m
+      - /models/LFM3-VL-2B-Q4_K_M.gguf
+      - --mmproj
+      - /models/mmproj-LFM3-VL-2B-F16.gguf
+      - --alias
+      - vision
+      - -c
+      - "8192"
+      - --jinja
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - -ngl
+      - "99"
+      - --parallel
+      - "2"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 90s
+    networks: [ai_net]
+    logging: *default-logging
+
   # ---------------- bge-embed (llama.cpp, BGE-M3, embeddings denses 1024 dims) ----------------
   # Pooling "cls" = mode officiel de BAAI/bge-m3 (1_Pooling/config.json). Image CPU : la VRAM reste au LLM et a ComfyUI.
   bge-embed:

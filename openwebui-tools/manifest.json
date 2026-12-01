@@ -63,6 +63,29 @@
       "smoke": null
     },
     {
+      "id": "vision_relais",
+      "file": "vision_relais.py",
+      "name": "Vision relais (petites cartes)",
+      "description": "Fait décrire les images jointes par LFM3-VL-2B pour les modèles sans vision (Spark). Sans effet sur les autres modèles.",
+      "requires": [
+        "open-webui",
+        "litellm",
+        "llama-vision"
+      ],
+      "type": "filter",
+      "valves": {
+        "MODELES": "spark,orchestrateur-spark",
+        "VISION_URL": "http://litellm:4000/v1",
+        "VISION_CLE": "env:LITELLM_MASTER_KEY",
+        "VISION_MODELE": "vision"
+      },
+      "refresh": [
+        "VISION_CLE",
+        "VISION_URL"
+      ],
+      "smoke": null
+    },
+    {
       "id": "bouton_image",
       "file": "bouton_outil.py",
       "name": "Bouton · Image",

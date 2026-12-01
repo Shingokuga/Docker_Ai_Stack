@@ -192,6 +192,30 @@ model_active() {
     echo "$v"
 }
 
+# Cache un modele du selecteur (meta.hidden) en le laissant ACTIF (utilisable par les agents).
+masquer_sans_desactiver() {
+    local hid="$1" cur courant body
+    cur=$(model_active "$hid")
+    if [ "$cur" = "absent" ]; then
+        body=$(jq -n --arg id "$hid" '{id: $id, name: $id, meta: {hidden: true}, params: {}}')
+        exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/models/create" >/dev/null
+    else
+        if [ "$cur" = "false" ]; then
+            exec_cmd POST "$token" "" "http://localhost:8080/api/v1/models/model/toggle?id=$hid" >/dev/null
+        fi
+        courant=$(exec_cmd GET "$token" "" "http://localhost:8080/api/v1/models/model?id=$hid")
+        body=$(echo "$courant" | jq -c --arg id "$hid" '{id: $id, name: (.name // $id), meta: ((.meta // {}) + {hidden: true}), params: (.params // {})}' 2>/dev/null)
+        if [ -n "$body" ]; then
+            exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/models/model/update" >/dev/null
+        fi
+    fi
+    if [ "$(model_active "$hid")" = "true" ]; then
+        ok "Modele de chat secondaire cache du selecteur (reste actif pour les agents) : $hid"
+    else
+        warn "Modele $hid : masquage sans desactivation non confirme"
+    fi
+}
+
 configure_models() {
     local base base_list name mid body resp cur hid
     base=$(exec_cmd GET "$token" "" "http://localhost:8080/api/models/base")
@@ -224,7 +248,15 @@ configure_models() {
     fi
 
     # 2. Masquage des modeles d embeddings (ce ne sont pas des modeles de chat)
+    #    Les modeles de chat SECONDAIRES (spark, inkling) sont seulement caches du selecteur (meta.hidden) :
+    #    desactives, ils casseraient les agents qui reposent sur eux (« L'orchestrateur (Spark, test) »).
     for hid in $(echo "$base_list" | jq -r '.[] | select(.id != "chat") | .id' 2>/dev/null); do
+        case " ${MODELES_CHAT_SECONDAIRES:-spark inkling} " in
+            *" $hid "*)
+                masquer_sans_desactiver "$hid"
+                continue
+                ;;
+        esac
         cur=$(model_active "$hid")
         if [ "$cur" = "absent" ]; then
             body=$(jq -n --arg id "$hid" '{id: $id, name: $id, meta: {}, params: {}}')

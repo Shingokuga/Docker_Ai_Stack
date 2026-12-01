@@ -1467,6 +1467,42 @@ cmd_llm() {
     esac
 }
 
+# Pipeline « petite carte » (profil petite-carte) : Spark-X2.6-4B + DSpark (llama.cpp) et LFM3-VL-2B (vision).
+# Optionnel : rien n'est demarre par defaut. « creer » cree les conteneurs a l'arret, visibles dans Portainer.
+cmd_petite_carte() {
+    local action="${1:-etat}"
+    case "$action" in
+        installer)
+            echo "Telechargement de Spark-X2.6-4B + DSpark et LFM3-VL-2B (~6,3 Go)..."
+            bash download-models.sh --petite-carte-only
+            ;;
+        creer)
+            dc_compose --profile petite-carte create llama-spark llama-vision || return 1
+            echo "✅ Conteneurs llama-spark et llama-vision crees (a l'arret) : visibles dans Portainer."
+            ;;
+        demarrer)
+            dc_compose --profile petite-carte up -d --no-deps llama-spark llama-vision || return 1
+            echo "Outils et agent de test (vision_relais, « L'orchestrateur (Spark) »)..."
+            python3 scripts/create-webui-tools.py vision_relais || true
+            python3 scripts/create-webui-agents.py orchestrateur-spark --no-knowledge || true
+            echo "✅ Demarres. Suivre le chargement : ./stack logs -f llama-spark llama-vision"
+            ;;
+        arreter)
+            dc_compose --profile petite-carte stop llama-spark llama-vision || return 1
+            echo "✅ llama-spark et llama-vision arretes."
+            ;;
+        etat)
+            dc_compose --profile petite-carte ps -a llama-spark llama-vision
+            echo ""
+            echo "Usage : ./stack petite-carte installer | creer | demarrer | arreter | etat"
+            ;;
+        *)
+            echo "❌ action inconnue : $action (installer, creer, demarrer, arreter, etat)" >&2
+            return 1
+            ;;
+    esac
+}
+
 # Configuration complete d'Open WebUI, dans l'ordre qui compte (chaque etape depend de la precedente) :
 #   1. configure-openwebui.sh : connexions MCP, renommage du modele principal, masquage des embeddings ;
 #   2. cles API + outils et fonctions : fonctions actives et globales, generation d'images ComfyUI,
@@ -1535,6 +1571,11 @@ case "${1:-}" in
     openwebui|owui)
         shift
         cmd_openwebui "$@"
+        exit $?
+        ;;
+    petite-carte|petitecarte)
+        shift
+        cmd_petite_carte "$@"
         exit $?
         ;;
     modele-image|image-model)

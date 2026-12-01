@@ -19,7 +19,8 @@ Criteres d'un cas (tous facultatifs) :
   limite      : secondes d'attente (defaut 240)
 Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
 
-Usage : eval-agents.py [agent ...] [--cas id1,id2] [--garder] [--json chemin]
+Usage : eval-agents.py [agent ...] [--cas id1,id2] [--modele id] [--json chemin]
+  --modele : rejoue les cas choisis sur un autre modele, pour comparer (ex. orchestrateur --modele orchestrateur-spark).
 Sortie : une ligne par critere, un bilan, data/evals/<date>.json ; code 1 si un cas echoue.
 """
 import argparse
@@ -202,6 +203,7 @@ def main():
     ap.add_argument("agents", nargs="*")
     ap.add_argument("--cas", help="identifiants de cas, separes par des virgules")
     ap.add_argument("--json", help="fichier de resultats (defaut : data/evals/<date>.json)")
+    ap.add_argument("--modele", help="rejouer les cas sur ce modele (comparaison), au lieu de l'agent du cas")
     args = ap.parse_args()
 
     with open(EVALS, encoding="utf-8") as f:
@@ -222,9 +224,9 @@ def main():
     rapport, echecs, ignores = [], 0, 0
     for cas in choisis:
         print("\n▸ " + cas["agent"] + " / " + cas["id"] + " : " + cas["message"][:90], flush=True)
-        modele = modeles.get(cas["agent"])
+        modele = modeles.get(args.modele or cas["agent"])
         if not modele:
-            warn("  agent absent de cette instance : cas ignore")
+            warn("  modele « " + (args.modele or cas["agent"]) + " » absent de cette instance : cas ignore")
             ignores += 1
             rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "IGNORE"})
             continue
@@ -244,7 +246,8 @@ def main():
         print("    " + ("RÉUSSI" if bon else "ÉCHEC") + " en " + str(int(duree)) + " s — conversation /c/" + chat_id
               + " — appels : " + (", ".join(a[0] for a in appels) or "aucun"), flush=True)
         echecs += 0 if bon else 1
-        rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "REUSSI" if bon else "ECHEC",
+        rapport.append({"cas": cas["id"], "agent": cas["agent"], "modele": args.modele or cas["agent"],
+                        "statut": "REUSSI" if bon else "ECHEC",
                         "duree_s": round(duree, 1), "conversation": "/c/" + chat_id,
                         "appels": [{"nom": n, "arguments": a} for n, a, _ in appels],
                         "criteres": [{"critere": n, "ok": r, "detail": d} for n, r, d in criteres],
