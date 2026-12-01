@@ -556,6 +556,9 @@
       "name": "L'orchestrateur (Spark, test)",
       "dir": "orchestrateur",
       "base_model": "spark",
+      "capabilities": {
+        "vision": false
+      },
       "requires": [
         "open-webui",
         "llama-spark"

@@ -300,6 +300,11 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
     }
     if agent.get("subagents"):
         corps["meta"]["subagents"] = {"model_ids": sous_agents_disponibles(api, agent)}
+    # Capacites declarees (ex. orchestrateur-spark : vision false). Les autres restent a leur defaut (actives).
+    # vision false : Open WebUI remplace les images des resultats d'outils par « [image] » au lieu de les envoyer
+    # a un modele qui ne sait pas les lire (llama.cpp sans mmproj rejetterait toute la requete).
+    if agent.get("capabilities"):
+        corps["meta"]["capabilities"] = dict(agent["capabilities"])
     code, actuel = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(agent["id"]))
     if code == 200 and isinstance(actuel, dict) and actuel.get("id") == agent["id"]:
         code, rep = api.call("POST", "/api/v1/models/model/update", corps)

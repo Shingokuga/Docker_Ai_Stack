@@ -123,6 +123,9 @@ def main():
             check("indisponibles" in systeme and all(n in systeme for n in noms),
                   "  prompt signale les " + str(len(noms)) + " base(s) non rattachee(s)",
                   "  prompt ne signale pas les bases non rattachees : " + ", ".join(noms))
+        for cap, val in (agent.get("capabilities") or {}).items():
+            check((meta.get("capabilities") or {}).get(cap, True) == val, "  capacite " + cap + " = " + str(val),
+                  "  capacite " + cap + " differente de " + str(val) + " (./stack agents)")
         check(len(meta.get("suggestion_prompts") or []) == len(agent.get("suggestions", [])),
               "  " + str(len(meta.get("suggestion_prompts") or [])) + " suggestions de prompts", "  suggestions de prompts manquantes")
         ids_savoir = {k.get("id") for k in meta.get("knowledge") or []}
