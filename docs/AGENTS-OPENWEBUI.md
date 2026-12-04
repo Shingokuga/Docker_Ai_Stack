@@ -166,6 +166,21 @@ avec le code et les valves réellement installés, comme le ferait un agent.
 
 **Règle :** à chaque bug corrigé dans un outil, ajouter le cas qui l'aurait attrapé.
 
+### Où sont les tests et leurs résultats
+
+| | Fichier |
+|---|---|
+| Cas de test des fonctions (208) | `openwebui-tools/tests.json` |
+| Moteur de test des fonctions | `scripts/test-fonctions.py` |
+| Cas d'évaluation des agents (27) | `openwebui-agents/evals.json` + `scripts/eval-agents.py` |
+| **Résultats (un fichier JSON par exécution)** | `data/evals/fonctions-*.json` et `data/evals/AAAAMMJJ-*.json` |
+| **Rapport lisible (tableau, détail de chaque cas, historique)** | `data/evals/index.html` |
+
+`./stack rapport --ouvrir` ouvre le rapport dans le navigateur. Il est aussi régénéré à la fin de `./stack test-fonctions`
+et de `./stack eval`. Le dossier `data/` n'est pas versionné : les résultats restent sur la machine qui a lancé les tests.
+Les conversations de `./stack eval` sont rangées dans Open WebUI, dossier « Evaluation des agents - date » ; les tests de
+fonctions, eux, ne laissent rien dans Open WebUI (fichiers de test supprimés à la fin).
+
 ## L'outil `video_preflight`
 
 Deux fonctions, en Python standard, sans dépendance :

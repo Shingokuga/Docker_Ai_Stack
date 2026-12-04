@@ -469,6 +469,18 @@ def televerser_fixture(api, var, nom):
             "status": "uploaded", "size": len(octets)}
 
 
+def ecrire_rapport():
+    """Regenere data/evals/index.html (scripts/rapport-tests.py) ; un echec du rapport n'invalide pas les tests."""
+    try:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "rapport-tests.py")], capture_output=True, text=True, timeout=60)
+        if r.returncode == 0:
+            info("rapport : " + (r.stdout.strip().splitlines() or ["data/evals/index.html"])[-1])
+        else:
+            warn("rapport non genere : " + (r.stderr.strip().splitlines() or ["?"])[-1])
+    except (OSError, subprocess.TimeoutExpired) as e:
+        warn("rapport non genere : " + str(e))
+
+
 def utilisateur_test(api):
     code, u = api.call("GET", "/api/v1/auths/")
     if code != 200 or not u:
@@ -531,6 +543,18 @@ def main():
         par_outil.setdefault(c["outil"], []).append(c)
     echecs = reussis = ignores = 0
     detail = []
+    debut_total = time.time()
+
+    def noter(c, oid, statut, ecarts=None, r=None, raison=None):
+        """Enregistre le cas dans le rapport (reussi / echec / ignore), avec ce qui etait envoye, attendu et recu."""
+        detail.append({
+            "id": c["id"], "outil": oid, "fonction": c["fonction"], "statut": statut, "ok": statut == "reussi",
+            "ecarts": ecarts or [], "raison": raison, "duree": (r or {}).get("duree"),
+            "args": json.dumps(c.get("args", {}), ensure_ascii=False)[:600], "attendu": c.get("attendu", {}),
+            "resultat": en_texte((r or {}).get("resultat", (r or {}).get("exception", "")))[:2000] if r else "",
+            "note": c.get("_note"), "lent": bool(c.get("lent")),
+        })
+
     for oid, cas in par_outil.items():
         if a.outils and oid not in a.outils:
             continue
@@ -541,18 +565,25 @@ def main():
         for c in cas:
             sv = [s for s in c.get("requires", outil["requires"]) if s not in active]
             if sv:
-                print("⏭  %-34s service inactif : %s" % (c["id"], ", ".join(sv))); ignores += 1
+                raison = "service inactif : " + ", ".join(sv)
+                print("⏭  %-34s %s" % (c["id"], raison)); ignores += 1; noter(c, oid, "ignore", raison=raison)
             elif c.get("lent") and not a.lent:
                 print("⏭  %-34s lent (relancer avec --lent)" % c["id"]); ignores += 1
+                noter(c, oid, "ignore", raison="cas lent : relancer avec --lent")
             else:
                 a_lancer.append(c)
         if not a_lancer:
             continue
+
+        def echec_groupe(raison):
+            nonlocal echecs
+            for c in a_lancer:
+                err("%-34s %s" % (c["id"], raison)); noter(c, oid, "echec", [raison])
+            echecs += len(a_lancer)
+
         source, valves = contexte(oid)
         if source is None:
-            for c in a_lancer:
-                err("%-34s outil absent d'Open WebUI (lance ./stack outils)" % c["id"])
-            echecs += len(a_lancer)
+            echec_groupe("outil absent d'Open WebUI (lance ./stack outils)")
             continue
         delai = sum(c.get("limite", 120) for c in a_lancer) + 60
         besoin = {}
@@ -563,51 +594,54 @@ def main():
             for var, nom in besoin.items():
                 fichiers[var] = televerser_fixture(api, var, nom)
         except (RuntimeError, OSError) as e:
-            for c in a_lancer:
-                err("%-34s fichier de test impossible : %s" % (c["id"], e))
-            echecs += len(a_lancer)
+            echec_groupe("fichier de test impossible : %s" % e)
             for f in fichiers.values():
                 api.call("DELETE", "/api/v1/files/" + f["id"])
             continue
         try:
             res, p = lancer(ip_cid, outil, source, valves, user, a_lancer, delai, fichiers)
         except subprocess.TimeoutExpired:
-            for c in a_lancer:
-                err("%-34s delai depasse" % c["id"])
-            echecs += len(a_lancer); continue
+            echec_groupe("delai depasse")
+            continue
         finally:
             for f in fichiers.values():
                 api.call("DELETE", "/api/v1/files/" + f["id"])
         par_id = {r["id"]: r for r in res}
         if "*" in par_id:
-            for c in a_lancer:
-                err("%-34s chargement de l'outil impossible : %s" % (c["id"], par_id["*"].get("chargement")))
-            echecs += len(a_lancer); continue
+            echec_groupe("chargement de l'outil impossible : %s" % par_id["*"].get("chargement"))
+            continue
         for c in a_lancer:
             r = par_id.get(c["id"])
             if r is None:
-                err("%-34s aucune reponse du harnais (%s)" % (c["id"], (p.stderr.strip().splitlines() or ["?"])[-1][:120]))
-                echecs += 1; continue
+                raison = "aucune reponse du harnais (%s)" % (p.stderr.strip().splitlines() or ["?"])[-1][:120]
+                err("%-34s %s" % (c["id"], raison)); echecs += 1; noter(c, oid, "echec", [raison])
+                continue
             if r.get("ignore"):
-                print("⏭  %-34s %s" % (c["id"], r["ignore"])); ignores += 1; continue
+                print("⏭  %-34s %s" % (c["id"], r["ignore"])); ignores += 1; noter(c, oid, "ignore", r=r, raison=r["ignore"])
+                continue
             ecarts = juger(c, r)
             apercu = en_texte(r.get("resultat", r.get("exception", ""))).replace("\n", " ")[:a.apercu]
             if ecarts:
-                err("%-34s %s | recu : %s" % (c["id"], " ; ".join(ecarts)[:200], apercu)); echecs += 1
+                err("%-34s %s | recu : %s" % (c["id"], " ; ".join(ecarts)[:300], apercu)); echecs += 1
+                noter(c, oid, "echec", ecarts, r)
             else:
                 ok("%-34s %5.1fs  %s" % (c["id"], r.get("duree", 0), apercu)); reussis += 1
-            detail.append({"id": c["id"], "outil": oid, "fonction": c["fonction"], "ok": not ecarts, "ecarts": ecarts,
-                           "duree": r.get("duree"), "resultat": en_texte(r.get("resultat", ""))[:1500]})
+                noter(c, oid, "reussi", r=r)
 
     print("")
     bilan = "Bilan : %d reussi(s), %d en echec, %d ignore(s)" % (reussis, echecs, ignores)
     (err if echecs else ok)(bilan)
-    chemin = a.json or os.path.join(ROOT, "data", "evals", "fonctions-" + datetime.now().strftime("%Y-%m-%d_%H%M") + ".json")
+    maintenant = datetime.now()
+    chemin = a.json or os.path.join(ROOT, "data", "evals", "fonctions-" + maintenant.strftime("%Y-%m-%d_%H%M%S") + ".json")
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    git = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     with open(chemin, "w", encoding="utf-8") as f:
-        json.dump({"date": datetime.now().isoformat(), "reussis": reussis, "echecs": echecs, "ignores": ignores,
+        json.dump({"type": "fonctions", "date": maintenant.isoformat(timespec="seconds"), "commit": git,
+                   "duree_s": round(time.time() - debut_total, 1), "lent": a.lent, "outils_choisis": a.outils,
+                   "reussis": reussis, "echecs": echecs, "ignores": ignores,
                    "couverture_manquante": problemes, "cas": detail}, f, ensure_ascii=False, indent=1)
     info("detail : " + os.path.relpath(chemin, ROOT))
+    ecrire_rapport()
     return 1 if (echecs or problemes) else 0
 
 

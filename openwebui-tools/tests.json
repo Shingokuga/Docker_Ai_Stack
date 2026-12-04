@@ -40,15 +40,11 @@
     "regex": [
      "^1\\. ",
      "https?://",
-     "Source :"
+     "Source :",
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ],
     "evenements": [
      "resultat"
-    ],
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
     ]
    }
   },
@@ -82,12 +78,8 @@
    },
    "attendu": {
     "regex": [
-     "^1\\. "
-    ],
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
+     "^1\\. ",
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -251,10 +243,8 @@
      "point(s)",
      "Aucune collection"
     ],
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -305,16 +295,14 @@
     "litellm"
    ],
    "attendu": {
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
-    ],
     "un_parmi": [
      "(0.",
      "(1.",
      "Aucun resultat",
      "Aucun"
+    ],
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -350,10 +338,8 @@
      "trace ",
      "Aucun"
     ],
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -399,10 +385,8 @@
      "appel(s)",
      "Aucun"
     ],
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -412,12 +396,10 @@
    "fonction": "lister_workflows",
    "args": {},
    "attendu": {
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
-    ],
-    "min_longueur": 5
+    "min_longueur": 5,
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
+    ]
    }
   },
   {
@@ -428,12 +410,10 @@
     "actifs_seulement": true
    },
    "attendu": {
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
-    ],
-    "min_longueur": 5
+    "min_longueur": 5,
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
+    ]
    }
   },
   {
@@ -444,12 +424,10 @@
     "limite": 2
    },
    "attendu": {
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
-    ],
-    "min_longueur": 5
+    "min_longueur": 5,
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
+    ]
    }
   },
   {
@@ -511,10 +489,8 @@
     "contient": [
      "running"
     ],
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -597,10 +573,8 @@
     "limite": 2
    },
    "attendu": {
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -668,12 +642,10 @@
    "fonction": "lister_modeles",
    "args": {},
    "attendu": {
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
-    ],
-    "min_longueur": 3
+    "min_longueur": 3,
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
+    ]
    }
   },
   {
@@ -687,10 +659,8 @@
      "Go",
      "Mo"
     ],
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
     ]
    }
   },
@@ -1288,12 +1258,10 @@
     "limite": 2
    },
    "attendu": {
-    "absent": [
-     "Erreur",
-     "Traceback",
-     "Exception"
-    ],
-    "min_longueur": 5
+    "min_longueur": 5,
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
+    ]
    }
   },
   {

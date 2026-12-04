@@ -27,6 +27,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import uuid
@@ -262,6 +263,11 @@ def main():
     print("")
     (ok if not echecs else err)("Bilan : " + str(joues - echecs) + "/" + str(joues) + " cas reussis"
                                 + (", " + str(ignores) + " ignore(s)" if ignores else "") + " — detail : " + chemin)
+    try:  # rapport lisible de tous les tests (data/evals/index.html)
+        subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "rapport-tests.py")], capture_output=True, timeout=60)
+        info("rapport : data/evals/index.html")
+    except (OSError, subprocess.TimeoutExpired):
+        pass
     return 1 if echecs else 0
 
 
