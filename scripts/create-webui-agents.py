@@ -280,6 +280,38 @@ def lire_prompt(agent, agent_dir):
     return "\n\n".join(morceaux)
 
 
+def ouvrir_modele_de_base(api, base_id):
+    """Un compte non administrateur ne peut utiliser un agent que s'il peut aussi LIRE son modele de base : Open WebUI
+    0.13.5 remonte toute la chaine base_model_id (access_control.has_base_model_access) et refuse au premier maillon
+    sans droit, ou sans ligne en base, par « Model not found ». Le modele « chat » n'a au depart aucun droit : tous les
+    agents repondaient « Model not found » aux collegues. On lui donne la meme lecture ouverte qu'aux agents (il reste
+    masque du selecteur ; sans outil ni prompt, il peut moins qu'eux), et on le cree s'il n'existe pas encore."""
+    code, m = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(base_id))
+    if code == 200 and isinstance(m, dict) and m.get("id") == base_id:
+        ouverts = {(g.get("principal_type"), g.get("principal_id"), g.get("permission")) for g in (m.get("access_grants") or [])}
+        if ("user", "*", "read") in ouverts:
+            return True
+        corps = {"id": base_id, "name": m.get("name") or base_id, "meta": m.get("meta") or {}, "params": m.get("params") or {},
+                 "is_active": m.get("is_active", True),
+                 "access_grants": [{"principal_type": g["principal_type"], "principal_id": g["principal_id"],
+                                    "permission": g["permission"]} for g in (m.get("access_grants") or [])] + GRANT_ALL_READ}
+        if m.get("base_model_id"):
+            corps["base_model_id"] = m["base_model_id"]
+        code, rep = api.call("POST", "/api/v1/models/model/update", corps)
+        verbe = "ouvert en lecture"
+    else:
+        corps = {"id": base_id, "name": base_id, "meta": {"hidden": base_id == MAIN_MODEL_ID}, "params": {}, "is_active": True,
+                 "access_grants": GRANT_ALL_READ}
+        code, rep = api.call("POST", "/api/v1/models/create", corps)
+        verbe = "enregistre (lecture ouverte)"
+    if code != 200:
+        err("Modele de base « " + base_id + " » non ouvert (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160]
+            + ". Les comptes non administrateurs recevront « Model not found ».")
+        return False
+    ok("Modele de base « " + base_id + " » " + verbe + " (les agents qui reposent dessus sont utilisables par tous les comptes)")
+    return True
+
+
 def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
     prompt = lire_prompt(agent, agent_dir)
     outils, absents_outils = outils_voulus(agent, outils_dispo)
@@ -338,7 +370,7 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
         ok("Modele « " + agent["name"] + " » " + verbe + " : " + str(len(savoirs)) + " base(s), " + str(len(skill_ids))
            + " skill(s), " + str(len(outils)) + " outil(s), " + str(len(corps["meta"]["suggestion_prompts"])) + " suggestions"
            + ((", " + str(len(corps["meta"]["subagents"]["model_ids"])) + " sous-agent(s)") if "subagents" in corps["meta"] else ""))
-        return True
+        return ouvrir_modele_de_base(api, agent["base_model"])
     err("Modele « " + agent["name"] + " » refuse (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:240])
     return False
 
@@ -371,7 +403,10 @@ def definir_par_defaut(api, agent_id):
     if meta.get("hidden"):
         return True
     meta["hidden"] = True
-    corps = {"id": MAIN_MODEL_ID, "name": m.get("name") or MAIN_MODEL_ID, "meta": meta, "params": m.get("params") or {}}
+    corps = {"id": MAIN_MODEL_ID, "name": m.get("name") or MAIN_MODEL_ID, "meta": meta, "params": m.get("params") or {},
+             "is_active": m.get("is_active", True),
+             "access_grants": [{"principal_type": g["principal_type"], "principal_id": g["principal_id"],
+                                "permission": g["permission"]} for g in (m.get("access_grants") or [])]}
     if m.get("base_model_id"):
         corps["base_model_id"] = m["base_model_id"]
     code, rep = api.call("POST", "/api/v1/models/model/update", corps)

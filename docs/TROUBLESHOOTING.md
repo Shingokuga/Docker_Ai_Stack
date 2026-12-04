@@ -154,6 +154,10 @@ nvidia-smi
 bash scripts/configure-openwebui.sh
 ```
 
+**Problème:** un compte **non administrateur** (collègue, accès par URL publique) obtient « Model not found » dès son premier message, alors que ça marche pour l'administrateur ; `docker logs ustack-open-webui-1` contient `Model access denied … base_model_id='chat' reason=base_model_read_denied`.
+**Cause:** Open WebUI 0.13.5 n'autorise un agent que si le compte peut aussi **lire son modèle de base** (`chat`), et ce modèle n'avait aucun droit d'accès.
+**Solution:** `./stack agents` donne désormais au modèle de base la même lecture ouverte qu'aux agents (il reste masqué du sélecteur). Sur une instance déjà installée : `./stack agents --no-knowledge`, ou à la main : Espace de travail > Modèles > `chat` > Accès > lecture pour tous les utilisateurs.
+
 **Problème:** Open WebUI ne propose plus aucun modèle (« Model not found »), alors que SGLang et LiteLLM sont sains ; `docker logs ustack-litellm-1` répète « Invalid proxy server token ».
 **Cause:** LiteLLM a été recréé avec une autre clé maître que celle du `.env` (Open WebUI garde la sienne dans sa base). Une variable `LITELLM_MASTER_KEY` **exportée dans le terminal** (par exemple celle d'un autre projet) prend le pas sur le `.env` pour `docker compose`. `./stack` l'ignore désormais et le dit ; un `docker compose` lancé à la main n'a pas cette protection.
 **Solution:**

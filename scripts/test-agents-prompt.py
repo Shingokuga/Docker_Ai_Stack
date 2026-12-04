@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Test du prompt des agents : une base de connaissances non rattachee ne doit pas
-laisser le prompt ordonner a l agent d y chercher.
+"""Test des agents (sans Open WebUI, avec un faux client) :
+- une base de connaissances non rattachee ne doit pas laisser le prompt ordonner a l agent d y chercher ;
+- le modele de base d'un agent doit etre lisible par tous (sinon « Model not found » pour les comptes non admin).
 
 Verifie :
 - base rattachee -> le prompt est inchange
 - base declaree mais non rattachee -> le prompt dit explicitement qu elle est indisponible
+- modele de base sans droit -> mis a jour avec la lecture ouverte, sans perdre ses autres droits
+- modele de base absent -> cree avec la lecture ouverte ; deja ouvert -> aucun appel
 
 Usage : python3 scripts/test-agents-prompt.py
 """
@@ -26,15 +29,22 @@ def charger():
 
 
 class FauxAPI:
-    """Capture le systeme envoye a Open WebUI."""
+    """Capture le systeme envoye a Open WebUI, et les appels d'ecriture. `modeles` : {id: modele} pour les
+    lectures de /api/v1/models/model?id=... (sinon, reponse generique : l'agent n'existe pas encore)."""
 
-    def __init__(self):
+    def __init__(self, modeles=None):
         self.prompts = []
+        self.ecritures = []
+        self.modeles = modeles
 
     def call(self, meth, chemin, corps=None, **kwargs):
         if meth == "GET":
+            if self.modeles is not None and chemin.startswith("/api/v1/models/model?id="):
+                m = self.modeles.get(chemin.split("=", 1)[1])
+                return (200, m) if m else (404, {"detail": "absent"})
             return 200, {"id": "agent-test"}
-        if isinstance(corps, dict) and "params" in corps:
+        self.ecritures.append((chemin, corps))
+        if isinstance(corps, dict) and "system" in (corps.get("params") or {}):
             self.prompts.append(corps["params"]["system"])
         return 200, {"id": "agent-test"}
 
@@ -74,6 +84,40 @@ def main():
         echecs += 1
     else:
         print("OK  base non rattachee : le prompt la signale")
+    # --- modele de base lisible par tous
+    ouvert = [{"principal_type": "user", "principal_id": "*", "permission": "read"}]
+    autre = {"principal_type": "group", "principal_id": "g1", "permission": "write", "id": "x"}
+
+    def maj(modeles):
+        api = FauxAPI(modeles)
+        mod.ouvrir_modele_de_base(api, "chat")
+        return api.ecritures
+
+    e = maj({"chat": {"id": "chat", "name": "Chat", "meta": {"hidden": True}, "params": {}, "is_active": True,
+                      "access_grants": [autre]}})
+    g = (e[0][1]["access_grants"] if e and e[0][0].endswith("/update") else [])
+    if ("user", "*", "read") in {(x["principal_type"], x["principal_id"], x["permission"]) for x in g} \
+            and ("group", "g1", "write") in {(x["principal_type"], x["principal_id"], x["permission"]) for x in g} \
+            and e[0][1]["meta"] == {"hidden": True}:
+        print("OK  modele de base sans droit : lecture ouverte ajoutee, droits et masquage conserves")
+    else:
+        print("ECHEC : modele de base sans droit mal mis a jour : %r" % (e,))
+        echecs += 1
+
+    e = maj({})
+    if e and e[0][0].endswith("/create") and e[0][1]["access_grants"] == ouvert and e[0][1]["meta"] == {"hidden": True}:
+        print("OK  modele de base absent : cree, lecture ouverte, masque du selecteur")
+    else:
+        print("ECHEC : modele de base absent mal cree : %r" % (e,))
+        echecs += 1
+
+    e = maj({"chat": {"id": "chat", "name": "Chat", "meta": {}, "params": {}, "is_active": True, "access_grants": ouvert}})
+    if not e:
+        print("OK  modele de base deja ouvert : aucun appel")
+    else:
+        print("ECHEC : modele de base deja ouvert modifie quand meme : %r" % (e,))
+        echecs += 1
+
     if echecs:
         print("%d verification(s) en echec" % echecs)
         return 1
