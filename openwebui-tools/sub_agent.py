@@ -1178,16 +1178,20 @@ async def process_tool_result(
             raise RuntimeError("Open WebUI process_tool_result helper is not callable")
         _core_process_tool_result = fn
 
+    # Le parametre direct_tool n'existe que dans les versions recentes d'Open WebUI (absent en v0.13.5).
+    kwargs = {
+        "metadata": metadata if isinstance(metadata, dict) else {},
+        "user": _normalize_user(user),
+    }
+    try:
+        import inspect
+
+        if "direct_tool" in inspect.signature(_core_process_tool_result).parameters:
+            kwargs["direct_tool"] = direct_tool
+    except (TypeError, ValueError):
+        pass
     return await _maybe_await(
-        _core_process_tool_result(
-            request,
-            tool_function_name,
-            tool_result,
-            tool_type,
-            direct_tool=direct_tool,
-            metadata=metadata if isinstance(metadata, dict) else {},
-            user=_normalize_user(user),
-        )
+        _core_process_tool_result(request, tool_function_name, tool_result, tool_type, **kwargs)
     )
 
 
