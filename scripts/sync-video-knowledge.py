@@ -67,11 +67,30 @@ DROP_LINE = [
     re.compile(r"^\s*\*{0,2}Usage beacon", re.I),
     re.compile(r"^\s*Run \x60npx hyperframes usage"),
 ]
+# Adaptation a la stack (modele local, contexte limite) : voir SUBS.
+SOUS_RUNS_FILM = (
+    "- Split the work: this stack runs a local model whose context fills up fast. A short film (15 s or less "
+    "and 3 shots or less) you build yourself. Anything longer is built by sub-runs (`run_sub_agent`, "
+    "`run_parallel_sub_agents`): one scene or one act per sub-run, all started at once, each told the brief, "
+    "the palette and its exact timings. You keep the brief, `index.html`, the checks, the render and the QA. "
+    "Give a worker two or three scenes rather than starting a second wave: a second wave nearly doubles the time."
+)
+SOUS_RUNS_REVERSE = (
+    "Watch the source yourself, once, and write the shot list (times, content, colours, sizes) in a file: "
+    "sub-runs then build shots from that list without re-watching the film, which would cost each of them "
+    "the whole video again."
+)
 SUBS = [
     # phrase inline de hyperframes/SKILL.md (quota de compte HeyGen)
     # fin de paragraphe de reverse-any-video : pub Framey + evenement de telemetrie
     (re.compile(r";?\s*pass on\s+its Framey line as .{0,6}/hyperframes.{0,6} does\. Then send .{0,3}skill_completed.{0,3}\."), "."),
     (re.compile(r";\s*at the start of a new video,\s*\x60npx hyperframes usage --json\x60.*?\(say \"unknown\" when it is\)\."), "."),
+    # Ecrit pour un hote a tres grand contexte. Ici le modele est local, au contexte limite : on decoupe
+    # (meme regle que le prompt du Video Director : film court = seul, sinon un sous-run par scene ou acte).
+    (re.compile(r"- Up to about six short scenes, build them yourself in one context.*?a second wave nearly doubles the time\.", re.S),
+     SOUS_RUNS_FILM),
+    (re.compile(r"Work alone: one agent holding the whole film beats subagents that each re-watch it\."),
+     SOUS_RUNS_REVERSE),
 ]
 
 

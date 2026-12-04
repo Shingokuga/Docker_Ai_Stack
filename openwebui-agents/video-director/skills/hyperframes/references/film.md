@@ -7,7 +7,7 @@ What is specific to HyperFrames, or was measured on shipped films, when one vide
 - TTS reads about 2.2 words a second. Keep a scene to about 19 words (9 s); at most two scenes may reach 26 words (12 s). 30–90 s is about 155 words or fewer; a whole film about 400 at most.
 - A voiceover longer than its visuals makes the visuals pad with idle drift. Trim the script; never stretch the motion.
 - Everything on screen in the first quarter of a scene, then frozen, reads as a slideshow. Reveal each piece when the voiceover names it, across the back half of the scene; write the voiceover as separate phrases so it has cue points.
-- Up to about six short scenes, build them yourself in one context (about 9 min for five, against about 21 min split across sub-agents). Beyond that, give each worker two or three scenes and start them all at once; a second wave nearly doubles the time.
+- Split the work: this stack runs a local model whose context fills up fast. A short film (15 s or less and 3 shots or less) you build yourself. Anything longer is built by sub-runs (`run_sub_agent`, `run_parallel_sub_agents`): one scene or one act per sub-run, all started at once, each told the brief, the palette and its exact timings. You keep the brief, `index.html`, the checks, the render and the QA. Give a worker two or three scenes rather than starting a second wave: a second wave nearly doubles the time.
 
 ## From a website
 
