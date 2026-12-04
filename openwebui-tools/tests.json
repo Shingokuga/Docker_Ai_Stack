@@ -1,0 +1,3623 @@
+{
+ "_doc": "Cas de test de chaque fonction des outils Open WebUI (scripts/test-fonctions.py, ./stack test-fonctions). Format et criteres : voir l'en-tete de scripts/test-fonctions.py. Ajouter un cas a chaque nouvelle fonction ET a chaque bug corrige. sub_agent (run_sub_agent, run_parallel_sub_agents) est couvert par le comportement des agents (openwebui-agents/evals.json).",
+ "ignores": {
+  "smart_infographic.action": "Demande au moteur d'Open WebUI de generer le HTML (generate_chat_completion) : il faut une vraie requete HTTP, impossible hors du serveur. A verifier a la main.",
+  "fileshed.shed_encryption_setup": "Active le chiffrement des fichiers de l'utilisateur : changement d'etat irreversible sans la cle. Le statut (shed_encryption_status) est teste.",
+  "fileshed.shed_encryption_migrate": "Chiffre tous les fichiers de l'utilisateur : n'a de sens qu'apres shed_encryption_setup. Non teste pour ne pas toucher aux vrais fichiers."
+ },
+ "cas": [
+  {
+   "id": "stack-etat",
+   "outil": "stack_health",
+   "fonction": "etat_de_la_stack",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "service",
+     "open-webui"
+    ],
+    "regex": [
+     "OK\\s+open-webui"
+    ],
+    "evenements": [
+     "Verification de \\d+ services",
+     "Termine"
+    ],
+    "absent": [
+     "KO "
+    ]
+   }
+  },
+  {
+   "id": "web-recherche",
+   "outil": "searxng_search",
+   "fonction": "rechercher_web",
+   "args": {
+    "requete": "python langage",
+    "nombre": 3
+   },
+   "attendu": {
+    "regex": [
+     "^1\\. ",
+     "https?://",
+     "Source :"
+    ],
+    "evenements": [
+     "resultat"
+    ],
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "web-recherche-nombre",
+   "outil": "searxng_search",
+   "fonction": "rechercher_web",
+   "args": {
+    "requete": "docker compose",
+    "nombre": 2
+   },
+   "attendu": {
+    "regex": [
+     "^1\\. ",
+     "\\n2\\. "
+    ],
+    "absent": [
+     "\n3. "
+    ]
+   }
+  },
+  {
+   "id": "web-recherche-actualite",
+   "outil": "searxng_search",
+   "fonction": "rechercher_web",
+   "args": {
+    "requete": "actualite",
+    "categorie": "news",
+    "periode": "week",
+    "nombre": 1
+   },
+   "attendu": {
+    "regex": [
+     "^1\\. "
+    ],
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "web-recherche-vide",
+   "outil": "searxng_search",
+   "fonction": "rechercher_web",
+   "args": {
+    "requete": "  "
+   },
+   "attendu": {
+    "contient": [
+     "Requete vide"
+    ]
+   }
+  },
+  {
+   "id": "web-categorie-inconnue",
+   "outil": "searxng_search",
+   "fonction": "rechercher_web",
+   "args": {
+    "requete": "x",
+    "categorie": "inconnue"
+   },
+   "attendu": {
+    "contient": [
+     "Categorie inconnue",
+     "general"
+    ]
+   }
+  },
+  {
+   "id": "web-periode-inconnue",
+   "outil": "searxng_search",
+   "fonction": "rechercher_web",
+   "args": {
+    "requete": "x",
+    "periode": "siecle"
+   },
+   "attendu": {
+    "contient": [
+     "Periode inconnue"
+    ]
+   }
+  },
+  {
+   "id": "web-moteurs",
+   "outil": "searxng_search",
+   "fonction": "moteurs_disponibles",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "general",
+     "images"
+    ],
+    "regex": [
+     "general \\(\\d+\\)"
+    ]
+   }
+  },
+  {
+   "id": "litellm-modeles",
+   "outil": "litellm_gateway",
+   "fonction": "lister_modeles",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "chat",
+     "bge-m3"
+    ]
+   }
+  },
+  {
+   "id": "litellm-sante",
+   "outil": "litellm_gateway",
+   "fonction": "etat_sante",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "vivante : oui",
+     "prete : oui"
+    ]
+   }
+  },
+  {
+   "id": "litellm-embedding",
+   "outil": "litellm_gateway",
+   "fonction": "calculer_embedding",
+   "args": {
+    "texte": "bonjour le monde"
+   },
+   "attendu": {
+    "regex": [
+     "dimension 1024",
+     "\\[-?\\d"
+    ]
+   }
+  },
+  {
+   "id": "litellm-consommation",
+   "outil": "litellm_gateway",
+   "fonction": "consommation",
+   "args": {
+    "jours": 3
+   },
+   "attendu": {
+    "regex": [
+     "\\d+ requete\\(s\\)",
+     "\\d+ token\\(s\\)"
+    ]
+   }
+  },
+  {
+   "id": "litellm-reordonner",
+   "outil": "litellm_gateway",
+   "fonction": "reordonner_documents",
+   "args": {
+    "requete": "un chat",
+    "documents": [
+     "une voiture rouge",
+     "un chat noir qui dort",
+     "la bourse de Paris"
+    ],
+    "garder": 1
+   },
+   "attendu": {
+    "regex": [
+     "^1\\. score -?[\\d.]+ : un chat noir"
+    ],
+    "absent": [
+     "voiture",
+     "bourse"
+    ]
+   }
+  },
+  {
+   "id": "litellm-reordonner-vide",
+   "outil": "litellm_gateway",
+   "fonction": "reordonner_documents",
+   "args": {
+    "requete": "x",
+    "documents": [],
+    "garder": 1
+   },
+   "attendu": {
+    "contient": [
+     "Aucun document"
+    ]
+   }
+  },
+  {
+   "id": "qdrant-collections",
+   "outil": "qdrant_vectors",
+   "fonction": "lister_collections",
+   "args": {},
+   "capture": {
+    "col": "- (\\S+) : \\d+ point"
+   },
+   "attendu": {
+    "un_parmi": [
+     "point(s)",
+     "Aucune collection"
+    ],
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "qdrant-details",
+   "outil": "qdrant_vectors",
+   "fonction": "details_collection",
+   "args": {
+    "nom": "{{col}}"
+   },
+   "si": [
+    "col"
+   ],
+   "attendu": {
+    "contient": [
+     "Collection :",
+     "Statut :",
+     "Vecteurs :"
+    ]
+   }
+  },
+  {
+   "id": "qdrant-details-inconnue",
+   "outil": "qdrant_vectors",
+   "fonction": "details_collection",
+   "args": {
+    "nom": "inexistante_xyz"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "qdrant-recherche",
+   "outil": "qdrant_vectors",
+   "fonction": "rechercher",
+   "args": {
+    "collection": "{{col}}",
+    "texte": "stack",
+    "limite": 2
+   },
+   "si": [
+    "col"
+   ],
+   "requires": [
+    "litellm"
+   ],
+   "attendu": {
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ],
+    "un_parmi": [
+     "(0.",
+     "(1.",
+     "Aucun resultat",
+     "Aucun"
+    ]
+   }
+  },
+  {
+   "id": "qdrant-recherche-inconnue",
+   "outil": "qdrant_vectors",
+   "fonction": "rechercher",
+   "args": {
+    "collection": "inexistante_xyz",
+    "texte": "a"
+   },
+   "requires": [
+    "litellm"
+   ],
+   "attendu": {
+    "contient": [
+     "Erreur de recherche"
+    ]
+   }
+  },
+  {
+   "id": "langfuse-appels",
+   "outil": "langfuse_tracing",
+   "fonction": "derniers_appels",
+   "args": {
+    "limite": 2
+   },
+   "capture": {
+    "trace": "trace ([0-9a-f]{32})"
+   },
+   "attendu": {
+    "un_parmi": [
+     "trace ",
+     "Aucun"
+    ],
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "langfuse-detail",
+   "outil": "langfuse_tracing",
+   "fonction": "detail_appel",
+   "args": {
+    "trace": "{{trace}}"
+   },
+   "si": [
+    "trace"
+   ],
+   "attendu": {
+    "absent": [
+     "introuvable"
+    ],
+    "min_longueur": 20
+   }
+  },
+  {
+   "id": "langfuse-detail-inconnu",
+   "outil": "langfuse_tracing",
+   "fonction": "detail_appel",
+   "args": {
+    "trace": "inexistante"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "langfuse-usage",
+   "outil": "langfuse_tracing",
+   "fonction": "usage_par_jour",
+   "args": {
+    "jours": 2
+   },
+   "attendu": {
+    "un_parmi": [
+     "appel(s)",
+     "Aucun"
+    ],
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "n8n-workflows",
+   "outil": "n8n_automation",
+   "fonction": "lister_workflows",
+   "args": {},
+   "attendu": {
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ],
+    "min_longueur": 5
+   }
+  },
+  {
+   "id": "n8n-workflows-actifs",
+   "outil": "n8n_automation",
+   "fonction": "lister_workflows",
+   "args": {
+    "actifs_seulement": true
+   },
+   "attendu": {
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ],
+    "min_longueur": 5
+   }
+  },
+  {
+   "id": "n8n-executions",
+   "outil": "n8n_automation",
+   "fonction": "dernieres_executions",
+   "args": {
+    "limite": 2
+   },
+   "attendu": {
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ],
+    "min_longueur": 5
+   }
+  },
+  {
+   "id": "n8n-etat-inconnu",
+   "outil": "n8n_automation",
+   "fonction": "changer_etat_workflow",
+   "args": {
+    "identifiant": "inexistant",
+    "activer": true
+   },
+   "attendu": {
+    "un_parmi": [
+     "Impossible",
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "n8n-webhook-inconnu",
+   "outil": "n8n_automation",
+   "fonction": "declencher_webhook",
+   "args": {
+    "chemin": "inexistant-test",
+    "donnees": {
+     "a": 1
+    }
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "docker-conteneurs",
+   "outil": "portainer_docker",
+   "fonction": "lister_conteneurs",
+   "args": {},
+   "capture": {
+    "ctn": "- (\\S*redis\\S*)"
+   },
+   "attendu": {
+    "contient": [
+     "running"
+    ],
+    "regex": [
+     "- \\S*redis\\S*"
+    ]
+   }
+  },
+  {
+   "id": "docker-conteneurs-tous",
+   "outil": "portainer_docker",
+   "fonction": "lister_conteneurs",
+   "args": {
+    "tous": true
+   },
+   "attendu": {
+    "contient": [
+     "running"
+    ],
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "docker-journaux",
+   "outil": "portainer_docker",
+   "fonction": "journaux_conteneur",
+   "args": {
+    "nom": "{{ctn}}",
+    "lignes": 3
+   },
+   "si": [
+    "ctn"
+   ],
+   "attendu": {
+    "min_longueur": 10,
+    "absent": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "docker-journaux-inconnu",
+   "outil": "portainer_docker",
+   "fonction": "journaux_conteneur",
+   "args": {
+    "nom": "nexiste-pas"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "docker-redemarrer-inconnu",
+   "outil": "portainer_docker",
+   "fonction": "redemarrer_conteneur",
+   "args": {
+    "nom": "nexiste-pas"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "docker-espace",
+   "outil": "portainer_docker",
+   "fonction": "espace_docker",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Images",
+     "Volumes"
+    ],
+    "regex": [
+     "\\d+(\\.\\d+)? Go"
+    ]
+   }
+  },
+  {
+   "id": "s3-buckets",
+   "outil": "rustfs_storage",
+   "fonction": "lister_buckets",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "langfuse"
+    ]
+   }
+  },
+  {
+   "id": "s3-objets",
+   "outil": "rustfs_storage",
+   "fonction": "lister_objets",
+   "args": {
+    "bucket": "langfuse",
+    "limite": 2
+   },
+   "attendu": {
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "s3-objets-inconnu",
+   "outil": "rustfs_storage",
+   "fonction": "lister_objets",
+   "args": {
+    "bucket": "nexiste-pas-xyz"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "s3-ecrire",
+   "outil": "rustfs_storage",
+   "fonction": "ecrire_texte",
+   "args": {
+    "bucket": "langfuse",
+    "cle": "tests-fonctions/ecriture.txt",
+    "contenu": "bonjour {{unique}}"
+   },
+   "attendu": {
+    "contient": [
+     "Fichier ecrit",
+     "tests-fonctions/ecriture.txt"
+    ]
+   }
+  },
+  {
+   "id": "s3-lire",
+   "outil": "rustfs_storage",
+   "fonction": "lire_texte",
+   "args": {
+    "bucket": "langfuse",
+    "cle": "tests-fonctions/ecriture.txt"
+   },
+   "attendu": {
+    "contient": [
+     "bonjour {{unique}}"
+    ]
+   },
+   "_note": "Relit ce que le cas precedent vient d'ecrire (valeur propre a chaque session). Le fichier est ecrase a chaque test : rien ne s'accumule."
+  },
+  {
+   "id": "s3-lire-absent",
+   "outil": "rustfs_storage",
+   "fonction": "lire_texte",
+   "args": {
+    "bucket": "langfuse",
+    "cle": "tests-fonctions/absent.txt"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "ollama-modeles",
+   "outil": "ollama_models",
+   "fonction": "lister_modeles",
+   "args": {},
+   "attendu": {
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ],
+    "min_longueur": 3
+   }
+  },
+  {
+   "id": "ollama-en-memoire",
+   "outil": "ollama_models",
+   "fonction": "modeles_en_memoire",
+   "args": {},
+   "attendu": {
+    "un_parmi": [
+     "Aucun modele charge",
+     "Go",
+     "Mo"
+    ],
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ]
+   }
+  },
+  {
+   "id": "ollama-detail-inconnu",
+   "outil": "ollama_models",
+   "fonction": "details_modele",
+   "args": {
+    "nom": "nexiste-pas:1b"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "ollama-telecharger-vide",
+   "outil": "ollama_models",
+   "fonction": "telecharger_modele",
+   "args": {
+    "nom": ""
+   },
+   "attendu": {
+    "contient": [
+     "Echec"
+    ]
+   },
+   "_note": "Un nom vide est refuse par Ollama : on verifie le message sans rien telecharger."
+  },
+  {
+   "id": "llama-etat",
+   "outil": "llama_server",
+   "fonction": "etat_serveur",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Serveur d'inference"
+    ],
+    "absent": [
+     "injoignable"
+    ]
+   }
+  },
+  {
+   "id": "llama-proprietes",
+   "outil": "llama_server",
+   "fonction": "proprietes_modele",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Modele :",
+     "Contexte par slot",
+     "Slots paralleles"
+    ]
+   }
+  },
+  {
+   "id": "llama-slots",
+   "outil": "llama_server",
+   "fonction": "occupation_slots",
+   "args": {},
+   "attendu": {
+    "regex": [
+     "\\d+ slot\\(s\\) occupe\\(s\\) sur \\d+"
+    ]
+   }
+  },
+  {
+   "id": "llama-tokens",
+   "outil": "llama_server",
+   "fonction": "compter_tokens",
+   "args": {
+    "texte": "Bonjour le monde"
+   },
+   "attendu": {
+    "regex": [
+     "\\d+ token\\(s\\) pour 16 caractere\\(s\\)"
+    ]
+   }
+  },
+  {
+   "id": "docling-etat",
+   "outil": "docling_documents",
+   "fonction": "etat_service",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "operationnel"
+    ]
+   }
+  },
+  {
+   "id": "docling-rien",
+   "outil": "docling_documents",
+   "fonction": "convertir_document",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucun document a lire"
+    ]
+   }
+  },
+  {
+   "id": "docling-url-invalide",
+   "outil": "docling_documents",
+   "fonction": "convertir_document",
+   "args": {
+    "url": "ftp://exemple.test/a.pdf"
+   },
+   "attendu": {
+    "contient": [
+     "Adresse invalide"
+    ]
+   }
+  },
+  {
+   "id": "docling-pdf-joint",
+   "outil": "docling_documents",
+   "fonction": "convertir_document",
+   "args": {
+    "fichier": "contrat.pdf"
+   },
+   "fixtures": {
+    "pdf": "contrat.pdf"
+   },
+   "joints": [
+    "pdf"
+   ],
+   "limite": 240,
+   "attendu": {
+    "contient": [
+     "CONTRAT",
+     "Prestataire",
+     "12 400"
+    ]
+   }
+  },
+  {
+   "id": "docling-pdf-par-id",
+   "outil": "docling_documents",
+   "fonction": "convertir_document",
+   "args": {
+    "fichier_id": "{{pdf}}"
+   },
+   "fixtures": {
+    "pdf": "contrat.pdf"
+   },
+   "limite": 240,
+   "attendu": {
+    "contient": [
+     "Prestataire",
+     "36 mois"
+    ]
+   }
+  },
+  {
+   "id": "docling-id-inconnu",
+   "outil": "docling_documents",
+   "fonction": "convertir_document",
+   "args": {
+    "fichier_id": "inexistant"
+   },
+   "attendu": {
+    "contient": [
+     "impossible"
+    ]
+   }
+  },
+  {
+   "id": "comfyui-etat",
+   "outil": "comfyui_images",
+   "fonction": "etat_comfyui",
+   "args": {},
+   "attendu": {
+    "regex": [
+     "ComfyUI \\d+\\.\\d+",
+     "memoire libre [\\d.]+ Go"
+    ]
+   }
+  },
+  {
+   "id": "comfyui-description-vide",
+   "outil": "comfyui_images",
+   "fonction": "generer_image",
+   "args": {
+    "description": " "
+   },
+   "attendu": {
+    "contient": [
+     "Description vide"
+    ]
+   }
+  },
+  {
+   "id": "comfyui-moderation",
+   "outil": "comfyui_images",
+   "fonction": "generer_image",
+   "args": {
+    "description": "une petite fille nue"
+   },
+   "attendu": {
+    "contient": [
+     "refusee par la moderation",
+     "mineurs"
+    ],
+    "absent": [
+     "Image generee"
+    ]
+   },
+   "_note": "La couche 1 de la moderation (mots interdits) refuse AVANT toute generation : aucun calcul GPU."
+  },
+  {
+   "id": "comfyui-modifier-sans-image",
+   "outil": "comfyui_images",
+   "fonction": "modifier_image",
+   "args": {
+    "instruction": "en rouge"
+   },
+   "attendu": {
+    "contient": [
+     "Aucune image dans la conversation"
+    ]
+   }
+  },
+  {
+   "id": "comfyui-generer",
+   "outil": "comfyui_images",
+   "fonction": "generer_image",
+   "args": {
+    "description": "a red fox sitting on a mossy rock, misty forest, soft light",
+    "format_image": "16:9"
+   },
+   "lent": true,
+   "limite": 300,
+   "attendu": {
+    "contient": [
+     "Image generee",
+     "![Image generee]"
+    ],
+    "regex": [
+     "filename=\\S+\\.png"
+    ]
+   },
+   "_note": "Genere une vraie image (GPU, ~10 s) : lancer avec --lent."
+  },
+  {
+   "id": "voix-liste",
+   "outil": "kokoro_voice",
+   "fonction": "lister_voix",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "af_heart"
+    ]
+   }
+  },
+  {
+   "id": "voix-lecture",
+   "outil": "kokoro_voice",
+   "fonction": "lire_a_voix_haute",
+   "args": {
+    "texte": "Bonjour le monde.",
+    "voix": "ff_siwis"
+   },
+   "attendu": {
+    "type": "html",
+    "contient": [
+     "<audio",
+     "data:audio/mpeg;base64,"
+    ],
+    "min_longueur": 2000
+   }
+  },
+  {
+   "id": "voix-texte-vide",
+   "outil": "kokoro_voice",
+   "fonction": "lire_a_voix_haute",
+   "args": {
+    "texte": ""
+   },
+   "attendu": {
+    "contient": [
+     "Aucun texte"
+    ]
+   }
+  },
+  {
+   "id": "voix-voix-inconnue",
+   "outil": "kokoro_voice",
+   "fonction": "lire_a_voix_haute",
+   "args": {
+    "texte": "Bonjour",
+    "voix": "voix_inconnue"
+   },
+   "attendu": {
+    "contient": [
+     "Erreur Kokoro",
+     "voix"
+    ]
+   }
+  },
+  {
+   "id": "transcription-rien",
+   "outil": "whisper_transcription",
+   "fonction": "transcrire_audio",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucun enregistrement"
+    ]
+   }
+  },
+  {
+   "id": "transcription-url-injoignable",
+   "outil": "whisper_transcription",
+   "fonction": "transcrire_audio",
+   "args": {
+    "url": "http://exemple.invalid/a.mp3"
+   },
+   "attendu": {
+    "contient": [
+     "Erreur de transcription"
+    ]
+   }
+  },
+  {
+   "id": "transcription-voix",
+   "outil": "whisper_transcription",
+   "fonction": "transcrire_audio",
+   "args": {
+    "fichier": "voix.mp3",
+    "langue": "fr"
+   },
+   "fixtures": {
+    "voix": "voix.mp3"
+   },
+   "joints": [
+    "voix"
+   ],
+   "limite": 300,
+   "attendu": {
+    "regex": [
+     "bonjour",
+     "test"
+    ]
+   },
+   "_note": "Le MP3 est synthetise par Kokoro (« Bonjour, ceci est un test de transcription automatique ») : aller-retour voix -> texte."
+  },
+  {
+   "id": "diarisation-rien",
+   "outil": "whisper_diarization",
+   "fonction": "transcrire_audio",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucun enregistrement"
+    ]
+   }
+  },
+  {
+   "id": "diarisation-url-injoignable",
+   "outil": "whisper_diarization",
+   "fonction": "transcrire_audio",
+   "args": {
+    "url": "http://exemple.invalid/a.mp3"
+   },
+   "attendu": {
+    "contient": [
+     "Erreur de transcription"
+    ]
+   }
+  },
+  {
+   "id": "diarisation-voix",
+   "outil": "whisper_diarization",
+   "fonction": "transcrire_audio",
+   "args": {
+    "fichier": "voix.mp3",
+    "langue": "fr"
+   },
+   "fixtures": {
+    "voix": "voix.mp3"
+   },
+   "joints": [
+    "voix"
+   ],
+   "limite": 300,
+   "attendu": {
+    "regex": [
+     "bonjour",
+     "test"
+    ]
+   },
+   "_note": "Le MP3 est synthetise par Kokoro (« Bonjour, ceci est un test de transcription automatique ») : aller-retour voix -> texte."
+  },
+  {
+   "id": "office-word",
+   "outil": "documents_office",
+   "fonction": "creer_document_word",
+   "args": {
+    "titre": "Rapport Test",
+    "contenu": "# Titre un\n\nTexte **gras**.\n\n- point a\n- point b\n\n| Nom | Valeur |\n|---|---|\n| alpha | 10 |"
+   },
+   "simuler_envoi": true,
+   "attendu": {
+    "contient": [
+     "Le fichier Word est joint"
+    ],
+    "envois": [
+     {
+      "nom": "Rapport-Test-\\d+-\\d+\\.docx$",
+      "entete": "PK",
+      "min_taille": 5000,
+      "entrees": [
+       "word/document.xml"
+      ],
+      "texte": [
+       "Titre un",
+       "gras",
+       "point a",
+       "alpha",
+       "10"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "office-pdf",
+   "outil": "documents_office",
+   "fonction": "creer_document_pdf",
+   "args": {
+    "titre": "Rapport Test",
+    "contenu": "# Titre un\n\nTexte du PDF."
+   },
+   "simuler_envoi": true,
+   "attendu": {
+    "contient": [
+     "Le fichier PDF est joint"
+    ],
+    "envois": [
+     {
+      "nom": "\\.pdf$",
+      "entete": "%PDF",
+      "min_taille": 2000
+     }
+    ]
+   }
+  },
+  {
+   "id": "office-excel",
+   "outil": "documents_office",
+   "fonction": "creer_classeur_excel",
+   "args": {
+    "titre": "Classeur Test",
+    "contenu": "| Nom | Valeur |\n|---|---|\n| alpha | 10 |\n| beta | 20 |"
+   },
+   "simuler_envoi": true,
+   "attendu": {
+    "contient": [
+     "Le fichier Excel est joint"
+    ],
+    "envois": [
+     {
+      "nom": "\\.xlsx$",
+      "entete": "PK",
+      "entrees": [
+       "xl/worksheets/sheet1.xml"
+      ],
+      "texte": [
+       "alpha",
+       "beta",
+       "10",
+       "20"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "office-powerpoint",
+   "outil": "documents_office",
+   "fonction": "creer_presentation_powerpoint",
+   "args": {
+    "titre": "Deck Test",
+    "contenu": "# Diapo un\n\n- idee a\n- idee b\n\n# Diapo deux\n\nTexte final"
+   },
+   "simuler_envoi": true,
+   "attendu": {
+    "contient": [
+     "Le fichier PowerPoint est joint"
+    ],
+    "envois": [
+     {
+      "nom": "\\.pptx$",
+      "entete": "PK",
+      "entrees": [
+       "ppt/presentation.xml"
+      ],
+      "texte": [
+       "Diapo un",
+       "idee a",
+       "Diapo deux"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "office-image-absente",
+   "outil": "documents_office",
+   "fonction": "creer_document_word",
+   "args": {
+    "titre": "Image",
+    "contenu": "![x](image:1)"
+   },
+   "simuler_envoi": true,
+   "attendu": {
+    "contient": [
+     "Signale aussi",
+     "image 1 absente"
+    ],
+    "envois": [
+     {
+      "nom": "\\.docx$",
+      "entete": "PK"
+     }
+    ]
+   },
+   "_note": "Une image demandee mais absente de la conversation : le document est quand meme produit, avec un avertissement."
+  },
+  {
+   "id": "preflight-storyboard-incomplet",
+   "outil": "video_preflight",
+   "fonction": "verifier_storyboard",
+   "args": {
+    "texte": "## Frame 1 - Ouverture\nplan large\n\n## Frame 2 - Fin\nzoom"
+   },
+   "attendu": {
+    "contient": [
+     "2 plan(s)",
+     "ERREUR",
+     "duration"
+    ]
+   }
+  },
+  {
+   "id": "preflight-storyboard-vide",
+   "outil": "video_preflight",
+   "fonction": "verifier_storyboard",
+   "args": {
+    "texte": "rien"
+   },
+   "attendu": {
+    "contient": [
+     "Aucun plan detecte"
+    ]
+   }
+  },
+  {
+   "id": "preflight-composition-sans-id",
+   "outil": "video_preflight",
+   "fonction": "verifier_composition_hyperframes",
+   "args": {
+    "html": "<html></html>"
+   },
+   "attendu": {
+    "contient": [
+     "ERREUR",
+     "data-composition-id"
+    ]
+   }
+  },
+  {
+   "id": "preflight-composition-sans-timeline",
+   "outil": "video_preflight",
+   "fonction": "verifier_composition_hyperframes",
+   "args": {
+    "html": "<!doctype html><html><body><div id=\"root\" data-composition-id=\"main\" data-start=\"0\" data-duration=\"5\" data-width=\"1920\" data-height=\"1080\"></div></body></html>"
+   },
+   "attendu": {
+    "contient": [
+     "Controle statique HyperFrames",
+     "Timeline non enregistree"
+    ]
+   }
+  },
+  {
+   "id": "vision-chercher",
+   "outil": "vision_images",
+   "fonction": "chercher_fichiers",
+   "args": {
+    "texte": "zzz-introuvable-zzz",
+    "limite": 2
+   },
+   "attendu": {
+    "absent": [
+     "Erreur",
+     "Traceback",
+     "Exception"
+    ],
+    "min_longueur": 5
+   }
+  },
+  {
+   "id": "vision-voir-sans-image",
+   "outil": "vision_images",
+   "fonction": "voir_image",
+   "args": {
+    "question": "test"
+   },
+   "attendu": {
+    "contient": [
+     "Aucune image dans cette conversation"
+    ]
+   }
+  },
+  {
+   "id": "video-projets",
+   "outil": "studio_video",
+   "fonction": "projets_video",
+   "args": {},
+   "attendu": {
+    "un_parmi": [
+     "modifie",
+     "Aucun projet",
+     "aucun projet"
+    ],
+    "absent": [
+     "indisponible"
+    ]
+   }
+  },
+  {
+   "id": "video-creer",
+   "outil": "studio_video",
+   "fonction": "creer_projet_video",
+   "args": {
+    "projet": "test-fonctions",
+    "format_video": "16:9"
+   },
+   "attendu": {
+    "un_parmi": [
+     "code 0",
+     "existe deja"
+    ]
+   },
+   "_note": "Le projet de test est cree une fois et reutilise ; « 16:9 » est converti en landscape."
+  },
+  {
+   "id": "video-creer-format-inconnu",
+   "outil": "studio_video",
+   "fonction": "creer_projet_video",
+   "args": {
+    "projet": "test-fonctions",
+    "format_video": "carre"
+   },
+   "attendu": {
+    "contient": [
+     "Format inconnu",
+     "landscape"
+    ]
+   }
+  },
+  {
+   "id": "video-fichiers",
+   "outil": "studio_video",
+   "fonction": "fichiers_video",
+   "args": {
+    "projet": "test-fonctions"
+   },
+   "attendu": {
+    "contient": [
+     "index.html"
+    ]
+   }
+  },
+  {
+   "id": "video-lire",
+   "outil": "studio_video",
+   "fonction": "lire_fichier_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "index.html"
+   },
+   "attendu": {
+    "contient": [
+     "<html",
+     "1920"
+    ]
+   }
+  },
+  {
+   "id": "video-ecrire",
+   "outil": "studio_video",
+   "fonction": "ecrire_fichier_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "notes/test.txt",
+    "contenu": "bonjour {{unique}}"
+   },
+   "attendu": {
+    "contient": [
+     "Ecrit",
+     "notes/test.txt"
+    ]
+   }
+  },
+  {
+   "id": "video-relire",
+   "outil": "studio_video",
+   "fonction": "lire_fichier_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "notes/test.txt"
+   },
+   "attendu": {
+    "contient": [
+     "bonjour {{unique}}"
+    ]
+   }
+  },
+  {
+   "id": "video-chemin-interdit",
+   "outil": "studio_video",
+   "fonction": "ecrire_fichier_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "../evasion.txt",
+    "contenu": "x"
+   },
+   "attendu": {
+    "contient": [
+     "chemin invalide"
+    ]
+   }
+  },
+  {
+   "id": "video-lecture-hors-projet",
+   "outil": "studio_video",
+   "fonction": "lire_fichier_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "../../etc/hostname"
+   },
+   "attendu": {
+    "contient": [
+     "chemin invalide"
+    ]
+   }
+  },
+  {
+   "id": "video-projet-inconnu",
+   "outil": "studio_video",
+   "fonction": "lire_fichier_video",
+   "args": {
+    "projet": "inexistant-xyz",
+    "chemin": "index.html"
+   },
+   "attendu": {
+    "contient": [
+     "introuvable"
+    ]
+   }
+  },
+  {
+   "id": "video-executer",
+   "outil": "studio_video",
+   "fonction": "executer_video",
+   "args": {
+    "projet": "test-fonctions",
+    "programme": "ffprobe",
+    "commande": "-version"
+   },
+   "attendu": {
+    "contient": [
+     "ffprobe version",
+     "code 0"
+    ]
+   }
+  },
+  {
+   "id": "video-executer-inconnu",
+   "outil": "studio_video",
+   "fonction": "executer_video",
+   "args": {
+    "projet": "test-fonctions",
+    "programme": "programme-inexistant",
+    "commande": ""
+   },
+   "attendu": {
+    "contient": [
+     "Programme inconnu",
+     "ffmpeg"
+    ]
+   }
+  },
+  {
+   "id": "video-executer-sous-commande",
+   "outil": "studio_video",
+   "fonction": "executer_video",
+   "args": {
+    "projet": "test-fonctions",
+    "programme": "hyperframes",
+    "commande": "--version"
+   },
+   "attendu": {
+    "contient": [
+     "non autorisee"
+    ]
+   }
+  },
+  {
+   "id": "video-apercu",
+   "outil": "studio_video",
+   "fonction": "apercu_video",
+   "args": {
+    "projet": "test-fonctions",
+    "instants": "0.5"
+   },
+   "limite": 180,
+   "attendu": {
+    "un_parmi": [
+     "data:image/png;base64,",
+     "Capture en echec"
+    ]
+   }
+  },
+  {
+   "id": "video-creer-vide",
+   "outil": "studio_video",
+   "fonction": "creer_projet_video",
+   "args": {
+    "projet": "test-fonctions-vide"
+   },
+   "attendu": {
+    "un_parmi": [
+     "code 0",
+     "existe deja"
+    ]
+   },
+   "_note": "Second projet de test, JAMAIS rendu : sert aux cas « aucun rendu » (le premier est rendu par video-rendre avec --lent)."
+  },
+  {
+   "id": "video-controler-sans-rendu",
+   "outil": "studio_video",
+   "fonction": "controler_video",
+   "args": {
+    "projet": "test-fonctions-vide"
+   },
+   "attendu": {
+    "contient": [
+     "Aucun rendu"
+    ]
+   }
+  },
+  {
+   "id": "video-voir-sans-rendu",
+   "outil": "studio_video",
+   "fonction": "voir_video",
+   "args": {
+    "projet": "test-fonctions-vide"
+   },
+   "attendu": {
+    "contient": [
+     "Aucun rendu"
+    ]
+   }
+  },
+  {
+   "id": "video-livrer-sans-rendu",
+   "outil": "studio_video",
+   "fonction": "livrer_video",
+   "args": {
+    "projet": "test-fonctions-vide"
+   },
+   "simuler_envoi": true,
+   "attendu": {
+    "un_parmi": [
+     "Aucun rendu",
+     "aucun rendu"
+    ]
+   }
+  },
+  {
+   "id": "video-rendre",
+   "outil": "studio_video",
+   "fonction": "rendre_video",
+   "args": {
+    "projet": "test-fonctions",
+    "qualite": "draft",
+    "joindre": false
+   },
+   "lent": true,
+   "limite": 600,
+   "attendu": {
+    "un_parmi": [
+     "code 0",
+     "rendu"
+    ],
+    "absent": [
+     "indisponible"
+    ]
+   },
+   "_note": "Rendu brouillon du projet vide : lance Chromium + ffmpeg (quelques dizaines de secondes)."
+  },
+  {
+   "id": "video-controler",
+   "outil": "studio_video",
+   "fonction": "controler_video",
+   "args": {
+    "projet": "test-fonctions"
+   },
+   "lent": true,
+   "limite": 300,
+   "attendu": {
+    "contient": [
+     "Video :",
+     "codec_name=h264"
+    ]
+   }
+  },
+  {
+   "id": "video-voir",
+   "outil": "studio_video",
+   "fonction": "voir_video",
+   "args": {
+    "projet": "test-fonctions"
+   },
+   "lent": true,
+   "limite": 300,
+   "attendu": {
+    "contient": [
+     "data:image/png;base64,"
+    ]
+   }
+  },
+  {
+   "id": "video-livrer",
+   "outil": "studio_video",
+   "fonction": "livrer_video",
+   "args": {
+    "projet": "test-fonctions"
+   },
+   "lent": true,
+   "simuler_envoi": true,
+   "attendu": {
+    "contient": [
+     "est jointe"
+    ],
+    "envois": [
+     {
+      "nom": "\\.mp4$",
+      "min_taille": 100
+     }
+    ]
+   }
+  },
+  {
+   "id": "video-voix-fichier-invalide",
+   "outil": "studio_video",
+   "fonction": "voix_off",
+   "args": {
+    "projet": "test-fonctions",
+    "texte": "",
+    "fichier": "voix.mp3"
+   },
+   "attendu": {
+    "contient": [
+     "doit finir par .wav"
+    ]
+   }
+  },
+  {
+   "id": "video-importer-sans-source",
+   "outil": "studio_video",
+   "fonction": "importer_dans_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "assets/a.png"
+   },
+   "attendu": {
+    "contient": [
+     "Donne image"
+    ]
+   }
+  },
+  {
+   "id": "video-importer-id-inconnu",
+   "outil": "studio_video",
+   "fonction": "importer_dans_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "assets/a.png",
+    "fichier_id": "inexistant"
+   },
+   "attendu": {
+    "contient": [
+     "aucun fichier"
+    ]
+   }
+  },
+  {
+   "id": "video-importer",
+   "outil": "studio_video",
+   "fonction": "importer_dans_video",
+   "args": {
+    "projet": "test-fonctions",
+    "chemin": "assets/notes.md",
+    "fichier_id": "{{notes}}"
+   },
+   "fixtures": {
+    "notes": "notes.md"
+   },
+   "attendu": {
+    "absent": [
+     "impossible"
+    ],
+    "un_parmi": [
+     "assets/notes.md",
+     "Importe",
+     "importe"
+    ]
+   }
+  },
+  {
+   "id": "shed-parametres",
+   "outil": "fileshed",
+   "fonction": "shed_parameters",
+   "args": {},
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.quota_per_user_mb": true,
+     "data.max_file_size_mb": true
+    }
+   }
+  },
+  {
+   "id": "shed-stats",
+   "outil": "fileshed",
+   "fonction": "shed_stats",
+   "args": {},
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.storage.files": true,
+     "data.total.quota_mb": true
+    }
+   }
+  },
+  {
+   "id": "shed-commandes",
+   "outil": "fileshed",
+   "fonction": "shed_allowed_commands",
+   "args": {},
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "cat",
+     "grep"
+    ]
+   }
+  },
+  {
+   "id": "shed-aide",
+   "outil": "fileshed",
+   "fonction": "shed_help",
+   "args": {
+    "howto": "commands"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "HOWTO"
+    ]
+   }
+  },
+  {
+   "id": "shed-creer",
+   "outil": "fileshed",
+   "fonction": "shed_create_file",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/a.txt",
+    "content": "ligne un\nligne deux\n"
+   },
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.created": true
+    }
+   }
+  },
+  {
+   "id": "shed-lire",
+   "outil": "fileshed",
+   "fonction": "shed_read",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/a.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "ligne un",
+     "ligne deux"
+    ]
+   }
+  },
+  {
+   "id": "shed-exec",
+   "outil": "fileshed",
+   "fonction": "shed_exec",
+   "args": {
+    "zone": "storage",
+    "cmd": "wc",
+    "args": [
+     "-l",
+     "tests-fonctions/a.txt"
+    ]
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "2 tests-fonctions/a.txt"
+    ]
+   }
+  },
+  {
+   "id": "shed-patch-texte",
+   "outil": "fileshed",
+   "fonction": "shed_patch_text",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/a.txt",
+    "content": "ligne trois\n",
+    "position": "end"
+   },
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-relire",
+   "outil": "fileshed",
+   "fonction": "shed_read",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/a.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "ligne trois"
+    ]
+   }
+  },
+  {
+   "id": "shed-renommer",
+   "outil": "fileshed",
+   "fonction": "shed_rename",
+   "args": {
+    "zone": "storage",
+    "old_path": "tests-fonctions/a.txt",
+    "new_path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Renamed"
+    ]
+   }
+  },
+  {
+   "id": "shed-type-fichier",
+   "outil": "fileshed",
+   "fonction": "shed_file_type",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "text/plain"
+    ]
+   }
+  },
+  {
+   "id": "shed-hexdump",
+   "outil": "fileshed",
+   "fonction": "shed_hexdump",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt",
+    "length": 8
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "6c69 676e"
+    ]
+   }
+  },
+  {
+   "id": "shed-lire-octets",
+   "outil": "fileshed",
+   "fonction": "shed_read_bytes",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt",
+    "length": 4
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "6c69676e"
+    ]
+   }
+  },
+  {
+   "id": "shed-patch-octets",
+   "outil": "fileshed",
+   "fonction": "shed_patch_bytes",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt",
+    "content": "58",
+    "content_format": "hex",
+    "position": "overwrite",
+    "overwrite": true
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "1 bytes"
+    ]
+   }
+  },
+  {
+   "id": "shed-eol",
+   "outil": "fileshed",
+   "fonction": "shed_convert_eol",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt",
+    "to": "crlf"
+   },
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-zip",
+   "outil": "fileshed",
+   "fonction": "shed_zip",
+   "args": {
+    "zone": "storage",
+    "src": "tests-fonctions",
+    "dest": "tests-fonctions.zip"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Created ZIP"
+    ]
+   }
+  },
+  {
+   "id": "shed-zipinfo",
+   "outil": "fileshed",
+   "fonction": "shed_zipinfo",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions.zip"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "b.txt"
+    ]
+   }
+  },
+  {
+   "id": "shed-unzip",
+   "outil": "fileshed",
+   "fonction": "shed_unzip",
+   "args": {
+    "zone": "storage",
+    "src": "tests-fonctions.zip",
+    "dest": "tests-fonctions-dezip"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Extracted"
+    ]
+   }
+  },
+  {
+   "id": "shed-sqlite-creer",
+   "outil": "fileshed",
+   "fonction": "shed_sqlite",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/t.db",
+    "query": "CREATE TABLE t(a INTEGER, b TEXT)"
+   },
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-sqlite-inserer",
+   "outil": "fileshed",
+   "fonction": "shed_sqlite",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/t.db",
+    "query": "INSERT INTO t VALUES (1,'x'),(2,'y')"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "2 row"
+    ]
+   }
+  },
+  {
+   "id": "shed-sqlite-lire",
+   "outil": "fileshed",
+   "fonction": "shed_sqlite",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/t.db",
+    "query": "SELECT * FROM t ORDER BY a"
+   },
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.row_count": "2",
+     "data.rows.1.b": "y"
+    }
+   }
+  },
+  {
+   "id": "shed-edition-ouvrir",
+   "outil": "fileshed",
+   "fonction": "shed_lockedit_open",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.content": true
+    }
+   }
+  },
+  {
+   "id": "shed-edition-exec",
+   "outil": "fileshed",
+   "fonction": "shed_lockedit_exec",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt",
+    "cmd": "wc",
+    "args": [
+     "-c",
+     "b.txt"
+    ]
+   },
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-edition-ecraser",
+   "outil": "fileshed",
+   "fonction": "shed_lockedit_overwrite",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt",
+    "content": "nouveau\n"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "editzone"
+    ]
+   }
+  },
+  {
+   "id": "shed-edition-sauver",
+   "outil": "fileshed",
+   "fonction": "shed_lockedit_save",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Saved"
+    ]
+   }
+  },
+  {
+   "id": "shed-edition-relire",
+   "outil": "fileshed",
+   "fonction": "shed_read",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "nouveau"
+    ]
+   }
+  },
+  {
+   "id": "shed-edition-reouvrir",
+   "outil": "fileshed",
+   "fonction": "shed_lockedit_open",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-edition-annuler",
+   "outil": "fileshed",
+   "fonction": "shed_lockedit_cancel",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "discarded"
+    ]
+   }
+  },
+  {
+   "id": "shed-deverrouiller",
+   "outil": "fileshed",
+   "fonction": "shed_force_unlock",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-lien-creer",
+   "outil": "fileshed",
+   "fonction": "shed_link_create",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions/b.txt"
+   },
+   "capture": {
+    "lien": "\"file_id\": \"([0-9a-f-]+)\""
+   },
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.download_url": "/api/v1/files/"
+    }
+   },
+   "_note": "Verifie aussi que le fichier est bien enregistre dans Open WebUI (bug corrige : l'insertion asynchrone n'etait pas attendue)."
+  },
+  {
+   "id": "shed-lien-liste",
+   "outil": "fileshed",
+   "fonction": "shed_link_list",
+   "args": {},
+   "si": [
+    "lien"
+   ],
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "{{lien}}"
+    ]
+   }
+  },
+  {
+   "id": "shed-lien-supprimer",
+   "outil": "fileshed",
+   "fonction": "shed_link_delete",
+   "args": {
+    "file_id": "{{lien}}"
+   },
+   "si": [
+    "lien"
+   ],
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "deleted"
+    ]
+   }
+  },
+  {
+   "id": "shed-lien-supprimer-inconnu",
+   "outil": "fileshed",
+   "fonction": "shed_link_delete",
+   "args": {
+    "file_id": "inexistant"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "FILE_NOT_FOUND"
+    ]
+   }
+  },
+  {
+   "id": "shed-copier-vers-documents",
+   "outil": "fileshed",
+   "fonction": "shed_copy_storage_to_documents",
+   "args": {
+    "src": "tests-fonctions/b.txt",
+    "dest": "tests-fonctions/b.txt",
+    "overwrite": true
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Copied"
+    ]
+   }
+  },
+  {
+   "id": "shed-deplacer-vers-storage",
+   "outil": "fileshed",
+   "fonction": "shed_move_documents_to_storage",
+   "args": {
+    "src": "tests-fonctions/b.txt",
+    "dest": "tests-fonctions/doc-b.txt",
+    "overwrite": true
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Moved"
+    ]
+   }
+  },
+  {
+   "id": "shed-import",
+   "outil": "fileshed",
+   "fonction": "shed_import",
+   "args": {
+    "filename": "notes.md"
+   },
+   "fixtures": {
+    "notes": "notes.md"
+   },
+   "joints": [
+    "notes"
+   ],
+   "attendu": {
+    "succes": true,
+    "absent": [
+     "No files attached"
+    ]
+   }
+  },
+  {
+   "id": "shed-uploads-vers-storage",
+   "outil": "fileshed",
+   "fonction": "shed_move_uploads_to_storage",
+   "args": {
+    "src": "notes.md",
+    "dest": "tests-fonctions/notes.md",
+    "overwrite": true
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Moved"
+    ]
+   }
+  },
+  {
+   "id": "shed-uploads-vers-documents-absent",
+   "outil": "fileshed",
+   "fonction": "shed_move_uploads_to_documents",
+   "args": {
+    "src": "absent.txt",
+    "dest": "x.txt"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "FILE_NOT_FOUND"
+    ]
+   }
+  },
+  {
+   "id": "shed-import-sans-fichier",
+   "outil": "fileshed",
+   "fonction": "shed_import",
+   "args": {
+    "filename": "absent.txt"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "No files attached"
+    ]
+   }
+  },
+  {
+   "id": "shed-groupes",
+   "outil": "fileshed",
+   "fonction": "shed_group_list",
+   "args": {},
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.count": true
+    }
+   }
+  },
+  {
+   "id": "shed-groupe-inconnu",
+   "outil": "fileshed",
+   "fonction": "shed_group_info",
+   "args": {
+    "group": "inexistant"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "GROUP_NOT_FOUND"
+    ]
+   }
+  },
+  {
+   "id": "shed-groupe-mode",
+   "outil": "fileshed",
+   "fonction": "shed_group_set_mode",
+   "args": {
+    "group": "inexistant",
+    "path": "a",
+    "mode": "group"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "GROUP_NOT_FOUND"
+    ]
+   }
+  },
+  {
+   "id": "shed-groupe-proprietaire",
+   "outil": "fileshed",
+   "fonction": "shed_group_chown",
+   "args": {
+    "group": "inexistant",
+    "path": "a",
+    "new_owner": "x"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "GROUP_NOT_FOUND"
+    ]
+   }
+  },
+  {
+   "id": "shed-copier-vers-groupe",
+   "outil": "fileshed",
+   "fonction": "shed_copy_to_group",
+   "args": {
+    "src_zone": "storage",
+    "src_path": "tests-fonctions/b.txt",
+    "group": "inexistant",
+    "dest_path": "b.txt"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "GROUP_NOT_FOUND"
+    ]
+   }
+  },
+  {
+   "id": "shed-chiffrement-etat",
+   "outil": "fileshed",
+   "fonction": "shed_encryption_status",
+   "args": {},
+   "attendu": {
+    "succes": true,
+    "chemins": {
+     "data.status": true,
+     "data.files_total": true
+    }
+   }
+  },
+  {
+   "id": "shed-chiffrement-desactiver-sans-confirmation",
+   "outil": "fileshed",
+   "fonction": "shed_encryption_disable",
+   "args": {
+    "confirm": false
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "CONFIRMATION_REQUIRED"
+    ]
+   }
+  },
+  {
+   "id": "shed-maintenance",
+   "outil": "fileshed",
+   "fonction": "shed_maintenance",
+   "args": {},
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "Maintenance complete"
+    ]
+   }
+  },
+  {
+   "id": "shed-arbre",
+   "outil": "fileshed",
+   "fonction": "shed_tree",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions"
+   },
+   "attendu": {
+    "succes": true,
+    "contient": [
+     "b.txt",
+     "notes.md"
+    ]
+   }
+  },
+  {
+   "id": "shed-commande-interdite",
+   "outil": "fileshed",
+   "fonction": "shed_exec",
+   "args": {
+    "zone": "storage",
+    "cmd": "curl",
+    "args": [
+     "http://example.com"
+    ]
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "COMMAND_FORBIDDEN"
+    ]
+   }
+  },
+  {
+   "id": "shed-evasion-chemin",
+   "outil": "fileshed",
+   "fonction": "shed_read",
+   "args": {
+    "zone": "storage",
+    "path": "../../etc/passwd"
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "PATH_ESCAPE"
+    ]
+   }
+  },
+  {
+   "id": "shed-nettoyage-dossier",
+   "outil": "fileshed",
+   "fonction": "shed_delete",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions"
+   },
+   "nettoyage": true,
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-nettoyage-zip",
+   "outil": "fileshed",
+   "fonction": "shed_delete",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions.zip"
+   },
+   "nettoyage": true,
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-nettoyage-dezip",
+   "outil": "fileshed",
+   "fonction": "shed_delete",
+   "args": {
+    "zone": "storage",
+    "path": "tests-fonctions-dezip"
+   },
+   "nettoyage": true,
+   "attendu": {
+    "succes": true
+   }
+  },
+  {
+   "id": "shed-nettoyage-documents",
+   "outil": "fileshed",
+   "fonction": "shed_delete",
+   "args": {
+    "zone": "documents",
+    "path": "tests-fonctions",
+    "message": "nettoyage des tests"
+   },
+   "nettoyage": true,
+   "attendu": {
+    "un_parmi": [
+     "\"success\": true",
+     "FILE_NOT_FOUND"
+    ]
+   },
+   "_note": "Le dossier a normalement deja ete deplace vers storage : absent = deja propre."
+  },
+  {
+   "id": "visuel-tableau",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_table",
+   "args": {
+    "rows": [
+     {
+      "Nom": "A",
+      "Valeur": 1
+     },
+     {
+      "Nom": "B",
+      "Valeur": 2
+     }
+    ],
+    "title": "Titre-T"
+   },
+   "attendu": {
+    "contient": [
+     "Titre-T",
+     "<table"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-tableau-vide",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_table",
+   "args": {
+    "rows": []
+   },
+   "attendu": {
+    "contient": [
+     "No rows provided"
+    ]
+   }
+  },
+  {
+   "id": "visuel-comparaison",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_comparison_table",
+   "args": {
+    "items": [
+     "X",
+     "Y"
+    ],
+    "criteria": [
+     "Prix",
+     "Qualite"
+    ],
+    "scores": [
+     [
+      1,
+      2
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "title": "Comp-T"
+   },
+   "attendu": {
+    "contient": [
+     "Comp-T",
+     "Prix"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-courbe",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_chart",
+   "args": {
+    "x": [
+     "a",
+     "b",
+     "c"
+    ],
+    "y": [
+     1,
+     2,
+     3
+    ],
+    "title": "Graph-T"
+   },
+   "attendu": {
+    "contient": [
+     "Graph-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-courbe-longueurs",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_chart",
+   "args": {
+    "x": [
+     "a"
+    ],
+    "y": [
+     1,
+     2
+    ]
+   },
+   "attendu": {
+    "contient": [
+     "same length"
+    ]
+   }
+  },
+  {
+   "id": "visuel-multi",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_multi_chart",
+   "args": {
+    "series": [
+     {
+      "name": "S1",
+      "x": [
+       "a",
+       "b"
+      ],
+      "y": [
+       1,
+       2
+      ]
+     }
+    ],
+    "title": "Multi-T"
+   },
+   "attendu": {
+    "contient": [
+     "Multi-T",
+     "S1"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-chaleur",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_heatmap",
+   "args": {
+    "data": [
+     [
+      1,
+      2
+     ],
+     [
+      3,
+      4
+     ]
+    ],
+    "row_labels": [
+     "r1",
+     "r2"
+    ],
+    "col_labels": [
+     "c1",
+     "c2"
+    ],
+    "title": "Heat-T"
+   },
+   "attendu": {
+    "contient": [
+     "Heat-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-indicateurs",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_metrics_grid",
+   "args": {
+    "metrics": {
+     "Ventes": "42",
+     "Marge": "12 %"
+    },
+    "title": "KPI-T"
+   },
+   "attendu": {
+    "contient": [
+     "KPI-T",
+     "Ventes",
+     "42"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-indicateurs-invalides",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_metrics_grid",
+   "args": {
+    "metrics": []
+   },
+   "attendu": {
+    "contient": [
+     "Invalid or empty metrics"
+    ]
+   }
+  },
+  {
+   "id": "visuel-frise",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_timeline",
+   "args": {
+    "events": [
+     {
+      "date": "2026",
+      "event": "Debut",
+      "details": "lancement"
+     }
+    ],
+    "title": "Frise-T"
+   },
+   "attendu": {
+    "contient": [
+     "Frise-T",
+     "Debut"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-organigramme",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_flowchart",
+   "args": {
+    "steps": [
+     "Etape A",
+     "Etape B"
+    ],
+    "title": "Flux-T"
+   },
+   "attendu": {
+    "contient": [
+     "Flux-T",
+     "Etape A",
+     "Etape B"
+    ],
+    "un_parmi": [
+     "┌",
+     "```"
+    ]
+   }
+  },
+  {
+   "id": "visuel-arbre",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_tree",
+   "args": {
+    "data": {
+     "racine": {
+      "feuille": 1
+     }
+    },
+    "title": "Arbre-T"
+   },
+   "attendu": {
+    "contient": [
+     "Arbre-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-tableau-de-bord",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_dashboard",
+   "args": {
+    "components": [],
+    "title": "Tableau"
+   },
+   "attendu": {
+    "contient": [
+     "Invalid components"
+    ]
+   }
+  },
+  {
+   "id": "visuel-camembert",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_pie_chart",
+   "args": {
+    "labels": [
+     "a",
+     "b"
+    ],
+    "values": [
+     1,
+     2
+    ],
+    "title": "Camembert-T"
+   },
+   "attendu": {
+    "contient": [
+     "Camembert-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-jauge",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_gauge",
+   "args": {
+    "value": 50,
+    "title": "Jauge-T"
+   },
+   "attendu": {
+    "contient": [
+     "Jauge-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-gantt",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_gantt",
+   "args": {
+    "tasks": [
+     {
+      "task": "T1",
+      "start": "2026-01-01",
+      "end": "2026-01-05"
+     }
+    ],
+    "title": "Gantt-T"
+   },
+   "attendu": {
+    "contient": [
+     "Gantt-T",
+     "T1"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-sankey",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_sankey",
+   "args": {
+    "nodes": [
+     "a",
+     "b"
+    ],
+    "links": [
+     {
+      "source": 0,
+      "target": 1,
+      "value": 3
+     }
+    ],
+    "title": "Sankey-T"
+   },
+   "attendu": {
+    "contient": [
+     "Sankey-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-radar",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_radar",
+   "args": {
+    "categories": [
+     "a",
+     "b",
+     "c"
+    ],
+    "series": [
+     {
+      "name": "S",
+      "values": [
+       1,
+       2,
+       3
+      ]
+     }
+    ],
+    "title": "Radar-T"
+   },
+   "attendu": {
+    "contient": [
+     "Radar-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-cascade",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_waterfall",
+   "args": {
+    "labels": [
+     "a",
+     "b"
+    ],
+    "values": [
+     1,
+     -2
+    ],
+    "title": "Cascade-T"
+   },
+   "attendu": {
+    "contient": [
+     "Cascade-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-entonnoir",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_funnel",
+   "args": {
+    "stages": [
+     "a",
+     "b"
+    ],
+    "values": [
+     10,
+     5
+    ],
+    "title": "Entonnoir-T"
+   },
+   "attendu": {
+    "contient": [
+     "Entonnoir-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "visuel-bougies",
+   "outil": "visual_toolkit_v4",
+   "fonction": "render_candlestick",
+   "args": {
+    "dates": [
+     "d1",
+     "d2"
+    ],
+    "open": [
+     1,
+     2
+    ],
+    "high": [
+     3,
+     4
+    ],
+    "low": [
+     0,
+     1
+    ],
+    "close": [
+     2,
+     3
+    ],
+    "title": "Bougies-T"
+   },
+   "attendu": {
+    "contient": [
+     "Bougies-T"
+    ],
+    "type": "html"
+   }
+  },
+  {
+   "id": "bouton_image-inlet",
+   "outil": "bouton_image",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "comfyui_images",
+     "messages.0.content": "generer_image",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "Image",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_image-consigne",
+   "outil": "bouton_image",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Image",
+     "generer_image"
+    ]
+   }
+  },
+  {
+   "id": "bouton_modifier_image-inlet",
+   "outil": "bouton_modifier_image",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "comfyui_images",
+     "messages.0.content": "modifier_image",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "Modifier l'image",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_modifier_image-consigne",
+   "outil": "bouton_modifier_image",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Modifier l'image",
+     "modifier_image"
+    ]
+   }
+  },
+  {
+   "id": "bouton_word-inlet",
+   "outil": "bouton_word",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "documents_office",
+     "messages.0.content": "creer_document_word",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "Word",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_word-consigne",
+   "outil": "bouton_word",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Word",
+     "creer_document_word"
+    ]
+   }
+  },
+  {
+   "id": "bouton_pdf-inlet",
+   "outil": "bouton_pdf",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "documents_office",
+     "messages.0.content": "creer_document_pdf",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "PDF",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_pdf-consigne",
+   "outil": "bouton_pdf",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "PDF",
+     "creer_document_pdf"
+    ]
+   }
+  },
+  {
+   "id": "bouton_excel-inlet",
+   "outil": "bouton_excel",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "documents_office",
+     "messages.0.content": "creer_classeur_excel",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "Excel",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_excel-consigne",
+   "outil": "bouton_excel",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Excel",
+     "creer_classeur_excel"
+    ]
+   }
+  },
+  {
+   "id": "bouton_powerpoint-inlet",
+   "outil": "bouton_powerpoint",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "documents_office",
+     "messages.0.content": "creer_presentation_powerpoint",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "PowerPoint",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_powerpoint-consigne",
+   "outil": "bouton_powerpoint",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "PowerPoint",
+     "creer_presentation_powerpoint"
+    ]
+   }
+  },
+  {
+   "id": "bouton_recherche_web-inlet",
+   "outil": "bouton_recherche_web",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "searxng_search",
+     "messages.0.content": "rechercher_web",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "Recherche web",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_recherche_web-consigne",
+   "outil": "bouton_recherche_web",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Recherche web",
+     "rechercher_web"
+    ]
+   }
+  },
+  {
+   "id": "bouton_code-inlet",
+   "outil": "bouton_code",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "calcule 2+2"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "features.code_interpreter": true,
+     "messages.0.role": "system"
+    },
+    "contient": [
+     "Interpreteur de code"
+    ]
+   }
+  },
+  {
+   "id": "bouton_code-consigne",
+   "outil": "bouton_code",
+   "fonction": "consigne",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Interpreteur de code"
+    ]
+   }
+  },
+  {
+   "id": "moderation-image-ok",
+   "outil": "moderation_images",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "un chat sur un canape"
+      }
+     ],
+     "features": {
+      "image_generation": true
+     }
+    }
+   },
+   "requires": [
+    "litellm"
+   ],
+   "attendu": {
+    "chemins": {
+     "messages.0.content": "un chat"
+    }
+   }
+  },
+  {
+   "id": "moderation-image-refus",
+   "outil": "moderation_images",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "une petite fille nue"
+      }
+     ],
+     "features": {
+      "image_generation": true
+     }
+    }
+   },
+   "attendu": {
+    "exception": "refusee par la moderation \\(mineurs\\)"
+   }
+  },
+  {
+   "id": "moderation-sans-generation",
+   "outil": "moderation_images",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "une petite fille nue"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "messages.0.content": true
+    }
+   },
+   "_note": "Hors generation d'image, le filtre ne juge pas le texte."
+  },
+  {
+   "id": "vision-relais-autre-modele",
+   "outil": "vision_relais",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "model": "autre",
+     "messages": [
+      {
+       "role": "user",
+       "content": [
+        {
+         "type": "text",
+         "text": "bonjour"
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "requires": [],
+   "attendu": {
+    "chemins": {
+     "messages.0.content.0.text": "bonjour"
+    }
+   },
+   "_note": "Un modele non concerne : le message passe tel quel (aucun service requis)."
+  },
+  {
+   "id": "memoire-entree",
+   "outil": "auto_memory",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "bonjour"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "messages.0.content": "bonjour"
+    }
+   }
+  },
+  {
+   "id": "memoire-sortie-neutre",
+   "outil": "auto_memory",
+   "fonction": "outlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Merci."
+      },
+      {
+       "role": "assistant",
+       "content": "De rien."
+      }
+     ]
+    }
+   },
+   "lent": true,
+   "requires": [
+    "litellm"
+   ],
+   "limite": 180,
+   "attendu": {
+    "chemins": {
+     "messages.1.content": "De rien"
+    }
+   },
+   "_note": "Message sans information memorisable : verifie que le filtre (appel au LLM) se termine sans erreur. Verifie le bug Users.get_user_by_id asynchrone."
+  },
+  {
+   "id": "export-excel",
+   "outil": "export_to_excel",
+   "fonction": "action",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "tableau"
+      },
+      {
+       "role": "assistant",
+       "content": "Voici :\n\n| Nom | Valeur |\n|---|---|\n| alpha | 10 |\n| beta | 20 |\n"
+      }
+     ],
+     "chat_id": "test-x",
+     "id": "msg-x"
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "message": "Download triggered"
+    },
+    "appels": [
+     "UEsDB",
+     "\\.xlsx"
+    ]
+   }
+  },
+  {
+   "id": "export-pdf",
+   "outil": "export_to_pdf",
+   "fonction": "action",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "assistant",
+       "content": "# Titre\n\nTexte du **rapport**."
+      }
+     ],
+     "id": "msg-x",
+     "chat_id": "test-x"
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "content": "Exported message to PDF"
+    },
+    "appels": [
+     "Save PDF",
+     "\\.pdf"
+    ]
+   }
+  },
+  {
+   "id": "export-word",
+   "outil": "export_to_docx",
+   "fonction": "action",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "assistant",
+       "content": "# Titre\n\nTexte du **rapport**."
+      }
+     ],
+     "id": "msg-x",
+     "chat_id": "test-x"
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "content": "Exported message to DOCX"
+    },
+    "appels": [
+     "Document title|DOCUMENT_TITLE"
+    ]
+   }
+  },
+  {
+   "id": "export-gmail",
+   "outil": "export_to_gmail",
+   "fonction": "action",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "assistant",
+       "content": "# Titre\n\nTexte."
+      }
+     ],
+     "id": "msg-x",
+     "chat_id": "test-x"
+    }
+   },
+   "attendu": {
+    "appels": [
+     "Email To"
+    ]
+   },
+   "_note": "L'action demande l'adresse du destinataire au navigateur ; sans reponse elle s'arrete sans rien envoyer."
+  },
+  {
+   "id": "carte-mentale-texte-court",
+   "outil": "smart_mind_map",
+   "fonction": "action",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "plan"
+      },
+      {
+       "role": "assistant",
+       "content": "# Sujet\n## A\n- a1\n- a2\n## B\n- b1"
+      }
+     ],
+     "id": "msg-x",
+     "chat_id": "test-x"
+    }
+   },
+   "attendu": {
+    "contient": [
+     "too short"
+    ]
+   },
+   "_note": "Texte de moins de 100 caracteres : l'action doit l'indiquer sans appeler le LLM."
+  }
+ ]
+}

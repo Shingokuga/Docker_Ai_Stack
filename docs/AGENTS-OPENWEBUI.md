@@ -136,6 +136,36 @@ Il interroge **Open WebUI**, pas les fichiers :
 - chaque skill existe, est actif, avec ses fichiers joints ;
 - le modèle existe sur le bon modèle de base, avec son prompt identique au dépôt, ses suggestions, ses bases, ses skills et ses outils.
 
+## Les trois niveaux de test
+
+| Commande | Ce qu'elle vérifie | Durée | LLM |
+|---|---|---|---|
+| `./stack test-agents` | la **configuration** : bases, skills, prompt, outils rattachés | secondes | non |
+| `./stack test-fonctions` | **chaque fonction** de chaque outil, filtre et action, appelée avec des arguments connus ; une réponse précise est attendue | 1 à 3 min | non |
+| `./stack eval` | ce que l'**agent décide** : quelles fonctions il appelle, avec quels arguments | plusieurs min | oui |
+
+### `./stack test-fonctions` : chaque fonction, une réponse attendue
+
+Les cas sont dans [openwebui-tools/tests.json](../openwebui-tools/tests.json) ; le format et tous les critères
+(`contient`, `regex`, `absent`, `chemins`, `envois`, `succes`, `evenements`…) sont décrits en tête de
+[scripts/test-fonctions.py](../scripts/test-fonctions.py). Chaque fonction est exécutée **dans le conteneur Open WebUI**,
+avec le code et les valves réellement installés, comme le ferait un agent.
+
+- Les cas **enchaînent** des scénarios (créer, relire, renommer, zipper, supprimer) et se nettoient eux-mêmes ; les
+  valeurs uniques (`{{unique}}`) et les identifiants capturés (`capture`) passent d'un cas au suivant.
+- Les outils dont le service est éteint sont **ignorés**, pas en échec. Les cas lents (génération d'image,
+  rendu vidéo, appel au LLM) demandent `--lent`.
+- Les fichiers de test (PDF, note Markdown, voix MP3 synthétisée par Kokoro) sont envoyés à Open WebUI puis supprimés.
+- Les documents produits (Word, PDF, Excel, PowerPoint) sont **ouverts et contrôlés** : en-tête, structure, texte.
+- `./stack test-fonctions --couverture` (aussi lancé par la CI, sans Docker) échoue si une fonction n'a **ni cas ni
+  exclusion motivée**, ou si un cas vise une fonction ou un argument qui n'existe plus. Ajouter une fonction à un outil
+  oblige donc à écrire son test.
+- Pour écrire un cas : `./stack test-fonctions --sonder OUTIL FONCTION '{"arg": 1}'` affiche la réponse brute.
+- Les fonctions de sous-agents (`run_sub_agent`, `run_parallel_sub_agents`) ne peuvent pas être appelées hors d'une
+  vraie conversation : elles sont couvertes par `./stack eval`.
+
+**Règle :** à chaque bug corrigé dans un outil, ajouter le cas qui l'aurait attrapé.
+
 ## L'outil `video_preflight`
 
 Deux fonctions, en Python standard, sans dépendance :

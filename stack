@@ -1548,17 +1548,19 @@ cmd_petite_carte() {
 #      retrait des outils du modele principal ;
 #   3. agents : skills, bases de connaissances, modeles ; orchestrateur par defaut, sous-agents ;
 #   4. test d'acceptation de la configuration (--sans-test pour le sauter) ;
-#   5. evaluation du comportement des agents (--eval : rejoue openwebui-agents/evals.json, plusieurs minutes).
+#   5. evaluation du comportement des agents (--eval : rejoue openwebui-agents/evals.json, plusieurs minutes),
+#      test de chaque fonction des outils (--fonctions : openwebui-tools/tests.json, quelques minutes).
 # Rejouable sans risque : chaque etape ne change que ce qui differe du depot. Une etape en echec
 # n'arrete pas les suivantes ; le code de retour signale qu'il y en a eu une.
 cmd_openwebui() {
-    local tester=1 evaluer=0 rc=0
+    local tester=1 evaluer=0 fonctions=0 rc=0
     for a in "$@"; do
         case "$a" in
             --sans-test|--no-test) tester=0 ;;
             --eval) evaluer=1 ;;
+            --fonctions) fonctions=1 ;;
             -h|--help)
-                echo "Usage: ./stack openwebui [--sans-test] [--eval]"
+                echo "Usage: ./stack openwebui [--sans-test] [--eval] [--fonctions]"
                 echo "  Reconfigure Open WebUI de bout en bout : MCP et modele principal, outils et fonctions,"
                 echo "  generation d'images, agents, puis test (et evaluation du comportement avec --eval)."
                 return 0 ;;
@@ -1577,6 +1579,10 @@ cmd_openwebui() {
         python3 scripts/test-webui-agents.py || rc=1
     else
         echo "4/4 — Test : saute (--sans-test)"
+    fi
+    if [ "$fonctions" -eq 1 ]; then
+        echo "Test de chaque fonction des outils"
+        python3 scripts/test-fonctions.py || rc=1
     fi
     if [ "$evaluer" -eq 1 ]; then
         echo "Evaluation du comportement des agents"
@@ -1663,6 +1669,11 @@ case "${1:-}" in
     eval|eval-agents)
         # comportement des agents : rejoue openwebui-agents/evals.json ; ex. ./stack eval orchestrateur --cas orch-image
         exec python3 scripts/eval-agents.py "${@:2}"
+        ;;
+    test-fonctions|fonctions)
+        # chaque fonction de chaque outil, avec une reponse attendue (openwebui-tools/tests.json) ;
+        # ex. ./stack test-fonctions fileshed --lent  |  --couverture (controle statique, sans Docker)
+        exec python3 scripts/test-fonctions.py "${@:2}"
         ;;
 esac
 

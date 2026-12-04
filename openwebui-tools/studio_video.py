@@ -24,6 +24,16 @@ from pydantic import BaseModel, Field
 PROGRAMMES = ("hyperframes", "earshot", "ffmpeg", "ffprobe", "openverse")
 
 
+def _resolution(valeur) -> str:
+    """'landscape' ou 'portrait' a partir des ecritures courantes (16:9, 1920x1080, paysage, vertical...). '' si inconnu."""
+    v = str(valeur or "landscape").strip().lower().replace(" ", "").replace("×", "x")
+    if v in ("landscape", "paysage", "horizontal", "16:9", "1920x1080", "1080p", "widescreen"):
+        return "landscape"
+    if v in ("portrait", "vertical", "9:16", "1080x1920", "story", "reel", "short"):
+        return "portrait"
+    return ""
+
+
 def _resume(r: dict, limite: int = 6000) -> str:
     """Texte compact d'un resultat de commande pour le modele."""
     lignes = ["$ " + r.get("commande", "") + "  -> code " + str(r.get("code_sortie")) + " (" + str(r.get("duree_s")) + " s)"]
@@ -176,10 +186,16 @@ class Tools:
         :param exemple: Point de depart HyperFrames : 'blank' (vide, par defaut), 'warm-grain', 'swiss-grid'...
         :return: La sortie de hyperframes init et la liste des fichiers crees.
         """
+        resolution = _resolution(format_video)
+        if not resolution:
+            return ("Format inconnu : « " + str(format_video) + " ». Utilise 'landscape' (16:9, 1920x1080) ou "
+                    "'portrait' (9:16, 1080x1920).")
         await self._statut(__event_emitter__, "Creation du projet " + projet + "...")
         try:
             r = await self._commande(self._uid(__user__), projet, "hyperframes",
-                                     ["init", "--example", exemple, "--resolution", format_video], 360)
+                                     ["init", "--example", exemple, "--resolution", resolution], 360)
+            if r.get("code_sortie"):  # init a echoue : montrer SA sortie, pas un « projet introuvable » trompeur
+                return "Creation impossible :\n" + _resume(r, 2500)
             f = await self._appel("/fichiers", {"utilisateur": self._uid(__user__), "projet": projet})
         except Exception as e:
             return "Creation impossible : " + str(e)

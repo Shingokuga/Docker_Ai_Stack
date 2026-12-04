@@ -50,6 +50,8 @@ class Tools:
         :param nombre: Nombre de resultats souhaites (1 a 20).
         :return: Liste numerotee de resultats (titre, adresse, extrait) ou un message d'erreur explicite.
         """
+        if not (requete or "").strip():
+            return "Requete vide : donne les mots-cles a rechercher."
         if categorie not in CATEGORIES:
             return "Categorie inconnue '" + categorie + "'. Valeurs possibles : " + ", ".join(CATEGORIES) + "."
         if periode not in PERIODES:

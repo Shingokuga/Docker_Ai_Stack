@@ -58,6 +58,8 @@ Détails et architecture : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 ./stack test-agents       # test d'acceptation des agents
 ./stack outils             # crée ou met à jour les outils (un par service actif)
 ./stack test-outils        # test de fumée des outils
+./stack test-fonctions    # teste CHAQUE fonction de chaque outil et vérifie sa réponse (--lent : génération d'images, rendu vidéo)
+./stack eval              # rejoue des demandes aux agents et vérifie les fonctions qu'ils appellent (nécessite le LLM)
 ./stack check-versions    # contrôle des versions d'images dans les registres (lecture seule, ~2 s)
 ./stack identifiants       # affiche les accès et mots de passe
 ./stack marque-pages      # dossier de marque-pages à importer dans le navigateur (--ouvrir : ouvre les pages)

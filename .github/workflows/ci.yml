@@ -82,6 +82,12 @@ jobs:
       - name: Test du prompt des agents (bases de connaissances)
         run: python3 scripts/test-agents-prompt.py
 
+      # Chaque fonction exposee par un outil, filtre ou action Open WebUI doit avoir un cas dans
+      # openwebui-tools/tests.json (ou une exclusion motivee) ; chaque cas doit viser une fonction et des
+      # arguments qui existent. L'execution reelle se fait avec ./stack test-fonctions.
+      - name: Couverture des tests de fonctions (outils Open WebUI)
+        run: python3 scripts/test-fonctions.py --couverture
+
       # Les workflows ComfyUI sont copies dans l'outil comfyui_images.py (un outil Open WebUI tient en un
       # fichier) : copie identique au depot, liens valides, noeuds vises par le code presents.
       - name: Test des workflows ComfyUI

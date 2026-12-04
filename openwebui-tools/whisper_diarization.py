@@ -6,6 +6,7 @@ description: Transcrit un fichier audio ou video et identifie les locuteurs (qui
 requirements: httpx, pydantic
 """
 
+import asyncio
 import subprocess
 
 import httpx
@@ -99,13 +100,13 @@ class Tools:
             return b""
         return p.stdout
 
-    def _tours_de_parole(self, c, donnees: bytes):
+    async def _tours_de_parole(self, c, donnees: bytes):
         """Tours de parole (qui parle quand) renvoyes par le service de diarisation."""
-        wav = self._vers_16k(donnees)
+        wav = await asyncio.to_thread(self._vers_16k, donnees)  # ffmpeg bloquant : hors de la boucle d'evenements
         if not wav:
             return None
         try:
-            r = c.post(
+            r = await c.post(
                 self.valves.DIAR_URL.rstrip("/") + "/v1/audio/transcriptions/details",
                 data={"model": self.valves.DIAR_MODELE},
                 files={"file": ("audio.wav", wav, "audio/wav")},
@@ -231,7 +232,7 @@ class Tools:
                     )
                 r.raise_for_status()
                 rep = r.json()
-                tours = self._tours_de_parole(c, contenu) if self.valves.SEGMENTS else None
+                tours = await self._tours_de_parole(c, contenu) if self.valves.SEGMENTS else None
                 texte = self._formater(rep, tours) if self.valves.SEGMENTS else rep.get("text", "")
                 if tours is None:
                     texte = texte + "\n\n(Diarisation indisponible : les locuteurs ne sont pas distingues.)"

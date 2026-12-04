@@ -296,6 +296,8 @@ class Tools:
         :param graine: Graine aleatoire pour reproduire une image (-1 pour une graine aleatoire).
         :return: Une confirmation (l'image est affichee dans le chat) ou un message d'erreur.
         """
+        if not (description or "").strip():
+            return "Description vide : decris l'image a creer (sujet, decor, lumiere, style)."
         if self.valves.MODERATION:
             if __event_emitter__:
                 await __event_emitter__({"type": "status", "data": {"description": "Verification de la demande...", "done": False}})
