@@ -805,7 +805,8 @@ services:
         condition: service_healthy
     environment:
       TZ: ${TZ:-Europe/Paris}
-      WEBUI_URL: https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}
+      # URL LAN par défaut; si WEBUI_URL_PUBLIC est défini dans .env (ex. tunnel Cloudflare), c'est lui qui prime.
+      WEBUI_URL: ${WEBUI_URL_PUBLIC:-https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}}
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?WEBUI_SECRET_KEY manquant}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/openwebui
       # Compte admin automatique (créé au 1er démarrage si base vide)
