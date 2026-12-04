@@ -60,6 +60,7 @@ Détails et architecture : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 ./stack test-outils        # test de fumée des outils
 ./stack check-versions    # contrôle des versions d'images dans les registres (lecture seule, ~2 s)
 ./stack identifiants       # affiche les accès et mots de passe
+./stack marque-pages      # dossier de marque-pages à importer dans le navigateur (--ouvrir : ouvre les pages)
 ./stack llm status         # état du modèle principal (Qwen) et d'Inkling-2-Mini
 ./stack llm inkling        # éteint Qwen, allume Inkling-2-Mini
 ./stack llm qwen           # éteint Inkling, rallume Qwen
