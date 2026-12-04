@@ -658,6 +658,17 @@
       }
     },
     {
+      "id": "lancer_agent",
+      "file": "lancer_agent.py",
+      "name": "Lancer un agent spécialisé",
+      "description": "Confie un chantier à un agent spécialisé (Video Director, Juridique...) dans sa propre conversation, avec ses propres outils. Remplace delegate_task.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "smart_mind_map",
       "file": "smart_mind_map.py",
       "name": "Smart Mind Map",

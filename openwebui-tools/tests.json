@@ -1,5 +1,5 @@
 {
- "_doc": "Cas de test de chaque fonction des outils Open WebUI (scripts/test-fonctions.py, ./stack test-fonctions). Format et criteres : voir l'en-tete de scripts/test-fonctions.py. Ajouter un cas a chaque nouvelle fonction ET a chaque bug corrige. sub_agent (run_sub_agent, run_parallel_sub_agents) est couvert par le comportement des agents (openwebui-agents/evals.json).",
+ "_doc": "Cas de test de chaque fonction des outils Open WebUI (scripts/test-fonctions.py, ./stack test-fonctions). Format et criteres : voir l'en-tete de scripts/test-fonctions.py. Ajouter un cas a chaque nouvelle fonction ET a chaque bug corrige. sub_agent (run_sub_agent, run_parallel_sub_agents) et la delegation reelle de lancer_agent sont couverts par le comportement des agents (openwebui-agents/evals.json).",
  "ignores": {
   "smart_infographic.action": "Demande au moteur d'Open WebUI de generer le HTML (generate_chat_completion) : il faut une vraie requete HTTP, impossible hors du serveur. A verifier a la main.",
   "fileshed.shed_encryption_setup": "Active le chiffrement des fichiers de l'utilisateur : changement d'etat irreversible sans la cle. Le statut (shed_encryption_status) est teste.",
@@ -3586,6 +3586,37 @@
     ]
    },
    "_note": "Texte de moins de 100 caracteres : l'action doit l'indiquer sans appeler le LLM."
+  },
+  {
+   "id": "lancer-agent-sans-agent",
+   "outil": "lancer_agent",
+   "fonction": "lancer_agent",
+   "args": {
+    "agent": "",
+    "tache": "Fais une video de 3 secondes."
+   },
+   "attendu": {
+    "contient": [
+     "agent manquant",
+     "Agents disponibles",
+     "Rappelle lancer_agent"
+    ]
+   },
+   "_note": "L'agent est obligatoire : sans lui, aucune delegation (delegate_task se deleguait alors a lui-meme)."
+  },
+  {
+   "id": "lancer-agent-tache-vide",
+   "outil": "lancer_agent",
+   "fonction": "lancer_agent",
+   "args": {
+    "agent": "video-director",
+    "tache": "  "
+   },
+   "attendu": {
+    "contient": [
+     "tache vide"
+    ]
+   }
   }
  ]
 }

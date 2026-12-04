@@ -128,18 +128,33 @@ Les skills « maison » (`origin: "own"` dans `skills.json`) ne sont **jamais** 
 2. Déclarer ses bases et l'agent dans `manifest.json` (modèle de base, outils, 3 suggestions, une « sonde » de test par base).
 3. `./stack agents <id>` puis `./stack test-agents <id>`.
 
-### Un agent qui en lance d'autres (`subagents`)
+### Un agent qui en lance d'autres (`subagents`) : l'outil `lancer_agent`
 
-Open WebUI 0.13 donne à l'agent lancé par `delegate_task` **les outils de celui qui délègue**, pas les siens : seuls son
-modèle, son prompt, ses skills et ses bases viennent de l'agent cible (`utils/subagents.py` copie `tool_ids` du parent).
-Un Video Director lancé par l'orchestrateur n'avait donc ni `studio_video` ni `video_preflight`, se rabattait sur
-Fileshed (sans ffmpeg ni node) et concluait « studio indisponible » alors que le conteneur tournait.
+L'outil natif d'Open WebUI 0.13, `delegate_task`, pose deux problèmes :
+- l'agent lancé reçoit **les outils de celui qui délègue**, pas les siens (`utils/subagents.py` copie `tool_ids` du
+  parent). Un Video Director lancé par l'orchestrateur n'avait pas le studio : il se rabattait sur Fileshed (sans ffmpeg
+  ni node) et concluait « studio indisponible ». Il portait aussi, à chaque appel du modèle, les 86 fonctions de
+  l'orchestrateur (~15 000 tokens de descriptions, dont ~8 000 pour Fileshed) au lieu de ses 33 (~5 500) ;
+- `model_id` y est facultatif et vient en dernier : le modèle l'oubliait environ 4 fois sur 10 et se déléguait à
+  lui-même.
 
-`./stack agents` rattache donc au délégant **l'union des outils de ses sous-agents** (ligne « outils herites » dans la
-sortie). Une alternative (`["whisper_diarization", "whisper_transcription"]`) n'est ajoutée que si aucune de ses variantes
-n'est déjà là. Le prompt de l'orchestrateur lui interdit de les appeler lui-même. En ajoutant un sous-agent avec un outil
-nouveau, relancer `./stack agents` suffit. Le cas `orch-delegue-video` de `./stack eval` vérifie, dans la conversation de
-l'agent lancé, qu'il utilise bien le studio.
+`openwebui-tools/lancer_agent.py` appelle le même moteur (conversation à part, lien pour suivre, rapport qui revient
+seul) avec deux différences : l'agent est le **premier paramètre, obligatoire** (un identifiant inconnu renvoie la liste
+des agents installés), et l'agent lancé reçoit **les outils de son propre modèle**, comme s'il était ouvert directement.
+Il garde les contrôles de `delegate_task` (sous-agents activés, permission `features.subagents`, pas de récursion).
+
+`./stack agents` rattache `lancer_agent` aux agents qui ont des `subagents` et leur retire alors `delegate_task`
+(`meta.builtinTools.subagents = false`) : une seule façon de déléguer. Si l'outil manque, `delegate_task` reste en
+secours, avec un avertissement. `meta.subagents` reste renseigné : Core y vérifie l'agent demandé.
+
+L'outil dépend de `open_webui.utils.subagents.delegate` (Open WebUI 0.13.5). Si sa signature change, il le dit au lieu
+d'échouer en silence ; les cas `orch-delegation` et `orch-delegue-video` de `./stack eval` le vérifient en réel (le
+second relit la conversation de l'agent lancé : il doit utiliser le studio, sans Fileshed).
+
+Dans l'agent lancé, le découpage en sous-tâches passe par `run_sub_agent` / `run_parallel_sub_agents` (outil `sub_agent`) :
+des copies de l'agent, avec ses outils, dans des contextes séparés, dont seul le rapport revient. Le Video Director s'en
+sert au-delà de 15 s ou de 3 plans (son prompt, et `hyperframes/references/film.md` adapté par
+`scripts/sync-video-knowledge.py`).
 
 ## Le test d'acceptation (`./stack test-agents`)
 

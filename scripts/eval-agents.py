@@ -15,8 +15,8 @@ Criteres d'un cas (tous facultatifs) :
   max_appels  : nombre maximal d'appels d'outils
   contenu     : expressions regulieres a trouver dans la reponse (sans casse)
   image       : true = une image doit etre ATTACHEE a la reponse (message.files), pas seulement generee
-  sous_agent  : {appels, interdits} verifies dans la conversation de l'agent LANCE par delegate_task (son chat
-                est relu ; les outils d'un agent delegue sont ceux du delegant, pas les siens)
+  sous_agent  : {appels, interdits} verifies dans la conversation de l'agent LANCE (lancer_agent ou delegate_task) :
+                son chat est relu, c'est la que l'agent travaille
   fichier     : fixture a joindre au message ("contrat.pdf", "notes.md") — fabriquee par le script
   limite      : secondes d'attente (defaut 240)
 Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
@@ -148,11 +148,11 @@ def attendre(api, chat_id, aid, limite):
     return msg, time.time() - t0, False
 
 
-# ------------------------------------------------------------------ sous-agent (delegate_task)
+# ------------------------------------------------------------------ agent lance (lancer_agent, delegate_task)
 def chat_sous_agent(appels):
-    """Identifiant de la conversation creee par delegate_task, lu dans sa sortie (subagent_chat_id)."""
+    """Identifiant de la conversation creee par lancer_agent (ou delegate_task), lu dans sa sortie (subagent_chat_id)."""
     for nom, _, sortie in appels:
-        if nom == "delegate_task":
+        if nom in ("lancer_agent", "delegate_task"):
             m = re.search(r'subagent_chat_id\\*"?\s*[:=]\s*\\*"?([0-9a-f]{8}-[0-9a-f-]{27})', sortie)
             if m:
                 return m.group(1)
@@ -288,7 +288,7 @@ def main():
         if cas.get("sous_agent"):
             sous_chat = chat_sous_agent(appels)
             if not sous_chat:
-                criteres.append(("agent lance par delegate_task", False, "aucun subagent_chat_id dans la sortie de delegate_task"))
+                criteres.append(("agent lance", False, "aucun subagent_chat_id dans la sortie de lancer_agent / delegate_task"))
             else:
                 reste = max(60, cas.get("limite", 240) - duree)
                 msg_enfant, fini_enfant = attendre_sous_agent(api, sous_chat, reste)
