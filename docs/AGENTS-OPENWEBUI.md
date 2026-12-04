@@ -128,6 +128,19 @@ Les skills « maison » (`origin: "own"` dans `skills.json`) ne sont **jamais** 
 2. Déclarer ses bases et l'agent dans `manifest.json` (modèle de base, outils, 3 suggestions, une « sonde » de test par base).
 3. `./stack agents <id>` puis `./stack test-agents <id>`.
 
+### Un agent qui en lance d'autres (`subagents`)
+
+Open WebUI 0.13 donne à l'agent lancé par `delegate_task` **les outils de celui qui délègue**, pas les siens : seuls son
+modèle, son prompt, ses skills et ses bases viennent de l'agent cible (`utils/subagents.py` copie `tool_ids` du parent).
+Un Video Director lancé par l'orchestrateur n'avait donc ni `studio_video` ni `video_preflight`, se rabattait sur
+Fileshed (sans ffmpeg ni node) et concluait « studio indisponible » alors que le conteneur tournait.
+
+`./stack agents` rattache donc au délégant **l'union des outils de ses sous-agents** (ligne « outils herites » dans la
+sortie). Une alternative (`["whisper_diarization", "whisper_transcription"]`) n'est ajoutée que si aucune de ses variantes
+n'est déjà là. Le prompt de l'orchestrateur lui interdit de les appeler lui-même. En ajoutant un sous-agent avec un outil
+nouveau, relancer `./stack agents` suffit. Le cas `orch-delegue-video` de `./stack eval` vérifie, dans la conversation de
+l'agent lancé, qu'il utilise bien le studio.
+
 ## Le test d'acceptation (`./stack test-agents`)
 
 Il interroge **Open WebUI**, pas les fichiers :
@@ -172,7 +185,7 @@ avec le code et les valves réellement installés, comme le ferait un agent.
 |---|---|
 | Cas de test des fonctions (208) | `openwebui-tools/tests.json` |
 | Moteur de test des fonctions | `scripts/test-fonctions.py` |
-| Cas d'évaluation des agents (27) | `openwebui-agents/evals.json` + `scripts/eval-agents.py` |
+| Cas d'évaluation des agents (28) | `openwebui-agents/evals.json` + `scripts/eval-agents.py` |
 | **Résultats (un fichier JSON par exécution)** | `data/evals/fonctions-*.json` et `data/evals/AAAAMMJJ-*.json` |
 | **Rapport lisible (tableau, détail de chaque cas, historique)** | `data/evals/index.html` |
 

@@ -1,6 +1,22 @@
 #!/usr/bin/env bash
 cd "$(dirname "$(readlink -f "$0")")"
 
+# Le .env fait foi. Pour docker compose, une variable EXPORTEE dans le terminal prend le pas sur le .env :
+# une cle d'un autre projet (ex. LITELLM_MASTER_KEY d'OpenClaw) recreait LiteLLM et Open WebUI avec la mauvaise
+# valeur -> 401, plus aucun modele dans Open WebUI. On retire donc du shell ces variables avant tout appel.
+if [ -f .env ]; then
+    while IFS= read -r _l || [ -n "$_l" ]; do
+        _k=${_l%%=*}; _v=${_l#*=}
+        case "$_k" in ''|*[!A-Za-z0-9_]*|[0-9]*|PATH|HOME|USER|SHELL|PWD|LANG|TERM) continue ;; esac
+        _v=${_v%\"}; _v=${_v#\"}; _v=${_v%\'}; _v=${_v#\'}
+        if [ -n "${!_k+x}" ] && [ "${!_k}" != "$_v" ]; then
+            echo "⚠️  $_k est defini dans ce terminal avec une autre valeur que .env : ignore (le .env fait foi)." >&2
+            unset "$_k"
+        fi
+    done < .env
+    unset _l _k _v
+fi
+
 if [ "$1" = "doctor" ]; then
     # ===== STACK DOCTOR =====
     # Diagnostic en lecture seule : ce bloc ne modifie ni les conteneurs, ni les images,

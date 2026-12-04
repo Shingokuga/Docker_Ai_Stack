@@ -15,6 +15,8 @@ Criteres d'un cas (tous facultatifs) :
   max_appels  : nombre maximal d'appels d'outils
   contenu     : expressions regulieres a trouver dans la reponse (sans casse)
   image       : true = une image doit etre ATTACHEE a la reponse (message.files), pas seulement generee
+  sous_agent  : {appels, interdits} verifies dans la conversation de l'agent LANCE par delegate_task (son chat
+                est relu ; les outils d'un agent delegue sont ceux du delegant, pas les siens)
   fichier     : fixture a joindre au message ("contrat.pdf", "notes.md") — fabriquee par le script
   limite      : secondes d'attente (defaut 240)
 Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
@@ -146,6 +148,41 @@ def attendre(api, chat_id, aid, limite):
     return msg, time.time() - t0, False
 
 
+# ------------------------------------------------------------------ sous-agent (delegate_task)
+def chat_sous_agent(appels):
+    """Identifiant de la conversation creee par delegate_task, lu dans sa sortie (subagent_chat_id)."""
+    for nom, _, sortie in appels:
+        if nom == "delegate_task":
+            m = re.search(r'subagent_chat_id\\*"?\s*[:=]\s*\\*"?([0-9a-f]{8}-[0-9a-f-]{27})', sortie)
+            if m:
+                return m.group(1)
+    return None
+
+
+def attendre_sous_agent(api, chat_id, limite):
+    """Derniere reponse de l'agent lance, une fois terminee et stable. (message, termine)"""
+    t0, msg, precedent, stable = time.time(), {}, None, 0
+    while time.time() - t0 < limite:
+        time.sleep(4)
+        code, c = api.call("GET", "/api/v1/chats/" + chat_id)
+        if code != 200:
+            continue
+        msgs = (((c or {}).get("chat") or {}).get("history") or {}).get("messages", {})
+        reponses = [m for m in msgs.values() if m.get("role") == "assistant"]
+        if not reponses:
+            continue
+        msg = max(reponses, key=lambda m: m.get("timestamp") or 0)
+        if msg.get("done") or msg.get("error"):
+            cle = (msg.get("content") or "", len(msg.get("output") or []))
+            stable = stable + 1 if cle == precedent else 0
+            precedent = cle
+            if stable >= 2:
+                return msg, True
+        else:
+            stable, precedent = 0, None
+    return msg, False
+
+
 # ------------------------------------------------------------------ juger
 def appels_outils(msg):
     """[(nom, arguments dict, sortie texte)] dans l'ordre, d'apres message.output."""
@@ -193,8 +230,14 @@ def juger(cas, msg, fini):
         images = [f for f in (msg.get("files") or []) if isinstance(f, dict) and f.get("type") == "image"]
         res.append(("image attachee a la reponse", bool(images), str(len(images)) + " image(s) dans message.files"))
     contenu = msg.get("content") or ""
-    for motif in cas.get("contenu", []):
-        res.append(("reponse contient /" + motif + "/", bool(re.search(motif, contenu, re.I | re.S)), contenu[:120].replace("\n", " ")))
+    motifs = cas.get("contenu", [])
+    for motif in [motifs] if isinstance(motifs, str) else motifs:  # une chaine seule vaut une liste d'un motif
+        try:
+            trouve = bool(re.search(motif, contenu, re.I | re.S))
+        except re.error as e:  # un motif invalide fait echouer le cas, pas toute la suite
+            res.append(("motif /" + motif + "/ valide", False, str(e)))
+            continue
+        res.append(("reponse contient /" + motif + "/", trouve, contenu[:120].replace("\n", " ")))
     return res, appels
 
 
@@ -241,6 +284,18 @@ def main():
             rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "ERREUR", "detail": str(e)[:300]})
             continue
         criteres, appels = juger(cas, msg, fini)
+        sous_chat = None
+        if cas.get("sous_agent"):
+            sous_chat = chat_sous_agent(appels)
+            if not sous_chat:
+                criteres.append(("agent lance par delegate_task", False, "aucun subagent_chat_id dans la sortie de delegate_task"))
+            else:
+                reste = max(60, cas.get("limite", 240) - duree)
+                msg_enfant, fini_enfant = attendre_sous_agent(api, sous_chat, reste)
+                crit_enfant, appels_enfant = juger({"appels": cas["sous_agent"].get("appels", []),
+                                                    "interdits": cas["sous_agent"].get("interdits", [])}, msg_enfant, fini_enfant)
+                criteres += [("sous-agent : " + n, r, d) for n, r, d in crit_enfant]
+                info("  agent lance : /c/" + sous_chat + " — appels : " + (", ".join(a[0] for a in appels_enfant) or "aucun"))
         bon = all(c[1] for c in criteres)
         for nom, r, detail in criteres:
             print(("    ✅ " if r else "    ❌ ") + nom + ("" if r or not detail else "  — " + detail), flush=True)
@@ -250,6 +305,7 @@ def main():
         rapport.append({"cas": cas["id"], "agent": cas["agent"], "modele": args.modele or cas["agent"],
                         "statut": "REUSSI" if bon else "ECHEC",
                         "duree_s": round(duree, 1), "conversation": "/c/" + chat_id,
+                        **({"conversation_sous_agent": "/c/" + sous_chat} if sous_chat else {}),
                         "appels": [{"nom": n, "arguments": a} for n, a, _ in appels],
                         "criteres": [{"critere": n, "ok": r, "detail": d} for n, r, d in criteres],
                         "reponse": (msg.get("content") or "")[:2000]})

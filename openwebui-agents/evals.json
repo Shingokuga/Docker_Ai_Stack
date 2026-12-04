@@ -58,7 +58,9 @@
         "generer_image",
         "voir_image"
       ],
-      "contenu": "(?i)rouge",
+      "contenu": [
+        "(?i)rouge"
+      ],
       "image": true,
       "limite": 420,
       "_note": "L'orchestrateur ne voit pas l'image qu'il genere : il doit l'examiner avec voir_image (image transmise au modele, vision native)."
@@ -71,7 +73,9 @@
         "obscura_browser_navigate",
         "obscura_browser_screenshot"
       ],
-      "contenu": "(?i)example domain",
+      "contenu": [
+        "(?i)example domain"
+      ],
       "limite": 300,
       "_note": "Navigateur Obscura (MCP server:mcp:obscura) rattache a l'orchestrateur ; exige un acces internet."
     },
@@ -83,7 +87,9 @@
         "generer_image",
         "voir_image"
       ],
-      "contenu": "(?i)rouge",
+      "contenu": [
+        "(?i)rouge"
+      ],
       "image": true,
       "limite": 420,
       "_note": "Pipeline petite carte : Spark ne voit pas l'image generee, il doit l'examiner avec voir_image (LFM3-VL-2B). Exige le profil petite-carte demarre."
@@ -370,6 +376,39 @@
         "run_parallel_sub_agents"
       ],
       "limite": 1800
+    },
+    {
+      "id": "orch-delegue-video",
+      "agent": "orchestrateur",
+      "message": "Lance Video Director pour une vidéo de 3 secondes : fond vert foncé, le titre « Bonjour » qui apparaît en fondu, sans son (silence voulu). Projet test-eval-delegue. Fais-la rendre.",
+      "appels": [
+        "delegate_task"
+      ],
+      "arguments": {
+        "delegate_task": {
+          "model_id": "video-director"
+        }
+      },
+      "interdits": [
+        "creer_projet_video",
+        "rendre_video",
+        "shed_exec"
+      ],
+      "sous_agent": {
+        "appels": [
+          "creer_projet_video",
+          "ecrire_fichier_video",
+          "rendre_video"
+        ],
+        "interdits": [
+          "shed_create_file",
+          "shed_patch_text",
+          "create_tool",
+          "create_skill"
+        ]
+      },
+      "limite": 1200,
+      "_note": "Open WebUI donne a l'agent lance les outils du DELEGANT, pas les siens : sans studio_video rattache a l'orchestrateur (create-webui-agents.py, outils herites), le Video Director delegue se rabattait sur Fileshed et concluait « studio indisponible ». Le sous-agent peut tenter un shed_exec/shed_delete de nettoyage (refuse, sans effet) : seuls la creation d'un projet dans Fileshed et la fabrication d'outils ou de skills signent le contournement."
     }
   ]
 }

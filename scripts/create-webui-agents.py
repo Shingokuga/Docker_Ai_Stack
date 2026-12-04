@@ -229,6 +229,30 @@ def outils_voulus(agent, outils_dispo):
     return rattaches, absents
 
 
+def outils_herites(agents, sous_agents, rattaches, outils_dispo):
+    """Outils des sous-agents, a rattacher aussi a l'agent qui delegue (delegate_task).
+
+    Open WebUI 0.13 donne au sous-agent les outils de CELUI QUI DELEGUE (utils/subagents.py : tool_ids copies
+    du parent), jamais ceux du modele cible : un Video Director lance par l'orchestrateur n'avait ni studio_video
+    ni video_preflight, il se rabattait sur Fileshed et concluait « studio indisponible ». Le delegant porte donc
+    l'union des outils de ses sous-agents. Une alternative (liste) n'est ajoutee que si aucune de ses variantes
+    n'est deja la (memes noms de fonctions). Retourne la liste des outils ajoutes."""
+    par_id = {a["id"]: a for a in agents}
+    # variantes qui exposent les memes fonctions (listes d'alternatives du manifeste, tous agents confondus)
+    groupes = [set(t) for a in agents for t in a.get("tools", []) if isinstance(t, list)]
+    ajoutes = []
+    for sid in sous_agents:
+        for t in par_id.get(sid, {}).get("tools", []):
+            choix = t if isinstance(t, list) else [t]
+            deja = set(rattaches) | set(ajoutes)
+            if any(c in deja or any(c in g and g & deja for g in groupes) for c in choix):
+                continue
+            trouve = next((c for c in choix if c in outils_dispo), None)
+            if trouve:
+                ajoutes.append(trouve)
+    return ajoutes
+
+
 def skills_references(api, agent):
     """Skills d'un AUTRE agent (deja crees dans Open WebUI) que cet agent utilise aussi, sans copie."""
     dispo = []
@@ -280,9 +304,14 @@ def lire_prompt(agent, agent_dir):
     return "\n\n".join(morceaux)
 
 
-def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
+def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, tous_agents=()):
     prompt = lire_prompt(agent, agent_dir)
     outils, absents_outils = outils_voulus(agent, outils_dispo)
+    sous_agents = sous_agents_disponibles(api, agent) if agent.get("subagents") else []
+    herites = outils_herites(tous_agents, sous_agents, outils, outils_dispo)
+    if herites:
+        info("outils herites des sous-agents (delegate_task leur transmet ceux du delegant) : " + ", ".join(herites))
+        outils = outils + herites
     for t in absents_outils:
         info("outil absent, non attache : " + t + " (service inactif ?). ./stack outils puis ./stack agents l'ajoutera.")
     savoirs = [{"id": kb_ids[k], "name": kb_defs[k]["name"], "description": kb_defs[k]["description"], "type": "collection"}
@@ -307,7 +336,7 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
         "access_grants": GRANT_ALL_READ,
     }
     if agent.get("subagents"):
-        corps["meta"]["subagents"] = {"model_ids": sous_agents_disponibles(api, agent)}
+        corps["meta"]["subagents"] = {"model_ids": sous_agents}
     # Capacites declarees (ex. orchestrateur-spark : vision false). Les autres restent a leur defaut (actives).
     # vision false : Open WebUI remplace les images des resultats d'outils par « [image] » au lieu de les envoyer
     # a un modele qui ne sait pas les lire (llama.cpp sans mmproj rejetterait toute la requete).
@@ -461,7 +490,7 @@ def main():
         if len(skill_ids) < len(index):
             resultat = 1
         skill_ids += [s for s in skills_references(api, agent) if s not in skill_ids]
-        if not sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
+        if not sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, manifest["agents"]):
             resultat = 1
         elif agent.get("default") and not definir_par_defaut(api, agent["id"]):
             resultat = 1

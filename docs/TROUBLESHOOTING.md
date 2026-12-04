@@ -154,6 +154,14 @@ nvidia-smi
 bash scripts/configure-openwebui.sh
 ```
 
+**Problème:** Open WebUI ne propose plus aucun modèle (« Model not found »), alors que SGLang et LiteLLM sont sains ; `docker logs ustack-litellm-1` répète « Invalid proxy server token ».
+**Cause:** LiteLLM a été recréé avec une autre clé maître que celle du `.env` (Open WebUI garde la sienne dans sa base). Une variable `LITELLM_MASTER_KEY` **exportée dans le terminal** (par exemple celle d'un autre projet) prend le pas sur le `.env` pour `docker compose`. `./stack` l'ignore désormais et le dit ; un `docker compose` lancé à la main n'a pas cette protection.
+**Solution:**
+```bash
+env | grep -i LITELLM            # repérer la variable parasite, puis : unset LITELLM_MASTER_KEY
+./stack up -d --no-deps litellm open-webui   # recrée les deux avec la clé du .env
+```
+
 ### ComfyUI
 
 **Problème:** VRAM insuffisante.

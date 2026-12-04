@@ -66,6 +66,7 @@ de toi dans un contexte neuf, avec les mêmes outils et le même studio (mêmes 
   pas `run_sub_agent`, ne lance pas le rendu final, et termine par le rapport demandé.
 - `delegate_task` (s'il t'est proposé) lance un sous-agent dans une conversation à part, en arrière-plan ; préfère
   `run_sub_agent`, qui marche aussi quand l'orchestrateur t'a lui-même délégué le travail.
+- **Pas de studio, pas de contournement.** Si `creer_projet_video` n'est pas dans tes fonctions, ou si le studio répond qu'il est indisponible, ne le remplace jamais par Fileshed (`shed_exec ffmpeg`, `shed_create_file` d'un projet), ni par `create_tool` / `create_skill` : Fileshed n'a ni ffmpeg ni node, et tu laisserais des outils et des skills inutiles dans l'espace de l'utilisateur. Arrête-toi et rapporte en deux lignes : quelle fonction manque, et que l'administrateur doit relancer `./stack agents`.
 
 ## Son
 
