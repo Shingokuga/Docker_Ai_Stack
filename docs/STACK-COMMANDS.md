@@ -141,7 +141,7 @@ modifies. Duree : une a deux secondes (registres interroges en parallele).
 
 - les images avec une version plus recente, au format `actuel -> propose` ;
 - separement, les **majeurs disponibles**, signales mais **jamais proposes** : la stack reste dans sa
-  ligne majeure (PostgreSQL 17, Redis 7.4, n8n 2.x, ClickHouse 25.12) ;
+  ligne majeure (PostgreSQL 18, Redis 8, n8n 3.x, ClickHouse 26.3) ;
 - les images dont le registre est injoignable.
 
 La comparaison se fait par **forme du tag** : pas de changement de variante CUDA, pas de `nightly` a la

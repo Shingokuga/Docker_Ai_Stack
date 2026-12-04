@@ -37,7 +37,7 @@ La Stack Universelle AI est une plateforme de production complète qui orchestre
          ┌──────────┴──────────┐   ┌─────────┴─────────┐   ┌─────────────────────────┴──────────┐
          │    Modèles AI       │   │   Bases de données │   │   Infrastructure                 │
          │  ──────────────     │   │  ────────────────  │   │  ────────────────────             │
-         │  llama.cpp Server   │   │  Postgres 17       │   │  Redis 7                       │
+         │  llama.cpp Server   │   │  Postgres 18       │   │  Redis 8                       │
          │  Ollama             │   │  Qdrant (vecteurs) │   │  ClickHouse                    │
          │  Models GGUF        │   │  S3 (RustFS)       │   │
          │                     │   │                    │   │

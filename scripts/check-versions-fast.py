@@ -9,8 +9,8 @@ Filtrage par FORME du tag : on ne propose que des tags de la meme famille que ce
 (pas de "nightly" a la place d une release, pas de changement de variante CUDA). Les tags
 ambigus (SearXNG date+hash, ComfyUI nightly, llama.cpp bNNNNN) sont traites a part.
 
-Politique appliquee : la stack reste dans la LIGNE MAJEURE de ses services (PostgreSQL 17,
-Redis 7.4, n8n 2.x...). Un majeur disponible est signale separement, jamais propose.
+Politique appliquee : la stack reste dans la LIGNE MAJEURE de ses services (PostgreSQL 18,
+Redis 8, n8n 3.x...). Un majeur disponible est signale separement, jamais propose.
 
 Usage : python3 scripts/check-versions-fast.py [--timeout 12] [--json]
 """

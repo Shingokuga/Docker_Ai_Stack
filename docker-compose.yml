@@ -26,7 +26,7 @@ services:
 
 # MARK: - Données (Postgres, Redis, Qdrant)
   # MARK: postgres
-  # ---------------- Postgres 17 (bases: n8n, litellm, langfuse, openwebui) ----------------
+  # ---------------- Postgres 18 (bases: n8n, litellm, langfuse, openwebui) ----------------
   postgres:
     image: ${IMG_POSTGRES:?IMG_POSTGRES manquant (versions.env)}
     restart: unless-stopped
@@ -38,7 +38,7 @@ services:
     expose:
       - "5432"
     volumes:
-      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+      - ${DATA_DIR:-./data}/postgres:/var/lib/postgresql
       - ./config/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
@@ -53,7 +53,7 @@ services:
     #   cpus: 2.0
 
   # MARK: redis
-  # ---------------- Redis 7 (UN conteneur; noeviction exigé par Langfuse/n8n) ----------------
+  # ---------------- Redis 8 (UN conteneur; noeviction exigé par Langfuse/n8n) ----------------
   redis:
     image: ${IMG_REDIS:?IMG_REDIS manquant (versions.env)}
     restart: unless-stopped
