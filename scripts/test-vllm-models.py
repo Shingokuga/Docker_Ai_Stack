@@ -14,6 +14,8 @@ from vllm_models import MODELS, choisir, vram_requise_go
 # 2 * kv_heads * head_dim * (couches a attention complete uniquement) : ces modeles sont
 # hybrides (Gated DeltaNet), une couche sur N porte tout le cache KV.
 KV_ATTENDU = {
+    # BF16 (le brouillon DFlash2 l exige) : 2 * 2 kv_heads * 256 * 10 couches a attention complete * 2 octets
+    "RadixArk/Qwen4-35B-A3B-NVFP4": 20,
     "nvidia/Qwen3.8-Flash-Next-FP4-Local": 12,
     "nvidia/Qwen3.8-27B-NVFP4-QAD": 32,
     "thinkingmachines/Inkling-2-Mini": 48,
@@ -25,18 +27,18 @@ KV_ATTENDU = {
 CASES = [
     (16384, True, 'Qwen3.5-4B-AWQ-4bit'),      # RTX 5080, 16 Go
     (32768, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 5090, 32 Go
-    # Qwen3.8-27B pour les grosses cartes (decision du 2026-12-01)
-    (59599, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 60 Go
-    (85651, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX 6000D, 90 Go (carte du proprietaire)
-    (98304, True, 'Qwen3.8-27B-NVFP4-QAD'),       # RTX PRO 6000, 96 Go
-    (98304, False, 'Qwen3.8-27B-NVFP4-QAD'),      # RTX PRO 6000 sans ComfyUI
+    # Qwen3.8-27B pour la RTX 5090 (decision du 2026-12-01) ; Qwen4-35B-A3B des 60 Go (decision du 2026-12-04)
+    (59599, True, 'Qwen4-35B-A3B-NVFP4'),       # RTX 6000D, 60 Go
+    (85651, True, 'Qwen4-35B-A3B-NVFP4'),       # RTX 6000D, 90 Go (carte du proprietaire)
+    (98304, True, 'Qwen4-35B-A3B-NVFP4'),       # RTX PRO 6000, 96 Go
+    (98304, False, 'Qwen4-35B-A3B-NVFP4'),      # RTX PRO 6000 sans ComfyUI
 ]
 
 
 # (Mio, ComfyUI, modele attendu, contexte) : contextes longs choisis par l'utilisateur (VLLM_MAX_MODEL_LEN)
 CASES_CTX = [
-    (85651, True, 'Qwen3.8-27B-NVFP4-QAD', 256000),   # RTX 6000D, 90 Go, contexte 256k
-    (85651, True, 'Qwen3.8-27B-NVFP4-QAD', 131072),
+    (85651, True, 'Qwen4-35B-A3B-NVFP4', 256000),   # RTX 6000D, 90 Go, contexte 256k
+    (85651, True, 'Qwen4-35B-A3B-NVFP4', 131072),
 ]
 
 # (Mio, ComfyUI, contexte demande, contexte retenu) : le contexte est reduit par paliers, pas d'un coup a 16k

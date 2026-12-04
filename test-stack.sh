@@ -218,13 +218,14 @@ else
 fi
 
 # Le backend de chat doit TOURNER : son absence ne doit pas etre toleree.
-# (llama-server si profil llamacpp, vllm si profil vllm, vllm-b12x si profil vllm-b12x).
+# (llama-server si profil llamacpp, vllm si profil vllm, vllm-b12x si profil vllm-b12x, sglang si profil sglang).
 # Sans ce controle, une stack dont le chat n'a pas demarre passait le test.
 if [ "$NO_GPU" != "1" ]; then
     chat_service=""
     case ",${COMPOSE_PROFILES}," in
         *,llamacpp,*) chat_service="llama-server" ;;
         *,vllm-b12x,*) chat_service="vllm-b12x" ;;
+        *,sglang,*) chat_service="sglang" ;;
         *,vllm,*) chat_service="vllm" ;;
     esac
     if [ -n "$chat_service" ]; then

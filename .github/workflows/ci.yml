@@ -112,7 +112,7 @@ jobs:
         run: |
           ./stack config -q
           # chaque profil doit rendre un compose valide (le profil vllm-b12x etait invalide sans que la CI le voie)
-          for p in llamacpp vllm vllm-b12x comfyui petite-carte voix-fr; do
+          for p in llamacpp vllm vllm-b12x sglang comfyui petite-carte voix-fr; do
             ./stack --profile "$p" config -q && echo "compose OK : profil $p"
           done
 

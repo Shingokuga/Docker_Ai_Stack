@@ -5,6 +5,7 @@
 # ============================================================
 name: ${COMPOSE_PROJECT_NAME:-ustack}
 
+# MARK: - Ancres communes (logs, GPU)
 x-logging: &default-logging
   driver: json-file
   options:
@@ -20,7 +21,11 @@ x-gpu: &gpu
             count: all
             capabilities: [gpu]
 
+# MARK: - Services
 services:
+
+# MARK: - Données (Postgres, Redis, Qdrant)
+  # MARK: postgres
   # ---------------- Postgres 17 (bases: n8n, litellm, langfuse, openwebui) ----------------
   postgres:
     image: ${IMG_POSTGRES:?IMG_POSTGRES manquant (versions.env)}
@@ -47,6 +52,7 @@ services:
     #   mem_limit: 4g
     #   cpus: 2.0
 
+  # MARK: redis
   # ---------------- Redis 7 (UN conteneur; noeviction exigé par Langfuse/n8n) ----------------
   redis:
     image: ${IMG_REDIS:?IMG_REDIS manquant (versions.env)}
@@ -74,6 +80,7 @@ services:
     #   mem_limit: 1g
     #   cpus: 1.0
 
+  # MARK: qdrant
   # ---------------- Qdrant (vecteurs) ----------------
   qdrant:
     image: ${IMG_QDRANT:?IMG_QDRANT manquant (versions.env)}
@@ -101,6 +108,9 @@ services:
     #   mem_limit: 4g
     #   cpus: 2.0
 
+
+# MARK: - Inférence locale (Ollama, llama.cpp, embeddings, diarisation)
+  # MARK: ollama
   # ---------------- Ollama (embeddings + modèle de décision) ----------------
   ollama:
     image: ${IMG_OLLAMA:?IMG_OLLAMA manquant (versions.env)}
@@ -128,6 +138,7 @@ services:
     #   mem_limit: 16g
     #   cpus: 8.0
 
+  # MARK: ollama-init
   # ---------------- ollama-init (one-shot: pull des modèles) ----------------
   ollama-init:
     image: ${IMG_OLLAMA:?IMG_OLLAMA manquant (versions.env)}
@@ -163,6 +174,7 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # MARK: llama-server
   # ---------------- llama-server (llama.cpp, chat + vision) ----------------
   llama-server:
     image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
@@ -219,6 +231,7 @@ services:
     #   mem_limit: 32g
     #   cpus: 8.0
 
+  # MARK: llama-spark
   # ---------------- Pipeline « petite carte » (profil petite-carte, optionnel) ----------------
   # Spark-X2.6-4B (Apache-2.0, texte) accelere par son DSpark (decodage speculatif), et LFM3-VL-2B (vision,
   # LFM Open License : usage commercial reserve aux entites de moins de 10 M$ de chiffre d'affaires) qui
@@ -289,6 +302,7 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # MARK: llama-vision
   llama-vision:
     image: ${IMG_LLAMA:?IMG_LLAMA manquant (versions.env)}
     <<: *gpu
@@ -351,6 +365,7 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # MARK: bge-embed
   # ---------------- bge-embed (llama.cpp, BGE-M3, embeddings denses 1024 dims) ----------------
   # Pooling "cls" = mode officiel de BAAI/bge-m3 (1_Pooling/config.json). Image CPU : la VRAM reste au LLM et a ComfyUI.
   bge-embed:
@@ -395,6 +410,7 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # MARK: bge-rerank
   # ---------------- bge-rerank (llama.cpp, BGE-reranker-v2-m3, endpoint /v1/rerank) ----------------
   # --reranking + --pooling rank : active l'endpoint /rerank (format {model, query, documents[], top_n}).
   bge-rerank:
@@ -434,6 +450,7 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # MARK: diarization
   # ---------------- diarization (pyannote/speaker-diarization-3.1, CPU) ----------------
   # Qui parle quand : le texte vient de Whisper, ce service decoupe les tours de parole.
   # Image construite localement (diarization/Dockerfile). Le token HF (HUGGING_FACE_TOKEN, .env)
@@ -464,8 +481,11 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+
+# MARK: - vLLM (modèle de chat principal)
+  # MARK: vllm
 # ---------------- vllm (serveur de chat NVIDIA, GPU) ----------------
-# Backend du modele principal quand le profil "vllm" est actif (COMPOSE_PROFILES).
+# Backend du modele principal quand le profil "vllm" est actif (famille qwen4 : voir le service sglang) (COMPOSE_PROFILES).
 # Les options communes sont ici ; celles qui dependent du modele (parseurs, decodage speculatif)
 # sont dans config/vllm/<famille>.yaml, la famille etant choisie avec le modele (VLLM_FAMILY) :
 #   qwen38 : Qwen3.8-Flash-Next (conteneur local-inference-lab : vllm-b12x)
@@ -515,6 +535,7 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # MARK: vllm-b12x
 # ---------------- vllm-b12x (serveur Qwen3.8, NVIDIA RTX PRO / B12x) ----------------
 # Conteneur communautaire ghcr.io/local-inference-lab/vllm :release-10152026.
 # Qwen3.8-Flash-Next-FP4-Local (102,1 Go, MoE 512, PLE offload). Ne partage pas la carte.
@@ -642,6 +663,72 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+
+  # MARK: sglang
+  # ---------------- sglang (Qwen4-35B-A3B NVFP4 + brouillon DFlash2, serveur de chat par defaut) ----------------
+  # Serveur de chat quand la famille "qwen4" est retenue (profil sglang, a la place des profils vllm / vllm-b12x).
+  # Il repond aussi sous le nom reseau « vllm » : LLM_API_BASE (http://vllm:8000/v1), LiteLLM et les scripts
+  # n'ont rien a changer. Ne jamais activer sglang et vllm en meme temps (meme nom, meme VRAM).
+  # Options alignees sur les fiches RadixArk/Qwen4-35B-A3B-NVFP4 et -Dflash2 : block-size 8, KV du brouillon en
+  # bf16 (obligatoire, sinon la capture CUDA graph echoue), radix cache desactive, backends flashinfer.
+  # La fiche DFlash2 n'a valide que 40960 tokens de contexte : l'acceptation peut baisser au-dela.
+  # --mem-fraction-static : SGLang y met poids + cache KV mais pas les CUDA graphs ni les activations (~6 % de la
+  # carte mesures) ; on retire 8 points a VLLM_GPU_MEMORY_UTIL pour que SGLang + ComfyUI tiennent ensemble.
+  sglang:
+    image: ${IMG_SGLANG:?IMG_SGLANG manquant (versions.env)}
+    restart: unless-stopped
+    profiles: ["sglang"]
+    ipc: host
+    shm_size: 32g
+    <<: *gpu
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      SGLANG_ALLOW_OVERWRITE_LONGER_CONTEXT_LEN: "1"
+      GPU_UTIL: ${VLLM_GPU_MEMORY_UTIL:-0.6}
+    expose:
+      - "8000"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+      # Cache FlashInfer (autotune ~12 min), kernels compiles et Triton : sans lui, chaque recreation du conteneur
+      # refait ~25 min de preparation.
+      - sglang-cache:/root/.cache
+    command:
+      - bash
+      - -c
+      - |
+        exec python3 -m sglang.launch_server \
+          --model-path /models/${QWEN4_MODEL_DIR:-Qwen4-35B-A3B-NVFP4} \
+          --served-model-name ${LLM_ALIAS:-chat} \
+          --host 0.0.0.0 --port 8000 \
+          --trust-remote-code --tp-size ${VLLM_TENSOR_PARALLEL_SIZE:-1} \
+          --mem-fraction-static $$(awk -v u="$$GPU_UTIL" 'BEGIN{printf "%.3f", u-0.08}') \
+          --context-length ${VLLM_MAX_MODEL_LEN:-32768} \
+          --max-running-requests ${VLLM_MAX_NUM_SEQS:-3} \
+          --disable-radix-cache \
+          --qsa-indexer-dtype fp8_e4m3 \
+          --linear-attn-prefill-backend flashinfer \
+          --linear-attn-decode-backend flashinfer \
+          --mamba-ssm-dtype bfloat16 \
+          --speculative-algorithm DFLASH \
+          --speculative-draft-model-path /models/${QWEN4_DRAFT_DIR:-Qwen4-35B-A3B-Dflash2} \
+          --speculative-dflash-block-size 8 \
+          --speculative-draft-kv-cache-dtype bf16 \
+          --speculative-use-block-verification \
+          --reasoning-parser qwen4 \
+          --tool-call-parser qwen4
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 1800s
+    networks:
+      ai_net:
+        aliases: [vllm]
+    logging: *default-logging
+
+# MARK: - Passerelle et interface de chat
+  # MARK: litellm
   # ---------------- LiteLLM (passerelle OpenAI-compatible) ----------------
   litellm:
     image: ${IMG_LITELLM:?IMG_LITELLM manquant (versions.env)}
@@ -676,6 +763,8 @@ services:
       LANGFUSE_HOST: http://langfuse-web:3000
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_INIT_PROJECT_PUBLIC_KEY}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_INIT_PROJECT_SECRET_KEY}
+      LITELLM_LOCAL_MODEL_COST_MAP: True
+      LITELLM_TELEMETRY_DISABLED: true
     expose:
       - "4000"
     volumes:
@@ -699,6 +788,7 @@ services:
 
 # ==== APPS (lot A3) ====
 
+  # MARK: open-webui
   # ---------------- Open WebUI (chat, RAG Qdrant, STT/TTS, recherche web) ----------------
   open-webui:
     image: ${IMG_OPENWEBUI:?IMG_OPENWEBUI manquant (versions.env)}
@@ -780,6 +870,9 @@ services:
     #   mem_limit: 4g
     #   cpus: 2.0
 
+
+# MARK: - Automatisation (n8n)
+  # MARK: n8n
   # ---------------- n8n (éditeur + webhooks; mode queue, DB postgres "n8n", redis db 2) ----------------
   n8n:
     image: ${IMG_N8N:?IMG_N8N manquant (versions.env)}
@@ -839,6 +932,7 @@ services:
     #   mem_limit: 2g
     #   cpus: 2.0
 
+  # MARK: n8n-worker
   # ---------------- n8n-worker (même image, mêmes env + volumes que n8n) ----------------
   n8n-worker:
     image: ${IMG_N8N:?IMG_N8N manquant (versions.env)}
@@ -868,6 +962,9 @@ services:
     #   mem_limit: 2g
     #   cpus: 2.0
 
+
+# MARK: - Outils (documents, recherche web)
+  # MARK: docling-serve
   # ---------------- docling-serve (extraction de documents, CPU) ----------------
   docling-serve:
     image: ${IMG_DOCLING:?IMG_DOCLING manquant (versions.env)}
@@ -896,6 +993,7 @@ services:
     #   mem_limit: 8g
     #   cpus: 4.0
 
+  # MARK: searxng
   # ---------------- SearXNG (méta-recherche pour Open WebUI) ----------------
   searxng:
     image: ${IMG_SEARXNG:?IMG_SEARXNG manquant (versions.env)}
@@ -928,6 +1026,9 @@ services:
     #   mem_limit: 1g
     #   cpus: 1.0
 
+
+# MARK: - Administration et reverse proxy
+  # MARK: portainer
   # ---------------- Portainer CE (admin Docker; seul service avec docker.sock) ----------------
   portainer:
     image: ${IMG_PORTAINER:?IMG_PORTAINER manquant (versions.env)}
@@ -947,6 +1048,7 @@ services:
     #   mem_limit: 512m
     #   cpus: 1.0
 
+  # MARK: caddy
   # ---------------- Caddy (reverse proxy, TLS interne; SEUL service qui publie des ports) ----------------
   caddy:
     image: ${IMG_CADDY:?IMG_CADDY manquant (versions.env)}
@@ -980,6 +1082,9 @@ services:
     #   mem_limit: 512m
     #   cpus: 1.0
 
+
+# MARK: - Navigateur headless
+  # MARK: obscura
   # ---------------- Obscura (navigateur headless CDP pour Puppeteer/Playwright) ----------------
   # Puppeteer/Playwright se connectent ici en CDP avec l'en-tête Authorization: Bearer <token>.
   # Image distroless sans shell : aucun healthcheck shell possible.
@@ -998,6 +1103,7 @@ services:
     #   mem_limit: 512m
     #   cpus: 1.0
 
+  # MARK: obscura-mcp
   # ---------------- Obscura MCP (serveur MCP pour Open WebUI) ----------------
   # Même image que obscura, mode MCP HTTP. Exposé uniquement sur le réseau interne.
   # Open WebUI y accède via http://obscura-mcp:3000/mcp avec un token Bearer.
@@ -1026,6 +1132,9 @@ services:
 #   install -d -o 1000  -g 1000  ${DATA_DIR}/whisper                                       # speaches (user ubuntu)
 # kokoro: aucun volume (modèle et voix intégrés à l'image).
 
+
+# MARK: - Audio et vidéo (TTS, STT, studio vidéo)
+  # MARK: kokoro
   # ---------------- Kokoro-FastAPI (TTS, API OpenAI /v1/audio/speech) ----------------
   kokoro:
     image: ${IMG_KOKORO:?IMG_KOKORO manquant (versions.env)}
@@ -1051,6 +1160,7 @@ services:
     #   mem_limit: 4g
     #   cpus: 2.0
 
+  # MARK: studio-video
   # ---------------- Studio video (agent Video Director : rendu HyperFrames, son, controle) ----------------
   # Image CONSTRUITE localement (studio-video/Dockerfile) : Node + navigateur de rendu + ffmpeg fige +
   # HyperFrames + earshot (CPU) + Openverse. L'agent ne l'atteint que par l'outil Open WebUI studio_video
@@ -1080,6 +1190,7 @@ services:
     networks: [studio_net]
     logging: *default-logging
 
+  # MARK: voix-fr
   # ---------------- Voix francaise (NeuTTS Nano French, CPU, API /v1/audio/speech) ----------------
   # Image CONSTRUITE localement (voix-fr/Dockerfile). Modele telecharge au premier demarrage avec
   # HUGGING_FACE_TOKEN (depot soumis a acceptation de la licence NeuTTS Open License v1.0 : usage commercial
@@ -1109,6 +1220,7 @@ services:
     networks: [studio_net]
     logging: *default-logging
 
+  # MARK: whisper
   # ---------------- Whisper (STT, speaches = faster-whisper, API OpenAI /v1/audio/transcriptions) ----------------
   whisper:
     image: ${IMG_WHISPER:?IMG_WHISPER manquant (versions.env)}
@@ -1160,6 +1272,9 @@ services:
     #   mem_limit: 8g
     #   cpus: 4.0
 
+
+# MARK: - Observabilité (Langfuse, ClickHouse, S3)
+  # MARK: clickhouse
   # ---------------- ClickHouse (analytique Langfuse v4) ----------------
   clickhouse:
     image: ${IMG_CLICKHOUSE:?IMG_CLICKHOUSE manquant (versions.env)}
@@ -1192,6 +1307,7 @@ services:
     #   mem_limit: 4g
     #   cpus: 2.0
 
+  # MARK: s3
   # ---------------- S3 (RustFS: API 9000, console 9001 via Caddy "stockage") ----------------
   s3:
     image: ${IMG_S3:?IMG_S3 manquant (versions.env)}
@@ -1224,6 +1340,7 @@ services:
     #   mem_limit: 2g
     #   cpus: 2.0
 
+  # MARK: s3-init
   # ---------------- s3-init (one-shot: crée le bucket "langfuse", idempotent) ----------------
   s3-init:
     image: ${IMG_S3_INIT:?IMG_S3_INIT manquant (versions.env)}
@@ -1256,6 +1373,7 @@ services:
     networks: [ai_net]
     logging: *default-logging
 
+  # MARK: langfuse-worker
   # ---------------- Langfuse worker (traitement asynchrone, port 3030) ----------------
   langfuse-worker:
     image: ${IMG_LANGFUSE_WORKER:?IMG_LANGFUSE_WORKER manquant (versions.env)}
@@ -1314,6 +1432,7 @@ services:
     #   mem_limit: 2g
     #   cpus: 2.0
 
+  # MARK: langfuse-web
   # ---------------- Langfuse web (UI + API, https://suivi-ia.${BASE_DOMAIN}) ----------------
   langfuse-web:
     image: ${IMG_LANGFUSE_WEB:?IMG_LANGFUSE_WEB manquant (versions.env)}
@@ -1345,6 +1464,9 @@ services:
     #   mem_limit: 4g
     #   cpus: 2.0
 
+
+# MARK: - Génération d'images
+  # MARK: comfyui
   # ---------------- ComfyUI (génération d'images) ----------------
   # Image communautaire yanwk/comfyui-boot : ComfyUI est installé dans /root/ComfyUI
   # (WorkingDir=/root, cmd `python3.14 ./ComfyUI/main.py ... ${CLI_ARGS}`).
@@ -1364,6 +1486,9 @@ services:
       # sinon il peut prendre la memoire avant lui et faire echouer vLLM.
       # required: false : le service vllm n existe que si le profil vllm est actif.
       vllm:
+        condition: service_started
+        required: false
+      sglang:
         condition: service_started
         required: false
     environment:
@@ -1426,6 +1551,9 @@ services:
     #   mem_limit: 16g
     #   cpus: 4.0
 
+
+# MARK: - vLLM Inkling (optionnel)
+  # MARK: vllm-inkling
   # ---------------- vllm-inkling (Inkling-2-Mini, optionnel) ----------------
   # Second modèle vLLM pour Inkling-2-Mini (26.4B MoE, 5.4B actifs, Apache 2.0).
   # Démarrer à la demande : docker compose --profile vllm-inkling up -d vllm-inkling
@@ -1473,6 +1601,56 @@ services:
     depends_on:
       - litellm
 
+# MARK: - Qwen4 35B-A3B (test, optionnel)
+  # MARK: vllm-qwen4
+  # ---------------- vllm-qwen4 (Qwen4-35B-A3B NVFP4, MTP, test) ----------------
+  # Démarrer : docker compose --profile vllm-qwen4 up -d vllm-qwen4   (arrêter le serveur de chat actif avant : ~25 Go de VRAM pour les poids, le reste de la table d'embeddings reste en RAM)
+  # Port 8002. Options reprises de "qwen4 35b.txt" : la fiche du modèle ne documente que SGLang,
+  # kv-cache-dtype nvfp4 et indexer_kv_dtype sont NON VÉRIFIÉS (--rust-frontend retiré : inconnu de cette image) (lire les logs si le démarrage échoue).
+  vllm-qwen4:
+    image: vllm/vllm-openai:qwen4
+    profiles: ["vllm-qwen4"]
+    restart: "no"
+    ipc: host
+    <<: *gpu
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      VLLM_WORKER_MULTIPROC_METHOD: spawn
+    command:
+      - /models/${QWEN4_MODEL_DIR:-Qwen4-35B-A3B-NVFP4}
+      - --served-model-name
+      - qwen4-35b-a3b
+      - --host
+      - 0.0.0.0
+      - --port
+      - '8002'
+      - --trust-remote-code
+      - --tensor-parallel-size
+      - '1'
+      - --gpu-memory-utilization
+      - '${QWEN4_GPU_MEM_UTIL:-0.70}'
+      - --max-model-len
+      - '${QWEN4_MAX_MODEL_LEN:-262144}'
+      - --max-num-seqs
+      - '${QWEN4_MAX_NUM_SEQS:-4}'
+      - --kv-cache-dtype
+      - nvfp4
+      - --attention-config.indexer_kv_dtype
+      - fp8
+      - --speculative-config
+      - '{"method": "mtp", "num_speculative_tokens": 3}'
+      - --reasoning-parser
+      - qwen4
+      - --tool-call-parser
+      - qwen4
+      - --enable-auto-tool-choice
+      - --enable-prefix-caching
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+    networks:
+      - ai_net
+
+# MARK: - Réseaux
 networks:
   ai_net:
     driver: bridge
@@ -1480,6 +1658,9 @@ networks:
   studio_net:
     driver: bridge
 
+# MARK: - Volumes
 volumes:
+  # Cache de SGLang (autotune FlashInfer, kernels compiles) : evite ~25 min de preparation a chaque recreation.
+  sglang-cache:
   # Cache du serveur vllm-b12x (Qwen3.8-Flash-Next) : declare ici, sinon le profil est invalide.
   qwen38-cache:

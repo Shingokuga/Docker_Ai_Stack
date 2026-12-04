@@ -5,6 +5,7 @@ Telecharge le modele vLLM (safetensors) adapte a la carte.
 Le modele est choisi sur le BUDGET vLLM de la carte (voir scripts/vllm_models.py) :
   - ComfyUI actif  : vLLM garde 60 %, ComfyUI 40 % -> Inkling, ou un Qwen3.5 sur les petites cartes
   - ComfyUI absent : un modele plus gros peut prendre la carte (Qwen3.8-Flash-Next, 97,5 %)
+Defaut des cartes assez grandes : Qwen4-35B-A3B (SGLang + DFlash2, ~25 Go de VRAM) ; sinon Qwen3.8-27B.
 Sont comptes : les poids en VRAM, le cache KV (contexte x requetes) et 1,5 Go d activations.
 
 Chaque fichier est verifie par SHA-256 ; un fichier deja present et valide n est pas retelecharge.
@@ -280,15 +281,22 @@ def telecharger_modele(repo, data_dir):
     # speculatif ne propose jamais un bon jeton : acceptation a zero et debit degrade.
     greffer_mtp(repo, cible)
     ok("Modele pret : " + cible)
+    # Brouillon de decodage speculatif dans un depot separe (Qwen4 : DFlash2).
+    draft = spec.get("draft")
+    if draft:
+        return telecharger_modele(draft, data_dir)
     return 0
 
 
 def appliquer_profil(famille):
-    # qwen38 tourne dans un conteneur communautaire (service vllm-b12x) ; les autres dans le service vllm.
+    # Un seul serveur de chat NVIDIA a la fois :
+    #   qwen38 -> conteneur communautaire (service vllm-b12x)
+    #   qwen4  -> SGLang (service sglang, repond aussi sous le nom reseau « vllm »)
+    #   autres -> service vllm
     profils = [p.strip() for p in lire_env("COMPOSE_PROFILES", "").split(",") if p.strip()]
-    cible = "vllm-b12x" if famille == "qwen38" else "vllm"
-    autre = "vllm" if cible == "vllm-b12x" else "vllm-b12x"
-    nouveau = [cible if p == autre else p for p in profils]
+    cible = {"qwen38": "vllm-b12x", "qwen4": "sglang"}.get(famille, "vllm")
+    serveurs = {"vllm", "vllm-b12x", "sglang"}
+    nouveau = [cible if p in serveurs else p for p in profils]
     if cible not in nouveau:
         nouveau.insert(0, cible)
     ecrire_env("COMPOSE_PROFILES", ",".join(dict.fromkeys(nouveau)))

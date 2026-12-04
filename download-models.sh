@@ -553,10 +553,10 @@ main() {
                 write_env "LLM_BACKEND" "llamacpp"
                 write_env "LLM_API_BASE" "http://llama-server:8080/v1"
                 write_env "LLAMA_NGL" "99"
-                # Remplace le profil vllm (ou vllm-b12x) par llamacpp, sans toucher aux autres.
+                # Remplace le profil vllm (ou vllm-b12x, sglang) par llamacpp, sans toucher aux autres.
                 local profils_corriges
                 profils_corriges=$(read_env "COMPOSE_PROFILES" "")
-                profils_corriges=$(echo "$profils_corriges" | sed -e 's/\bvllm-b12x\b/llamacpp/g' -e 's/\bvllm\b/llamacpp/g')
+                profils_corriges=$(echo "$profils_corriges" | sed -e 's/\bvllm-b12x\b/llamacpp/g' -e 's/\bsglang\b/llamacpp/g' -e 's/\bvllm\b/llamacpp/g')
                 write_env "COMPOSE_PROFILES" "$profils_corriges"
             else
                 while IFS= read -r ligne; do

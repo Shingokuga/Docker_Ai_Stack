@@ -31,10 +31,13 @@ le modèle est donc réduit automatiquement.
 |---|---|---|---|---|---|
 | RTX 5080 | 17,2 Go | 10,3 Go | Qwen3.5-4B-AWQ-4bit | 4,0 Go | 32 768 |
 | RTX 5090 | 34,4 Go | 20,6 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
-| RTX 6000D | 62,5 Go | 37,5 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
-| RTX PRO 6000, avec ou sans ComfyUI | 103 Go | 61,8 Go | Qwen3.8-27B-NVFP4-QAD | 13,2 Go | 32 768 |
+| RTX 6000D | 62,5 Go | 37,5 Go | Qwen4-35B-A3B-NVFP4 (SGLang) | 26,7 Go | 32 768 |
+| RTX PRO 6000, avec ou sans ComfyUI | 103 Go | 61,8 Go | Qwen4-35B-A3B-NVFP4 (SGLang) | 26,7 Go | 32 768 |
 
-**Qwen3.8-27B** (quantification NVIDIA) est retenu pour toutes les cartes à partir de la RTX 5090. Aucun
+**Qwen4-35B-A3B** (RadixArk, NVFP4, 3 Md de paramètres actifs) est retenu par défaut à partir des cartes de 60 Go (RTX 6000D, RTX PRO 6000…) :
+il tourne sur **SGLang** (service `sglang`, profil `sglang` à la place de `vllm`) avec le brouillon DFlash2. Ses ~47 Go de poids n'occupent
+que ~25 Go de VRAM (la table d'embeddings n-gram reste en RAM : prévoir ~32 Go de RAM libre). Mesuré sur RTX 6000D : ~195 tok/s sur du code,
+~110 tok/s en prose. **Qwen3.8-27B** (quantification NVIDIA) reste retenu pour la RTX 5090. Aucun
 modèle « Uncensored / Heretic ». **Inkling-2-Mini** reste disponible (`./stack llm inkling`) mais n'est pas
 retenu automatiquement : malgré ses 3,5 milliards de paramètres actifs, il demande **plus** de mémoire de
 carte que le 27B (20 Go de poids, cache KV lourd).

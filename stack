@@ -1097,7 +1097,7 @@ non_gpu_services() {
     # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
     # Tous les profils sont listes : un service sous profil (comfyui, llamacpp, vllm) doit
     # etre vu ici, sinon il serait compte a tort comme « sans GPU ».
-    docker compose --env-file versions.env --env-file .env --profile comfyui --profile llamacpp --profile vllm config --format json 2>/dev/null | python3 -c '
+    docker compose --env-file versions.env --env-file .env --profile comfyui --profile llamacpp --profile vllm --profile sglang config --format json 2>/dev/null | python3 -c '
 import json, sys
 
 raw = sys.stdin.read()
@@ -1324,16 +1324,19 @@ stop_inactive_backend() {
     local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
     local inactif=""
     case ",${profils}," in
-        *,vllm,*) inactif="llama-server" ;;
-        *,llamacpp,*) inactif="vllm" ;;
+        *,vllm,*|*,sglang,*) inactif="llama-server" ;;
+        *,llamacpp,*) inactif="vllm sglang" ;;
     esac
     [ -n "$inactif" ] || return 0
     # Le service peut ne pas exister : dans ce cas le arret est sans objet.
-    if ! docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm ps -a --services 2>/dev/null | /usr/bin/grep -qx "$inactif"; then
-        return 0
-    fi
-    echo "    arret du backend inactif : $inactif"
-    docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm stop "$inactif" >/dev/null 2>&1 || true
+    local un
+    for un in $inactif; do
+        if ! docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm --profile sglang ps -a --services 2>/dev/null | /usr/bin/grep -qx "$un"; then
+            continue
+        fi
+        echo "    arret du backend inactif : $un"
+        docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm --profile sglang stop "$un" >/dev/null 2>&1 || true
+    done
     return 0
 }
 
@@ -1372,7 +1375,7 @@ ensure_chat_profile() {
         return 0
     fi
     local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
-    if [[ ",${profils}," == *,llamacpp,* || ",${profils}," == *,vllm,* ]]; then
+    if [[ ",${profils}," == *,llamacpp,* || ",${profils}," == *,vllm,* || ",${profils}," == *,sglang,* ]]; then
         return 0
     fi
     local backend
@@ -1407,10 +1410,10 @@ cmd_clean() {
     [ "${1:-}" = "--all" ] && tout=1
     echo "🧹 Nettoyage de la stack"
     local p
-    for p in llamacpp vllm vllm-b12x comfyui voix-fr; do
+    for p in llamacpp vllm vllm-b12x sglang comfyui voix-fr; do
         docker compose --env-file versions.env --env-file .env --profile "$p" stop >/dev/null 2>&1 || true
     done
-    docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm --profile vllm-b12x --profile comfyui down -v --remove-orphans >/dev/null 2>&1 || true
+    docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm --profile vllm-b12x --profile sglang --profile comfyui down -v --remove-orphans >/dev/null 2>&1 || true
     echo "   ✅ conteneurs arretes, volumes supprimes"
     if [ -d data ]; then
         if find data ! -user "$(id -un)" 2>/dev/null | head -1 | grep -q .; then
@@ -1449,9 +1452,11 @@ cmd_clean() {
 dc_compose() { docker compose --env-file versions.env --env-file .env "$@"; }
 cmd_llm() {
     local target="${1:-status}"
-    local qwen_up=0 inkling_up=0 running
-    running=$(dc_compose --profile vllm --profile vllm-inkling ps --services --status running 2>/dev/null || true)
-    if printf '%s\n' "$running" | grep -qx vllm; then qwen_up=1; fi
+    local qwen_up=0 inkling_up=0 running principal=vllm
+    # Famille qwen4 : le serveur principal est SGLang (profil sglang), sinon vLLM.
+    case ",$(env_file_value .env COMPOSE_PROFILES || echo "")," in *,sglang,*) principal=sglang ;; esac
+    running=$(dc_compose --profile "$principal" --profile vllm-inkling ps --services --status running 2>/dev/null || true)
+    if printf '%s\n' "$running" | grep -qx "$principal"; then qwen_up=1; fi
     if printf '%s\n' "$running" | grep -qx vllm-inkling; then inkling_up=1; fi
     case "$target" in
         status)
@@ -1470,13 +1475,13 @@ cmd_llm() {
                 dc_compose --profile vllm-inkling stop vllm-inkling || return 1
             fi
             echo "Démarrage du modèle principal (Qwen)..."
-            dc_compose --profile vllm up -d --no-deps vllm || return 1
+            dc_compose --profile "$principal" up -d --no-deps "$principal" || return 1
             echo "✅ Qwen lancé. Attends le healthcheck : ./stack versions"
             ;;
         inkling)
             if [ "$qwen_up" -eq 1 ]; then
                 echo "Arrêt du modèle principal (Qwen) (libère la VRAM)..."
-                dc_compose stop vllm || return 1
+                dc_compose --profile "$principal" stop "$principal" || return 1
             fi
             echo "Démarrage d'Inkling-2-Mini..."
             dc_compose --profile vllm-inkling up -d --no-deps vllm-inkling || return 1

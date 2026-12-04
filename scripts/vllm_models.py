@@ -17,6 +17,73 @@ ACTIVATIONS_GO = 1.5
 PART_VLLM_AVEC_COMFYUI = 0.6
 
 MODELS = {
+    "RadixArk/Qwen4-35B-A3B-NVFP4": {
+        "dir": "Qwen4-35B-A3B-NVFP4",
+        "family": "qwen4",
+        "desc": "Qwen4-35B-A3B NVFP4 RadixArk, MoE 3B actifs, brouillon DFlash2, serveur SGLang",
+        # Brouillon DFlash2 telecharge avec le modele (depot separe, voir plus bas).
+        "draft": "RadixArk/Qwen4-35B-A3B-Dflash2",
+        "poids_go": 46.92,
+        # En VRAM : ~25 Go (mesure : SGLang 23,4 Go + brouillon 1,3 Go ; vLLM 24,9 Gio). Les ~20 Go de la
+        # table d embeddings n-gram (PLE) restent en RAM : prevoir ~32 Go de RAM libre.
+        "vram_go": 26.7,
+        # Cache KV BF16 (le brouillon DFlash l exige) : 2 * 2 kv_heads * 256 * 10 couches a attention
+        # complete (une sur quatre, le reste est Gated DeltaNet) * 2 octets = 20 Ko par token.
+        "kv_ko": 20,
+        "part_min": 0.6,
+        "comfyui_ok": True,
+        "arch": None,
+        "files": {
+            "README-tokenizer.md": ("7c25a30c71da715f5d0a3fc609bb9603a80fa324e2134faa4cfc49c848f5ceb0", 6270),
+            "config.json": ("a8ef46632c62dbc4a69372d806da844df0a7add1da899a8c9d4b973666f684e7", 26083),
+            "configuration.json": ("8fa209ef18ac53dea0c47cf8d6f4e92c907565a4971bee413c1772e314a251fa", 29),
+            "encoding_qwen4.py": ("87779bb0f88dae1a3be428138ca02ea7d4b827fcd41005f1c24a12eac927fd32", 31642),
+            "generation_config.json": ("fd7aeda4b1c5c23c80381ab32a06bde66a1da9a0266a3ae75eff7395c83a09fc", 201),
+            "hf_quant_config.json": ("dacf3dea8f63a9bc102a4b87368266b19af6a5d1a15284921ce8e1f2902fe228", 19278),
+            "model-00001-of-00011.safetensors": ("566336d97ebfd9aeb83093cf024d40a73240790201dc6c4010e3aa442f189f63", 4320101152),
+            "model-00002-of-00011.safetensors": ("8cb0444328c504137fca8ade50c3b4a9f6220cdd94c4a41e25a0bd77d30d5ab5", 4320101160),
+            "model-00003-of-00011.safetensors": ("af172e98b6e71431dcaf0ce3c54c418af3b5771703d15d6bb11c19e52de9d35a", 4320101160),
+            "model-00004-of-00011.safetensors": ("082608a9178ef1ef898637e4efcdf538db94a22257f704cc9d359254e13950f3", 4320101168),
+            "model-00005-of-00011.safetensors": ("8fbb9547980711d6650a4711561d72df9495c657912726d5c567cf24070a970b", 3200074952),
+            "model-00006-of-00011.safetensors": ("ffb28872f4e6b7ded5d607543b3efe7a2e4227997cd6688b8d3a22da18c4899f", 5001858732),
+            "model-00007-of-00011.safetensors": ("a9c6ee89bdf9226257a667c6dde66d8a9ae981f1ae8282a8c8937439642b5bd3", 5003655704),
+            "model-00008-of-00011.safetensors": ("44312db528b88f06f84f33a2b18a5c8635ecbfa9d56fbfb10ab4474d2564239d", 4985053736),
+            "model-00009-of-00011.safetensors": ("268bd47f06b70c160ecd70a151e2ed5cc18c30af3c3b3f939b7841445fc8a307", 5003360472),
+            "model-00010-of-00011.safetensors": ("6679357c331d9c9939dfef1ae087a025c5160d9f7583a08cf915c56d92a885ba", 4783456968),
+            "model-00011-of-00011.safetensors": ("7b9c7021126ca84d276d0be9e93030d1b747985c794ed360cd7630d307172623", 1620050576),
+            "model.safetensors.index.json": ("d9a3a102b669ec1be69fb9fd532e4f8dab63a6505240c677ae3a276ab215294c", 13708825),
+            "preprocessor_config.json": ("87f21cf5bc2c54d3932ae6f9c1a7a7bae4fa08f622a78b92242ff291f1aaad3b", 476),
+            "processing_qwen4.py": ("8dc71255f89c3011b1b5ff58fc273b924c758a7cc08b80655a319d41b582bef8", 31336),
+            "processor_config.json": ("7d9a7834fe6f1b1510142f99002d51cef1654761976925642f08997b4dc276af", 132),
+            "qwen4_detector.py": ("c2d6667ed07497bda43030ad7e5b971d5248dd36a1e95f85fa2d80c8f42c3e05", 7781),
+            "test_compat_tool_order.py": ("6c02c514b97a609ed7274b633ec3bd6cf05460b8c5cad89e68c29768af879426", 10286),
+            "test_tokenization_qwen4.py": ("c9d7e9943b01edd2540d3bf4fe5e0bab5a19913845ee8bee9ead916b2a9adb44", 4003),
+            "tiktoken.model": ("0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315", 4827458),
+            "tokenization_qwen4.py": ("e0c51e62841fe03a8b064d8057f0af17e8645c4329398ac40698d9778de65e70", 14370),
+            "tokenizer-compat/chat_template.jinja": ("50383841da44f207c2963a785171af043576cd160e905140878537cf72dd4e78", 11373),
+            "tokenizer-compat/merges.txt": ("c816d8f77053cf52c4e3f7eca130460b3f6cc72c1eac31bb0251db38a86a75dd", 3600846),
+            "tokenizer-compat/tokenizer.json": ("acfb8b5f1aefe5b6705cb33f4bd82e0525efcd6c26658f26a15397696983262e", 13305274),
+            "tokenizer-compat/tokenizer_config.json": ("370f3e904d062c22c95d05e4e0d1249f5e7c7b7143efef594395d7166b4dc3f0", 8313),
+            "tokenizer-compat/vocab.json": ("af00aa80af1c7596b813f6f4123ffc70791aeafcf903f66dc5506cf8d93b7b42", 6970804),
+            "tokenizer_config.json": ("905ca410d792e6ac350c8b3047f49ea51ab5e9a2e83f054226a68cf458112d15", 7334),
+            "video_preprocessor_config.json": ("c84e9c5e79d3d05b7cdd19362a03d9b41cc1cc1af4c41b7ddabe399c1628a85a", 471),
+        },
+    },
+    "RadixArk/Qwen4-35B-A3B-Dflash2": {
+        "dir": "Qwen4-35B-A3B-Dflash2",
+        "family": "qwen4-draft",
+        "desc": "Brouillon DFlash2 de Qwen4-35B-A3B (0,4 Md de parametres), jamais choisi seul",
+        "poids_go": 0.79,
+        "vram_go": 1.3,
+        "kv_ko": 5,
+        "part_min": 0.6,
+        "comfyui_ok": True,
+        "arch": None,
+        "files": {
+            "config.json": ("62812584d0cb5a1824a8141d7996cd546a97df952fe785a8e6e0c07e96a0801f", 2072),
+            "model.safetensors": ("50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d", 790326352),
+        },
+    },
     "nvidia/Qwen3.8-Flash-Next-FP4-Local": {
         "dir": "Qwen3.8-Flash-Next-FP4-Local",
         "family": "qwen38",
@@ -229,11 +296,14 @@ MODELS = {
     },
 }
 
-# Qwen3.8-27B (quantification NVIDIA) en tete pour les grosses cartes (RTX 5090, RTX 6000D, RTX PRO 6000) :
+# Qwen4-35B-A3B (serveur SGLang, decodage DFlash2) en tete des qu il tient dans le budget : decision du
+# 2026-12-04, il remplace Qwen3.8-27B par defaut (meme vitesse en prose, ~2x plus vite sur le code).
+# Qwen3.8-27B (quantification NVIDIA) reste le choix des cartes plus petites (RTX 5090...) :
 # decision du 2026-12-01. Inkling-2-Mini (Apache-2.0) vient ensuite : il demande PLUS de memoire que le
 # 27B NVFP4 (20 Go de poids, cache KV lourd), il n'est donc jamais retenu a sa place. Plus petits : Qwen3.5
 # officiel en AWQ 4 bits. Aucun modele « Uncensored / Heretic ».
 ORDRE = (
+    "RadixArk/Qwen4-35B-A3B-NVFP4",
     "nvidia/Qwen3.8-27B-NVFP4-QAD",
     "thinkingmachines/Inkling-2-Mini",
     "nvidia/Qwen3.8-Flash-Next-FP4-Local",

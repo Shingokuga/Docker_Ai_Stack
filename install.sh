@@ -284,7 +284,7 @@ non_gpu_services() {
     # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
     # Tous les profils sont listes (comfyui, llamacpp, vllm) : un service sous profil
     # doit etre vu ici, sinon il serait compte a tort comme « sans GPU ».
-    ./stack --profile comfyui --profile llamacpp --profile vllm config --format json 2>/dev/null | python3 -c '
+    ./stack --profile comfyui --profile llamacpp --profile vllm --profile sglang config --format json 2>/dev/null | python3 -c '
 import json, sys
 
 raw = sys.stdin.read()
@@ -298,7 +298,7 @@ services = config.get("services", {})
 
 # Profils reserves aux services GPU (chat GPU, ComfyUI) : sans carte ils ne demarrent pas.
 # llama-server n a pas de reservation GPU explicite : sans cette regle il serait classe sans GPU.
-GPU_PROFILES = {"llamacpp", "vllm", "vllm-b12x", "comfyui"}
+GPU_PROFILES = {"llamacpp", "vllm", "vllm-b12x", "sglang", "comfyui"}
 
 def has_gpu(svc):
     if GPU_PROFILES & set(svc.get("profiles") or []):
