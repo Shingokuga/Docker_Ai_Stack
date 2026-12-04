@@ -351,6 +351,15 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo):
         else:
             warn("outil lancer_agent absent : delegation par delegate_task (l'agent lance aura les outils de « "
                  + agent["name"] + " », pas les siens). ./stack outils puis ./stack agents.")
+    # outil_skills false : Open WebUI 0.13 injecte a chaque tour un appel cache list_available_skills avec TOUS les
+    # skills lisibles par le compte (ceux des autres agents compris, ~19 000 caracteres) : sur un « bonjour »,
+    # l'orchestrateur enchainait view_skill puis generer_image. Sans l'outil, ni liste ni view_skill ; et sans skillIds,
+    # rien n'est injecte a la place dans le prompt systeme.
+    if agent.get("outil_skills") is False:
+        corps["meta"]["builtinTools"] = {**corps["meta"].get("builtinTools", {}), "skills": False}
+        if skill_ids:
+            warn("« " + agent["name"] + " » : outil_skills false, les skills rattaches (" + ", ".join(skill_ids)
+                 + ") seraient injectes en entier dans chaque prompt : retire-les du manifeste.")
     # Capacites declarees (ex. orchestrateur-spark : vision false). Les autres restent a leur defaut (actives).
     # vision false : Open WebUI remplace les images des resultats d'outils par « [image] » au lieu de les envoyer
     # a un modele qui ne sait pas les lire (llama.cpp sans mmproj rejetterait toute la requete).

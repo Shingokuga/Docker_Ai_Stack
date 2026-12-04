@@ -32,6 +32,7 @@ Le modèle reçoit aussi, **s'ils tournent**, les outils de la stack : recherche
 ### Pourquoi à la fois des skills et des bases ?
 
 - Un **skill** est une *méthode* : le modèle voit sa liste (nom + description), en charge **une seule à la demande** (`view_skill`) et lit ses fichiers joints. C'est exactement le fonctionnement de tes skills OpenClaw.
+  Attention (Open WebUI 0.13) : la liste vue par le modèle contient **tous** les skills que le compte peut lire, ceux des autres agents compris. Open WebUI l'injecte à chaque tour comme un appel caché `list_available_skills`. Un agent qui n'a pas besoin de skills a donc `"outil_skills": false` dans `openwebui-agents/manifest.json`. C'est le cas de l'orchestrateur : sur un simple « bonjour », il ouvrait des skills d'image puis générait une image.
 - Une **base de connaissances** sert à *retrouver un détail* (« quel attribut pour… ? ») par recherche sémantique, sans savoir quelle skill ouvrir.
 
 ## Commandes
@@ -200,7 +201,7 @@ avec le code et les valves réellement installés, comme le ferait un agent.
 |---|---|
 | Cas de test des fonctions (208) | `openwebui-tools/tests.json` |
 | Moteur de test des fonctions | `scripts/test-fonctions.py` |
-| Cas d'évaluation des agents (28) | `openwebui-agents/evals.json` + `scripts/eval-agents.py` |
+| Cas d'évaluation des agents (29) | `openwebui-agents/evals.json` + `scripts/eval-agents.py` |
 | **Résultats (un fichier JSON par exécution)** | `data/evals/fonctions-*.json` et `data/evals/AAAAMMJJ-*.json` |
 | **Rapport lisible (tableau, détail de chaque cas, historique)** | `data/evals/index.html` |
 

@@ -84,6 +84,18 @@ def main():
         echecs += 1
     else:
         print("OK  base non rattachee : le prompt la signale")
+    # --- outil_skills false : outil skills d'Open WebUI retire (pas de liste cachee list_available_skills)
+    def builtin(extra):
+        api = FauxAPI()
+        mod.sync_agent(api, dict(agent, knowledge=[], **extra), tmp, {}, kb_defs, [], set())
+        corps = [c for ch, c in api.ecritures if ch.endswith(("/update", "/create")) and c.get("params")]
+        return (corps[0]["meta"].get("builtinTools") if corps else "aucun envoi")
+
+    if builtin({"outil_skills": False}) == {"skills": False} and builtin({}) is None:
+        print("OK  outil_skills false : builtinTools.skills a false, et seulement pour cet agent")
+    else:
+        print("ECHEC : outil_skills mal applique : %r / %r" % (builtin({"outil_skills": False}), builtin({})))
+        echecs += 1
     # --- modele de base lisible par tous
     ouvert = [{"principal_type": "user", "principal_id": "*", "permission": "read"}]
     autre = {"principal_type": "group", "principal_id": "g1", "permission": "write", "id": "x"}

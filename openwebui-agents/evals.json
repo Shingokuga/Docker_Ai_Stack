@@ -2,6 +2,18 @@
   "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, image (true = image attachee a la reponse), un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), fichier (fixture jointe : contrat.pdf, notes.md), limite (s). Ajouter un cas a chaque bug de comportement corrige.",
   "cas": [
     {
+      "id": "orch-salutation",
+      "agent": "orchestrateur",
+      "message": "Bonjour, est-ce que tu m'entends ?",
+      "interdits": [
+        "generer_image",
+        "view_skill",
+        "list_available_skills"
+      ],
+      "max_appels": 0,
+      "limite": 120
+    },
+    {
       "id": "orch-image",
       "agent": "orchestrateur",
       "message": "Crée-moi une image d'un chat zébré qui vole au-dessus d'un olivier.",

@@ -1,5 +1,5 @@
 {
-  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script).",
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script).",
   "knowledge": [
     {
       "id": "video-remotion",
@@ -510,10 +510,7 @@
       ],
       "prompt": "prompt.md",
       "skills": "all",
-      "skill_refs": [
-        "design-image-prompt-engineer",
-        "qwen-image-2-1-prompting"
-      ],
+      "outil_skills": false,
       "knowledge": [],
       "tools": [
         "comfyui_images",
@@ -591,10 +588,7 @@
         "prompt-spark.md"
       ],
       "skills": "all",
-      "skill_refs": [
-        "design-image-prompt-engineer",
-        "qwen-image-2-1-prompting"
-      ],
+      "outil_skills": false,
       "knowledge": [],
       "tools": [
         "comfyui_images",
