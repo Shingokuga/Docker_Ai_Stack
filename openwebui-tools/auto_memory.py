@@ -11,6 +11,7 @@ funding_url: https://ko-fi.com/nokodo
 license: see extension documentation file `auto_memory.md` (License section) for the licensing terms.
 """
 
+import inspect
 import asyncio
 import json
 import logging
@@ -1303,6 +1304,8 @@ class Filter:
             return body
 
         user = Users.get_user_by_id(__user__["id"])
+        if inspect.isawaitable(user):  # asynchrone depuis Open WebUI 0.13
+            user = await user
         if user is None:
             raise ValueError("user not found")
         self.current_user = __user__
