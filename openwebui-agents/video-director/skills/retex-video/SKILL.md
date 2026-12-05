@@ -88,7 +88,7 @@ Sur le pitch : le sous-run du storyboard a calé, 7 sous-runs de scène sur 8 on
 
 Cible : **−16 à −14 LUFS intégrés, true peak ≤ −1 dBTP**, mesurés sur le MP4 final.
 
-1. **Musique** : Openverse, requête de 2 à 4 mots sur la **sensation** (« calm piano pulse »), pas sur le sujet ; `--min-dur` ≥ durée du film ; 2 ou 3 candidats → `earshot rank` → le meilleur → crédit dans `assets/CREDITS.md`.
+1. **Musique** : générée (`generer_musique`, durée = film + 2 s, 2 ou 3 graines) ou Openverse, requête de 2 à 4 mots sur la **sensation** (« calm piano pulse »), pas sur le sujet ; `--min-dur` ≥ durée du film ; 2 ou 3 candidats → `earshot rank` → le meilleur → crédit dans `assets/CREDITS.md`.
 2. **Normaliser la source avant le rendu** (un morceau libre est souvent à −25 / −20 LUFS) :
    - `executer_video(projet, "earshot", "measure assets/bgm/track.wav")` → LUFS réels.
    - Gain X = −13,5 − (LUFS mesurés). Cible source **≈ −13,5 LUFS** : l'encodeur AAC du rendu mange 1 à 2 LU.

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Test des workflows ComfyUI (CI) : sans ComfyUI ni Open WebUI.
 
-Un outil Open WebUI tient en un seul fichier : openwebui-tools/comfyui_images.py embarque une COPIE des
-workflows de comfyui/workflows/. Ce test verifie :
+Un outil Open WebUI tient en un seul fichier : openwebui-tools/comfyui_images.py et comfyui_audio.py embarquent
+une COPIE des workflows de comfyui/workflows/. Ce test verifie :
 - que chaque copie est identique au fichier du depot (sinon une correction du workflow n'arrive pas dans l'outil) ;
 - que chaque lien [noeud, sortie] pointe vers un noeud existant ;
 - que les noeuds vises par le code (constantes NOEUD_* / EDIT_*, et les noeuds de la generation native
@@ -81,6 +81,27 @@ def main():
         for n in noeuds:
             for nid in n["node_ids"]:
                 check(nid in wf and n["key"] in wf[nid]["inputs"], nom + " : noeud " + nid + " a une entree « " + n["key"] + " »")
+
+    # Generation de sons (comfyui_audio.py) : copies des workflows audio, noeuds pilotes par le code
+    consts_a, wfs_a = constantes_et_workflows(os.path.join(ROOT, "openwebui-tools", "comfyui_audio.py"))
+    for nom, fichier_wf in (("WORKFLOW_MUSIQUE", "audio-ace-step-1-5-xl-turbo.json"), ("WORKFLOW_SFX", "audio-stable-audio-3.json")):
+        chemin = os.path.join(ROOT, "comfyui", "workflows", fichier_wf)
+        with open(chemin, encoding="utf-8") as f:
+            fichier = json.load(f)
+        check(nom in wfs_a, nom + " present dans comfyui_audio.py")
+        if nom in wfs_a:
+            check(wfs_a[nom] == fichier, nom + " identique a " + os.path.relpath(chemin, ROOT))
+        liens_valides(fichier_wf, fichier)
+    mus, sfx = wfs_a.get("WORKFLOW_MUSIQUE", {}), wfs_a.get("WORKFLOW_SFX", {})
+    for wf, const, entrees in (
+        (mus, "MUSIQUE_TEXTE", ("tags", "lyrics", "seed", "bpm", "duration", "timesignature", "language", "keyscale", "generate_audio_codes")),
+        (mus, "MUSIQUE_LATENT", ("seconds",)), (mus, "MUSIQUE_SAMPLER", ("seed", "steps")), (mus, "MUSIQUE_SAUVEGARDE", ("filename_prefix",)),
+        (sfx, "SFX_TEXTE", ("text",)), (sfx, "SFX_LATENT", ("seconds",)), (sfx, "SFX_SAMPLER", ("seed", "steps")),
+        (sfx, "SFX_SAUVEGARDE", ("filename_prefix",)),
+    ):
+        nid = consts_a.get(const)
+        for entree in entrees:
+            check(nid in wf and entree in wf[nid]["inputs"], const + " = " + str(nid) + " a une entree « " + entree + " »")
 
     if echecs:
         print(str(len(echecs)) + " controle(s) en echec")

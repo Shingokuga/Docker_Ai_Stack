@@ -65,6 +65,9 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | unsloth/Qwen3.5-9B-GGUF | apache-2.0 / null | Qwen/Qwen3.5-9B (apache-2.0) | [repo](https://huggingface.co/unsloth/Qwen3.5-9B-GGUF) |
 | Comfy-Org/Qwen-Image-Edit_ComfyUI (qwen_image_edit_2511) | apache-2.0 | Qwen/Qwen-Image-Edit-2511 (apache-2.0) | [repo](https://huggingface.co/Qwen/Qwen-Image-Edit-2511) |
 | lightx2v/Qwen-Image-Edit-2511-Lightning | apache-2.0 / null | Qwen/Qwen-Image-Edit-2511 (apache-2.0) | [repo](https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning) |
+| Comfy-Org/ACE-Step-1.5 (DiT BF16, qwen_0.6b_ace15, qwen_4b_ace15, ace_1.5_vae) | apache-2.0 / null | ACE-Step 1.5 (apache-2.0) | [repo](https://huggingface.co/Comfy-Org/ACE-Step-1.5) |
+| sjoe1244/ACE-Step-v1.5-xl-turbo-nvfp4 | mit / null | ACE-Step 1.5 XL Turbo (apache-2.0) | [repo](https://huggingface.co/sjoe1244/ACE-Step-v1.5-xl-turbo-nvfp4) |
+| Comfy-Org/stable-audio-3 (stable_audio_3_medium, t5gemma_b_b_ul2) | other / stable-audio-community | Stability AI Community License : usage commercial gratuit sous 1 M$ de chiffre d'affaires annuel (inscription auprès de Stability AI pour un usage commercial), au-delà licence entreprise ; les sons générés appartiennent à l'utilisateur | [repo](https://huggingface.co/Comfy-Org/stable-audio-3) · [licence](https://huggingface.co/stabilityai/stable-audio-open-1.0/blob/main/LICENSE.md) |
 | XHToken/Spark-X2.6-4B-GGUF et XHToken/Spark-X2.6-4B-DSpark-GGUF (profil petite-carte, optionnel) | apache-2.0 / null | XHToken/Spark-X2.6-4B (apache-2.0) | [repo](https://huggingface.co/XHToken/Spark-X2.6-4B) |
 | LiquidAI/LFM3-VL-2B-GGUF (profil petite-carte, optionnel) | other / lfm1.0 (LFM Open License v1.0) | LiquidAI/LFM3-1.7B-Base | [repo](https://huggingface.co/LiquidAI/LFM3-VL-2B) |
 | Qwen/Qwen-Image-2.1 | other / qwen-research | aucun base_model déclaré | [repo](https://huggingface.co/Qwen/Qwen-Image-2.1) |

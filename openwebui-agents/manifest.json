@@ -139,6 +139,7 @@
         "studio_video",
         "searxng_search",
         "comfyui_images",
+        "comfyui_audio",
         "kokoro_voice",
         "whisper_transcription",
         "docling_documents",
@@ -515,6 +516,7 @@
       "knowledge": [],
       "tools": [
         "comfyui_images",
+        "comfyui_audio",
         "searxng_search",
         "docling_documents",
         [
@@ -588,6 +590,7 @@
       "knowledge": [],
       "tools": [
         "comfyui_images",
+        "comfyui_audio",
         "searxng_search",
         "docling_documents",
         [
@@ -664,6 +667,7 @@
       "knowledge": [],
       "tools": [
         "comfyui_images",
+        "comfyui_audio",
         "searxng_search",
         "docling_documents",
         [

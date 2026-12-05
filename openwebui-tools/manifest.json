@@ -1,5 +1,5 @@
 {
-  "_doc": "Un outil Open WebUI par service actif. requires = services compose qui doivent tourner. valves : 'env:VAR' = valeur du .env, 'tpl:...{VAR}...' = gabarit, sinon valeur litterale. smoke = appel de test sans effet de bord. acces: 'admin' = lisible par les seuls administrateurs (outil qui expose l'infrastructure, des secrets ou les donnees de tous les comptes : Docker, LiteLLM, S3 a cle racine, n8n, Qdrant, Langfuse...) ; Open WebUI le retire alors des agents pour les autres comptes. Sans acces : lisible par tous.",
+  "_doc": "Un outil Open WebUI par service actif. requires = services compose qui doivent tourner. valves : 'env:VAR' = valeur du .env, 'tpl:...{VAR}...' = gabarit, sinon valeur litterale. smoke = appel de test sans effet de bord. acces: 'admin' = lisible par les seuls administrateurs (outil qui expose l'infrastructure, des secrets ou les donnees de tous les comptes : Docker, LiteLLM, S3 a cle racine, n8n, Qdrant, Langfuse...) ; Open WebUI le retire alors des agents pour les autres comptes. Sans acces : lisible par tous. si_env : variable du .env (defaut true) ; false = outil non cree, et supprime s'il existe (ex. COMFYUI_AUDIO).",
   "tools": [
     {
       "id": "stack_health",
@@ -492,6 +492,33 @@
       },
       "smoke": {
         "method": "etat_comfyui",
+        "args": {}
+      },
+      "refresh": [
+        "MODERATION",
+        "MODERATION_CLE",
+        "MODERATION_URL"
+      ]
+    },
+    {
+      "id": "comfyui_audio",
+      "file": "comfyui_audio.py",
+      "name": "Generation de sons (ComfyUI)",
+      "description": "Genere de la musique (ACE-Step 1.5 XL Turbo, avec ou sans paroles) et des effets, ambiances ou nappes (Stable Audio 3), moderes, joints a la reponse.",
+      "requires": [
+        "comfyui"
+      ],
+      "si_env": "COMFYUI_AUDIO",
+      "valves": {
+        "BASE_URL": "http://comfyui:8188",
+        "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}",
+        "MODERATION": "True",
+        "MODERATION_URL": "http://litellm:4000/v1",
+        "MODERATION_CLE": "env:LITELLM_MASTER_KEY",
+        "MODERATION_MODELE": "chat"
+      },
+      "smoke": {
+        "method": "etat_sons",
         "args": {}
       },
       "refresh": [

@@ -268,6 +268,14 @@ def main():
         if ONLY and t["id"] not in ONLY:
             continue
         manquants = [s for s in t["requires"] if s not in active]
+        drapeau = t.get("si_env")
+        if drapeau and str(env.get(drapeau, "true")).strip().lower() == "false":
+            if t["id"] in ids_existants:
+                code, _ = api.call("DELETE", endpoint_for(t) + "/id/" + t["id"] + "/delete")
+                ignores.append((t["name"], drapeau + "=false : outil supprime" if code == 200 else drapeau + "=false : suppression refusee (" + str(code) + ")"))
+            else:
+                ignores.append((t["name"], drapeau + "=false"))
+            continue
         if manquants:
             ignores.append((t["name"], "service inactif : " + ", ".join(manquants)))
             continue

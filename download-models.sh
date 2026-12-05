@@ -88,6 +88,17 @@ EXPECTED_HASHES["qwen_image_edit_2511_int8_convrot.safetensors"]="11b5af5ac60182
 EXPECTED_HASHES["qwen_2.5_vl_7b_fp8_scaled.safetensors"]="cb5636d852a0ea6a9075ab1bef496c0db7aef13c02350571e388aea959c5c0b4"
 EXPECTED_HASHES["qwen_image_vae.safetensors"]="a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f"
 EXPECTED_HASHES["Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"]="22226e8d05d354bb356627d428809f5afd7819399b077238a2b70a82883a904f"
+# Audio (COMFYUI_AUDIO=true) : ACE-Step 1.5 XL Turbo (musique, Apache-2.0) et Stable Audio 3 (effets et nappes,
+# Stable Audio Community License). Le DiT ACE-Step existe en NVFP4 (3,1 Go, carte Blackwell, conversion
+# tierce sjoe1244, MIT) et en BF16 officiel (10 Go, toute carte) ; les workflows chargent le lien
+# « acestep_v1.5_xl_turbo.safetensors ».
+EXPECTED_HASHES["acestep_v1.5_xl_turbo_nvfp4.safetensors"]="e4a8b304367841ca3190c383005957d347f36110ff68749f4e26f803d0f43237"
+EXPECTED_HASHES["acestep_v1.5_xl_turbo_bf16.safetensors"]="86a1afb0a1f711f0e3304ff65d874df3ae6783db683dcf982513fb9b6d14ae71"
+EXPECTED_HASHES["qwen_0.6b_ace15.safetensors"]="fd4590c82153b8ddb67e15a2e7aaa8afa8b83a858c8a9b82a4831063156aa7a7"
+EXPECTED_HASHES["qwen_4b_ace15.safetensors"]="ffe5ffb855086c2ab55e467e9859fb01894781020a0376484dd19de166b79873"
+EXPECTED_HASHES["ace_1.5_vae.safetensors"]="6de92e3a862acd287e08b024ac90f0783a8635451b728721a33ff03565bcb2bb"
+EXPECTED_HASHES["stable_audio_3_medium.safetensors"]="48d9c65e290e7bcd5194e0633bfc2424a59ee9683f5c2d58762d997b7d8ce0b5"
+EXPECTED_HASHES["t5gemma_b_b_ul2.safetensors"]="1e1eba25be8872edb0d3c6335c6658fd6388e7b14b60da6e454e404cfcd8150e"
 # Pipeline « petite carte » (profil petite-carte, optionnel) : Spark-X2.6-4B + DSpark (Apache-2.0, XHToken)
 # et LFM3-VL-2B (LFM Open License v1.0 : usage commercial pour les entites < 10 M$ de CA annuel)
 EXPECTED_HASHES["Spark-X2.6-4B-Q4_K_M.gguf"]="91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9"
@@ -407,6 +418,50 @@ download_comfyui_models() {
         fi
     else
         info "Edition d'image desactivee (COMFYUI_IMAGE_EDIT=false dans .env) : modeles Qwen-Image-Edit-2511 non telecharges"
+    fi
+
+    # Audio : ACE-Step 1.5 XL Turbo (musique, avec ou sans paroles) + Stable Audio 3 (effets, nappes, one-shots).
+    # ~23 Go de plus en NVFP4 (~30 Go avec le DiT BF16), active par defaut (COMFYUI_AUDIO=false dans .env pour s'en passer).
+    # Workflows : comfyui/workflows/audio-ace-step-1-5-xl-turbo.json et audio-stable-audio-3.json.
+    local audio_flag
+    audio_flag=$(read_env "COMFYUI_AUDIO" "true")
+    if [ "${COMFYUI_AUDIO:-$audio_flag}" = "true" ]; then
+        info "Audio actif (COMFYUI_AUDIO=true) : ACE-Step 1.5 XL Turbo + Stable Audio 3..."
+        mkdir -p "${MODELS_DIR}/checkpoints"
+        # DiT ACE-Step : NVFP4 (3,1 Go, conversion tierce, carte Blackwell obligatoire) sur Blackwell,
+        # sinon le BF16 officiel (10 Go). Le workflow charge le lien « acestep_v1.5_xl_turbo.safetensors ».
+        local ace_file ace_url
+        if [ "$variant" = "nvfp4" ]; then
+            ace_file="acestep_v1.5_xl_turbo_nvfp4.safetensors"
+            ace_url="https://huggingface.co/sjoe1244/ACE-Step-v1.5-xl-turbo-nvfp4/resolve/main/${ace_file}"
+        else
+            ace_file="acestep_v1.5_xl_turbo_bf16.safetensors"
+            ace_url="https://huggingface.co/Comfy-Org/ACE-Step-1.5/resolve/main/split_files/diffusion_models/${ace_file}"
+        fi
+        # qwen_0.6b_ace15 : encodeur de texte (tags + paroles) ; qwen_4b_ace15 : planificateur (codes audio
+        # generes par le LLM, qualite superieure) ; t5gemma_b_b_ul2 : encodeur de texte de Stable Audio 3.
+        local audio_urls=(
+            "${ace_url}|diffusion_models/${ace_file}"
+            "https://huggingface.co/Comfy-Org/ACE-Step-1.5/resolve/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors|text_encoders/qwen_0.6b_ace15.safetensors"
+            "https://huggingface.co/Comfy-Org/ACE-Step-1.5/resolve/main/split_files/text_encoders/qwen_4b_ace15.safetensors|text_encoders/qwen_4b_ace15.safetensors"
+            "https://huggingface.co/Comfy-Org/ACE-Step-1.5/resolve/main/split_files/vae/ace_1.5_vae.safetensors|vae/ace_1.5_vae.safetensors"
+            "https://huggingface.co/Comfy-Org/stable-audio-3/resolve/main/checkpoints/stable_audio_3_medium.safetensors|checkpoints/stable_audio_3_medium.safetensors"
+            "https://huggingface.co/Comfy-Org/stable-audio-3/resolve/main/text_encoders/t5gemma_b_b_ul2.safetensors|text_encoders/t5gemma_b_b_ul2.safetensors"
+        )
+        local entree
+        for entree in "${audio_urls[@]}"; do
+            if download_file "${entree%%|*}" "${MODELS_DIR}/${entree##*|}" "Audio (${entree##*/})"; then
+                download_count=$((download_count + 1))
+            else
+                missing_count=$((missing_count + 1))
+            fi
+        done
+        if [ -f "${MODELS_DIR}/diffusion_models/${ace_file}" ]; then
+            ln -sfn "$ace_file" "${MODELS_DIR}/diffusion_models/acestep_v1.5_xl_turbo.safetensors"
+            ok "Modele audio actif : acestep_v1.5_xl_turbo.safetensors -> ${ace_file}"
+        fi
+    else
+        info "Audio desactive (COMFYUI_AUDIO=false) : modeles ACE-Step et Stable Audio 3 non telecharges"
     fi
 
     echo ""

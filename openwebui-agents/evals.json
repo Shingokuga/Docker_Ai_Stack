@@ -489,6 +489,37 @@
         "tu es \\*\\*l'assistant"
       ],
       "limite": 180
+    },
+    {
+      "id": "assistant-musique",
+      "agent": "orchestrateur-utilisateur",
+      "message": "Fais-moi une petite musique lo-fi calme de 20 secondes, sans voix.",
+      "appels": [
+        "generer_musique"
+      ],
+      "interdits": [
+        "generer_image",
+        "lancer_agent"
+      ],
+      "arguments": {
+        "generer_musique": {
+          "description": "lo"
+        }
+      },
+      "limite": 400
+    },
+    {
+      "id": "assistant-bruitage",
+      "agent": "orchestrateur-utilisateur",
+      "message": "Il me faut un bruitage de porte qui claque, 2 secondes.",
+      "appels": [
+        "generer_effet"
+      ],
+      "interdits": [
+        "generer_musique",
+        "generer_image"
+      ],
+      "limite": 300
     }
   ]
 }
