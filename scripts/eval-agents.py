@@ -87,12 +87,13 @@ def televerser(api, nom):
 
 
 # ------------------------------------------------------------------ rejouer une demande
-def dossier(api, nom):
+def dossier(api, nom, parent_id=None):
+    """Dossier de conversations d'Open WebUI (le cree au besoin), sous parent_id ou a la racine."""
     code, rep = api.call("GET", "/api/v1/folders/")
     for f in items(rep) if code == 200 else []:
-        if f.get("name") == nom and not f.get("parent_id"):
+        if f.get("name") == nom and (f.get("parent_id") or None) == parent_id:
             return f["id"]
-    code, rep = api.call("POST", "/api/v1/folders/", {"name": nom})
+    code, rep = api.call("POST", "/api/v1/folders/", {"name": nom, "parent_id": parent_id})
     return (rep or {}).get("id") if code == 200 else None
 
 
@@ -269,8 +270,10 @@ def main():
     code, rep = api.call("GET", "/api/models")
     modeles = {m["id"]: m for m in items(rep)} if code == 200 else {}
     debut = datetime.now()
-    dossier_id = dossier(api, "Evaluation des agents - " + debut.strftime("%d/%m/%Y %H:%M"))
-    info(str(len(choisis)) + " cas ; conversations rangees dans « Evaluation des agents - " + debut.strftime("%d/%m/%Y %H:%M") + " »")
+    # Un seul dossier « Evaluation des agents » dans la barre laterale, un sous-dossier par passage (AAAA-MM-JJ HH:MM)
+    racine_id = dossier(api, "Evaluation des agents")
+    dossier_id = dossier(api, debut.strftime("%Y-%m-%d %H:%M"), racine_id) if racine_id else None
+    info(str(len(choisis)) + " cas ; conversations rangees dans « Evaluation des agents / " + debut.strftime("%Y-%m-%d %H:%M") + " »")
 
     rapport, echecs, ignores = [], 0, 0
     for cas in choisis:
