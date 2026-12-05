@@ -11,7 +11,7 @@ from typing import Optional
 import httpx
 from pydantic import BaseModel, Field
 
-CATEGORIES = ("general", "news", "images", "videos", "science", "it", "files", "music", "social media", "map")
+CATEGORIES = ("general", "web", "news", "images", "videos", "science", "it", "files", "music", "social media", "map")
 PERIODES = ("", "day", "week", "month", "year")
 
 
@@ -34,7 +34,7 @@ class Tools:
     async def rechercher_web(
         self,
         requete: str,
-        categorie: str = "general",
+        categorie: str = "web",
         periode: str = "",
         nombre: int = 8,
         __user__: Optional[dict] = None,
@@ -45,7 +45,7 @@ class Tools:
         une documentation technique ou une verification dont la reponse n'est pas deja connue.
 
         :param requete: Les mots-cles de la recherche, de preference en une phrase courte et precise.
-        :param categorie: Type de recherche : general, news, images, videos, science, it (informatique), files, music, social media, map.
+        :param categorie: Type de recherche : web (le plus complet, tous moteurs), general, news, images, videos, science, it (informatique), files, music, social media, map.
         :param periode: Limite de date : day, week, month, year, ou vide pour ne pas limiter.
         :param nombre: Nombre de resultats souhaites (1 a 20).
         :return: Liste numerotee de resultats (titre, adresse, extrait) ou un message d'erreur explicite.
