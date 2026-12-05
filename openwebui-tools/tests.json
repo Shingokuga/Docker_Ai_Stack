@@ -1250,6 +1250,34 @@
    }
   },
   {
+   "id": "preflight-storyboard-lecture-trop-courte",
+   "outil": "video_preflight",
+   "fonction": "verifier_storyboard",
+   "args": {
+    "texte": "---\nformat: 1080x1920\nduration: 3s\n---\n## Frame 1 - Fin\n- duration: 3s\n- reads: \"Dix ans deja et toujours la meme flamme\" (0.3-1.6s)\n- sound: piano"
+   },
+   "attendu": {
+    "contient": [
+     "pour le lire",
+     "0,5 + 0,3 x mots"
+    ]
+   }
+  },
+  {
+   "id": "preflight-composition-placeholder-et-baseline",
+   "outil": "video_preflight",
+   "fonction": "verifier_composition_hyperframes",
+   "args": {
+    "html": "<div id=\"s1\" data-composition-id=\"s1\" data-duration=\"3\"><h1 id=\"t1\" class=\"clip\" data-start=\"0\" data-duration=\"3\">Hi</h1></div><script>const tl = gsap.timeline({paused:true});\ntl.fromTo(\"#t1\", {opacity:0},{opacity:1, duration:.5}, 0);\ntl.fromTo(\"#t1\", {opacity:1},{opacity:0, duration:.5}, 2);\n/*SCRIPT*/\nwindow.__timelines[\"s1\"] = tl;</script>"
+   },
+   "attendu": {
+    "contient": [
+     "Placeholder",
+     "immediateRender: false"
+    ]
+   }
+  },
+  {
    "id": "vision-chercher",
    "outil": "vision_images",
    "fonction": "chercher_fichiers",

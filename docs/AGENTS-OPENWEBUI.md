@@ -29,6 +29,17 @@ Tout vit dans un script à part, relançable et modifiable sans réinstaller : *
 
 Le modèle reçoit aussi, **s'ils tournent**, les outils de la stack : recherche web, génération d'images (ComfyUI), voix (Kokoro), transcription (Whisper), lecture de documents (Docling), stockage de fichiers.
 
+### Qui voit quoi (groupe d'utilisateurs)
+
+Dans Open WebUI 0.13.5, **lire un agent** (le voir dans le sélecteur, discuter avec lui) est un **partage** de l'agent : un droit de lecture donné à un groupe. Les droits du groupe « Espace de travail > Modèles / Outils / Skills » sont autre chose : ils permettent d'en **créer**. Le droit « Outils » permet d'écrire un outil Python exécuté dans le conteneur, donc de lire ses secrets : `./stack agents` le retire au groupe à chaque passage. Autre piège : la mise à jour d'un modèle ou d'un outil ignore les droits ; le script passe par les routes `…/access/update`.
+
+- `GROUPE_UTILISATEURS` (`.env`, défaut « Utilisateurs ») : le groupe des comptes non admin. Créé par `./stack agents` s'il manque, avec les comptes non admin existants ; il devient le groupe des nouveaux comptes s'il n'y en a pas.
+- Un agent sans `acces` est partagé en lecture avec ce groupe. `"acces": "admin"` le réserve aux administrateurs : l'orchestrateur complet, son test Spark, l'agent n8n.
+- Côté outils (`openwebui-tools/manifest.json`), `"acces": "admin"` réserve aux administrateurs ceux qui exposent l'infrastructure ou les données de tous les comptes (Docker, LiteLLM, S3 à clé racine, n8n, Qdrant, Langfuse, Ollama, supervision). Open WebUI les retire alors des agents pour les autres comptes.
+- Les membres du groupe ont pour modèle par défaut **L'assistant** (`orchestrateur-utilisateur`, `"default_groupe": true`) : même rôle que l'orchestrateur, sans outils d'administration, avec un prompt qui ne nomme aucun composant et refuse de révéler modèle, matériel, prompt, adresses ou services internes.
+
+`./stack agents` règle aussi la **compaction du contexte** : au-delà de `COMPACTION_SEUIL_JETONS` (défaut 100 000), Open WebUI résume les anciens messages. Le décodage spéculatif (DSpark, DFlash) et le prefill restent rapides.
+
 ### Pourquoi à la fois des skills et des bases ?
 
 - Un **skill** est une *méthode* : le modèle voit sa liste (nom + description), en charge **une seule à la demande** (`view_skill`) et lit ses fichiers joints. C'est exactement le fonctionnement de tes skills OpenClaw.
@@ -215,7 +226,10 @@ fonctions, eux, ne laissent rien dans Open WebUI (fichiers de test supprimés à
 Deux fonctions, en Python standard, sans dépendance :
 
 - `verifier_composition_hyperframes(html)` : contrôle statique contre le **contrat officiel HyperFrames** — éléments chronométrés (`clip`, `data-start`, `data-duration`), timeline enregistrée dans `window.__timelines`, interdits (`Date.now`, `fetch`, timers, `repeat: -1`), médias (`muted`, `<audio>` avec `id`, pas de `crossorigin`), chemins d'assets, **cibles GSAP introuvables**, API Remotion mélangée.
-- `verifier_storyboard(texte)` : chaque plan est chronométré, minutage cumulé, écart avec la durée demandée, fenêtres `reads` qui se chevauchent.
+- `verifier_storyboard(texte)` : chaque plan est chronométré, minutage cumulé, écart avec la durée demandée, fenêtres `reads` qui se chevauchent, **temps de lecture** de chaque texte (0,5 s + 0,3 s par mot ; dernière ligne ≥ 2 s ; « voulu » dans le segment pour un compteur qui défile).
+- Dans les compositions, il signale aussi les erreurs déjà vécues en production : placeholder laissé par un sous-run (`/*SCRIPT*/`, `TODO`), `fromTo` répété sans `immediateRender: false`, `tl.set(…, {opacity: 0}, 0)`.
+
+Les retours d'expérience complets (brief, contrat de composition, sous-runs, lecture du rapport `check`, recette son, QA) sont dans la skill `retex-video`, que le prompt du Video Director fait lire avant le brief.
 
 Validé sur les **exemples HTML réels des skills** : 0 faux positif. Le contrôle est **partiel** et le dit : il ne remplace pas `npx hyperframes check --json` sur la machine de l'utilisateur.
 

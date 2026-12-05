@@ -1,5 +1,5 @@
 {
-  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script).",
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script). acces : 'admin' = agent lisible par les seuls administrateurs ; sans acces, il est partage en lecture avec le groupe des comptes non admin (GROUPE_UTILISATEURS du .env, defaut « Utilisateurs », cree par ./stack agents). default_groupe : true = modele par defaut des membres de ce groupe.",
   "knowledge": [
     {
       "id": "video-remotion",
@@ -282,7 +282,8 @@
           ],
           "content": "Chaque fin de mois je veux recevoir par e-mail les factures impayées de mon outil de facturation. Construis le workflow et explique ce qu'il faut configurer côté identifiants."
         }
-      ]
+      ],
+      "acces": "admin"
     },
     {
       "id": "compte-rendu-reunion",
@@ -566,7 +567,78 @@
         "commercial",
         "marketing",
         "juridique"
-      ]
+      ],
+      "acces": "admin"
+    },
+    {
+      "id": "orchestrateur-utilisateur",
+      "name": "L'assistant",
+      "dir": "orchestrateur",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "owner",
+        "clients"
+      ],
+      "prompt": "prompt-utilisateur.md",
+      "skills": "all",
+      "outil_skills": false,
+      "knowledge": [],
+      "tools": [
+        "comfyui_images",
+        "searxng_search",
+        "docling_documents",
+        [
+          "whisper_diarization",
+          "whisper_transcription"
+        ],
+        "kokoro_voice",
+        "fileshed",
+        "documents_office",
+        "vision_images",
+        "server:mcp:obscura",
+        "lancer_agent",
+        "sub_agent"
+      ],
+      "tags": [
+        "orchestrateur",
+        "utilisateurs"
+      ],
+      "description": "Point d'entrée des utilisateurs : image, recherche web, lecture de document, transcription, voix, fichiers, documents Office ; oriente vers l'agent spécialisé pour un vrai chantier. Sans outil d'administration, et sans détails techniques sur l'installation.",
+      "suggestions": [
+        {
+          "title": [
+            "Image",
+            "en une phrase"
+          ],
+          "content": "Crée-moi une image d'un chat zébré qui vole au-dessus d'un olivier."
+        },
+        {
+          "title": [
+            "Que sais-tu faire ?",
+            "et quel agent pour quoi"
+          ],
+          "content": "Que sais-tu faire, et vers quel agent dois-je aller pour un travail plus poussé ?"
+        },
+        {
+          "title": [
+            "Un document Word",
+            "à partir de mes notes"
+          ],
+          "content": "Transforme ces notes en un document Word propre : "
+        }
+      ],
+      "subagents": [
+        "video-director",
+        "directeur-artistique",
+        "compte-rendu-reunion",
+        "commercial",
+        "marketing",
+        "juridique"
+      ],
+      "default_groupe": true
     },
     {
       "id": "orchestrateur-spark",
@@ -645,7 +717,8 @@
         "commercial",
         "marketing",
         "juridique"
-      ]
+      ],
+      "acces": "admin"
     }
   ]
 }

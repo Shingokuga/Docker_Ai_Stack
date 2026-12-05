@@ -5,7 +5,10 @@ Enchaine apres install.sh (et relancable : ./stack outils). Idempotent :
 - un outil existant est mis a jour (le code suit le depot) ;
 - les valves deja renseignees par l'administrateur ne sont PAS ecrasees (seules les valves vides
   sont remplies depuis .env) ; les valves listees dans "refresh" sont toujours recalculees ;
-- les outils sont partages en lecture avec tous les utilisateurs ; ils sont rattaches aux agents par
+- les outils sont partages en lecture avec tous les utilisateurs, sauf ceux marques « acces: admin » dans le
+  manifeste (Docker, LiteLLM, S3, n8n... : ils exposent l'infrastructure ou des donnees de tous les comptes),
+  lisibles par les seuls administrateurs (Open WebUI les retire alors des agents pour les autres comptes) ;
+  les droits passent par /tools/id/<id>/access/update (la mise a jour d'un outil ignore access_grants) ; ils sont rattaches aux agents par
   create-webui-agents.py (et retires du modele principal, qui n'a pas de prompt d'orchestration) ;
 - les fonctions (filtres, actions) sont activees et rendues globales.
 
@@ -271,10 +274,11 @@ def main():
         with open(os.path.join(TOOLS_DIR, t["file"]), encoding="utf-8") as f:
             source = f.read()
         ep = endpoint_for(t)
+        droits = [] if t.get("acces") == "admin" else [{"principal_type": "user", "principal_id": "*", "permission": "read"}]
         corps = {
             "id": t["id"], "name": t["name"], "content": source,
             "meta": {"description": t["description"]},
-            "access_grants": [{"principal_type": "user", "principal_id": "*", "permission": "read"}],
+            "access_grants": droits,
         }
         if t["id"] in ids_existants:
             code, rep = api.call("POST", ep + "/id/" + t["id"] + "/update", corps)
@@ -285,6 +289,12 @@ def main():
         if code != 200 or not isinstance(rep, dict) or "id" not in rep:
             problemes.append((t["name"], "creation refusee (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:200]))
             continue
+        if ep == "/api/v1/tools":
+            code, rep_d = api.call("POST", ep + "/id/" + t["id"] + "/access/update", {"access_grants": droits})
+            if code != 200:
+                problemes.append((t["name"], "droits non poses (" + str(code) + ") : " + str((rep_d or {}).get("detail", rep_d))[:160]))
+            elif not droits:
+                info("« " + t["name"] + " » : administrateurs seulement")
 
         # valves : on ne remplit que les valves vides, sauf celles marquees "refresh"
         code, actuelles = api.call("GET", ep + "/id/" + t["id"] + "/valves")

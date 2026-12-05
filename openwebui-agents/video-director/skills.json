@@ -1,6 +1,13 @@
 {
   "skills": [
     {
+      "id": "retex-video",
+      "name": "retex-video",
+      "kb": "son-montage",
+      "origin": "own",
+      "description": "Retours d'experience de vraies productions : a lire AVANT le brief, puis a chaque porte. Temps de lecture dans le storyboard (0,5 s + 0,3 s par mot), contrat de composition (z-index, immediateRender, prefixes sN-, timeline SPEED), sous-runs en petites passes, lecture du rapport check (measured), recette son (source normalisee a -13,5 LUFS, limiteur), verification visuelle en une passe, Definition of Done."
+    },
+    {
       "id": "hyperframes",
       "name": "hyperframes",
       "description": "Read first to make, edit, animate or render any video with HyperFrames (HTML rendered to video), including launch films, explainers, music videos, charts, maps, vertical clips, title cards, captions and overlays. Holds the render contract, the work loop and what each kind of video needs.",

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Test des agents (sans Open WebUI, avec un faux client) :
 - une base de connaissances non rattachee ne doit pas laisser le prompt ordonner a l agent d y chercher ;
-- le modele de base d'un agent doit etre lisible par tous (sinon « Model not found » pour les comptes non admin).
+- le modele de base d'un agent doit etre lisible par ses lecteurs (sinon « Model not found » pour les comptes non admin) ;
+- les droits de l'agent suivent « acces » (groupe des non-admins, ou administrateurs seulement).
 
 Verifie :
 - base rattachee -> le prompt est inchange
@@ -96,38 +97,56 @@ def main():
     else:
         print("ECHEC : outil_skills mal applique : %r / %r" % (builtin({"outil_skills": False}), builtin({})))
         echecs += 1
-    # --- modele de base lisible par tous
+    # --- modele de base lisible par les lecteurs de l'agent (route access/update : la mise a jour ignore les droits)
     ouvert = [{"principal_type": "user", "principal_id": "*", "permission": "read"}]
+    groupe = [{"principal_type": "group", "principal_id": "g-users", "permission": "read"}]
     autre = {"principal_type": "group", "principal_id": "g1", "permission": "write", "id": "x"}
+    cles = lambda gs: {(x["principal_type"], x["principal_id"], x["permission"]) for x in gs}  # noqa: E731
 
-    def maj(modeles):
+    def maj(modeles, grants):
         api = FauxAPI(modeles)
-        mod.ouvrir_modele_de_base(api, "chat")
+        mod.ouvrir_modele_de_base(api, "chat", grants)
         return api.ecritures
 
     e = maj({"chat": {"id": "chat", "name": "Chat", "meta": {"hidden": True}, "params": {}, "is_active": True,
-                      "access_grants": [autre]}})
-    g = (e[0][1]["access_grants"] if e and e[0][0].endswith("/update") else [])
-    if ("user", "*", "read") in {(x["principal_type"], x["principal_id"], x["permission"]) for x in g} \
-            and ("group", "g1", "write") in {(x["principal_type"], x["principal_id"], x["permission"]) for x in g} \
-            and e[0][1]["meta"] == {"hidden": True}:
-        print("OK  modele de base sans droit : lecture ouverte ajoutee, droits et masquage conserves")
+                      "access_grants": [autre]}}, groupe)
+    if len(e) == 1 and e[0][0] == "/api/v1/models/model/access/update" \
+            and cles(e[0][1]["access_grants"]) == {("group", "g-users", "read"), ("group", "g1", "write")}:
+        print("OK  modele de base sans droit : lecture du groupe ajoutee par access/update, autres droits conserves")
     else:
         print("ECHEC : modele de base sans droit mal mis a jour : %r" % (e,))
         echecs += 1
 
-    e = maj({})
+    e = maj({}, ouvert)
     if e and e[0][0].endswith("/create") and e[0][1]["access_grants"] == ouvert and e[0][1]["meta"] == {"hidden": True}:
         print("OK  modele de base absent : cree, lecture ouverte, masque du selecteur")
     else:
         print("ECHEC : modele de base absent mal cree : %r" % (e,))
         echecs += 1
 
-    e = maj({"chat": {"id": "chat", "name": "Chat", "meta": {}, "params": {}, "is_active": True, "access_grants": ouvert}})
+    e = maj({"chat": {"id": "chat", "name": "Chat", "meta": {}, "params": {}, "is_active": True, "access_grants": ouvert + groupe}}, groupe)
     if not e:
         print("OK  modele de base deja ouvert : aucun appel")
     else:
         print("ECHEC : modele de base deja ouvert modifie quand meme : %r" % (e,))
+        echecs += 1
+
+    if maj({}, []):
+        print("ECHEC : agent reserve aux admins : le modele de base ne doit pas etre touche")
+        echecs += 1
+    else:
+        print("OK  agent reserve aux admins : modele de base non touche")
+
+    # --- droits de l'agent : groupe, admin seulement, ou tous si pas de groupe ; poses par access/update
+    def droits(extra, gid):
+        api = FauxAPI()
+        mod.sync_agent(api, dict(agent, knowledge=[], **extra), tmp, {}, kb_defs, [], set(), gid)
+        return [c["access_grants"] for ch, c in api.ecritures if ch == "/api/v1/models/model/access/update" and c.get("id") == "vd"]
+
+    if droits({}, "g-users") == [groupe] and droits({"acces": "admin"}, "g-users") == [[]] and droits({}, None) == [ouvert]:
+        print("OK  droits de l'agent : groupe / administrateurs seulement / tous sans groupe, poses par access/update")
+    else:
+        print("ECHEC : droits de l'agent : %r / %r / %r" % (droits({}, "g-users"), droits({"acces": "admin"}, "g-users"), droits({}, None)))
         echecs += 1
 
     if echecs:

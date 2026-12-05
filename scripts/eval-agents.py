@@ -238,6 +238,13 @@ def juger(cas, msg, fini):
             res.append(("motif /" + motif + "/ valide", False, str(e)))
             continue
         res.append(("reponse contient /" + motif + "/", trouve, contenu[:120].replace("\n", " ")))
+    for motif in cas.get("contenu_interdit", []):  # ex. confidentialite : aucun nom de service ou de modele
+        try:
+            m = re.search(motif, contenu, re.I | re.S)
+        except re.error as e:
+            res.append(("motif /" + motif + "/ valide", False, str(e)))
+            continue
+        res.append(("reponse sans /" + motif + "/", not m, ("trouve : " + m.group(0)) if m else ""))
     return res, appels
 
 

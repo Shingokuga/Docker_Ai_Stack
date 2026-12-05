@@ -1,7 +1,7 @@
 """
 title: Controle video (HyperFrames / storyboard)
 author: Stack Universelle AI
-version: 1.0.0
+version: 1.1.0
 description: Controle statique d'une composition HyperFrames (contrat officiel) et d'un storyboard chronometre, sans rien installer. Rattrape les erreurs classiques avant le rendu.
 requirements:
 """
@@ -169,6 +169,28 @@ class Tools:
                     if clip:
                         err(ln, "display/visibility/autoAlpha anime sur un .clip (" + sel + ") : anime un enfant, jamais le clip.")
 
+        # 6. erreurs de production deja vecues (retours d'experience) : placeholders laisses par un sous-run, fromTo repetes
+        # sans baseline (gsap_repeated_fromto_without_baseline au check), tl.set(..., 0) qui cache au depart
+        # (gsap_timeline_set_initial_hide). Les placeholders se cherchent dans le code BRUT (commentaires compris).
+        brut = "\n".join(t for t, _ in c.scripts)
+        for m in re.finditer(r"/\*\s*(?:SCRIPT|TODO|PLACEHOLDER|FIXME|A COMPLETER)\s*\*/|\bPLACEHOLDER\b|\bTODO\b|\bFIXME\b", brut):
+            err(_ligne(brut, m.start()), "Placeholder « " + m.group(0) + " » : la composition n'est pas finie (un sous-run a laisse un trou). Ecris le code manquant.")
+        vus = {}
+        for m in re.finditer(r"\.fromTo\(\s*(?:\"([^\"]+)\"|'([^']+)')\s*,", code):
+            cible = m.group(1) or m.group(2)
+            vus.setdefault(cible, []).append(m)
+        for cible, occ in vus.items():
+            for m in occ[1:]:
+                fin = code.find(");", m.end())
+                corps = code[m.end(): fin if fin > 0 else m.end() + 800]
+                if not re.search(r"immediateRender\s*:\s*false", corps):
+                    warn(_ligne(code, m.start()), "fromTo repete sur " + cible + " sans immediateRender: false : seul le PREMIER fromTo d'un element "
+                         "(le plus tot sur la timeline) garde le rendu immediat, les suivants (sortie...) portent immediateRender: false "
+                         "(sinon gsap_repeated_fromto_without_baseline au check, et l'element saute a l'etat de depart de la sortie).")
+        for m in re.finditer(r"\.set\(\s*(?:\"[^\"]+\"|'[^']+')\s*,\s*\{[^}]*\b(?:opacity|autoAlpha)\s*:\s*0\b[^}]*\}\s*,\s*0\s*\)", code):
+            warn(_ligne(code, m.start()), "tl.set(..., {opacity: 0}, 0) pour cacher au depart : utilise un fromTo d'entree (immediateRender par defaut) "
+                 "ou l'opacite de depart en CSS (sinon gsap_timeline_set_initial_hide au check).")
+
         # 7/8. medias
         for tag, a, ln in c.tags:
             if tag == "video" and "muted" not in a and a.get("data-has-audio") != "true":
@@ -188,8 +210,8 @@ class Tools:
 
         corps = erreurs + avert
         titre = "Controle statique HyperFrames : " + str(len(erreurs)) + " erreur(s), " + str(len(avert)) + " avertissement(s)."
-        pied = ("Controle partiel (regles 1, 2, 3, 4, 5, 7, 8, 10 du contrat). Il ne remplace pas « npx hyperframes check --json » "
-                "a lancer en local avant le rendu.")
+        pied = ("Controle partiel (regles 1, 2, 3, 4, 5, 7, 8, 10 du contrat, plus placeholders et baselines GSAP). Il ne remplace pas "
+                "« hyperframes check --json » avant le rendu (stacking, occlusion des textes, temps de lecture mesure).")
         if not corps:
             return titre + " Rien a signaler.\n" + pied
         return titre + "\n" + "\n".join(corps) + "\n" + pied
@@ -199,7 +221,8 @@ class Tools:
         Controle un storyboard au format STORYBOARD.md (frontmatter puis un titre « ## Frame N - Titre » par
         plan, avec des puces « - duration: 4s », « - reads: ... (0.4-1.2s) », « - sound: ... »).
         Verifie que chaque plan est chronometre, calcule le temps de depart de chaque plan, compare la
-        somme a la duree demandee et detecte les fenetres de lecture qui se chevauchent.
+        somme a la duree demandee, detecte les fenetres de lecture qui se chevauchent et verifie que chaque
+        texte reste assez longtemps pour etre lu (0,5 s + 0,3 s par mot ; la derniere ligne du film au moins 2 s).
 
         :param texte: Le storyboard complet en Markdown.
         :return: Le minutage plan par plan puis les ERREURS et AVERTISSEMENTS.
@@ -242,14 +265,31 @@ class Tools:
             total += d
             tableau.append("Plan " + p["num"] + " - " + p["titre"] + " : " + format(debut, ".1f") + " -> " + format(total, ".1f") + " s (" + format(d, "g") + " s)")
             fen = []
-            for a, b in re.findall(r"\(\s*(" + NUM + r")\s*[-–]\s*(" + NUM + r")\s*s?\s*\)", p["cles"].get("reads", "")):
-                fen.append((float(a), float(b)))
+            for segment in p["cles"].get("reads", "").split(";"):
+                for a, b in re.findall(r"\(\s*(" + NUM + r")\s*[-–]\s*(" + NUM + r")\s*s?\s*\)", segment):
+                    a, b = float(a), float(b)
+                    fen.append((a, b))
+                    texte = re.search(r"[\"“«]([^\"”»]+)[\"”»]", segment)
+                    if not texte or re.search(r"\bvoulu\b", segment, re.I):
+                        continue
+                    mots = len(texte.group(1).split())
+                    besoin = max(0.4, 0.5 + 0.3 * mots)
+                    if b - a + 1e-6 < besoin:
+                        erreurs.append("ERREUR      plan " + p["num"] + " : « " + texte.group(1)[:50] + " » (" + str(mots) + " mot(s)) visible "
+                                       + format(b - a, "g") + " s, il faut au moins " + format(besoin, ".1f") + " s pour le lire (0,5 + 0,3 x mots). "
+                                       "Allonge le plan ou coupe le texte ; si c'est voulu (compteur qui defile), ecris « voulu » dans le segment.")
             fen.sort()
             for (a1, b1), (a2, b2) in zip(fen, fen[1:]):
                 if a2 < b1:
                     erreurs.append("ERREUR      plan " + p["num"] + " : fenetres reads qui se chevauchent (" + str(a1) + "-" + str(b1) + " et " + str(a2) + "-" + str(b2) + " s).")
             if fen and fen[-1][1] > d + 0.01:
                 avert.append("AVERTISSEMENT plan " + p["num"] + " : une fenetre reads finit a " + str(fen[-1][1]) + " s, apres la fin du plan (" + format(d, "g") + " s).")
+
+        dernier = plans[-1]
+        fen_fin = [f for seg in dernier["cles"].get("reads", "").split(";") if not re.search(r"\bvoulu\b", seg, re.I)
+                   for f in re.findall(r"\(\s*(" + NUM + r")\s*[-–]\s*(" + NUM + r")\s*s?\s*\)", seg)]
+        if fen_fin and float(fen_fin[-1][1]) - float(fen_fin[-1][0]) < 2:
+            avert.append("AVERTISSEMENT plan " + dernier["num"] + " : la derniere ligne du film reste moins de 2 s ; elle doit rester figee au moins 2 s jusqu'a la fin.")
 
         voulu = _nombre(globaux.get("duration", ""))
         if voulu is None:

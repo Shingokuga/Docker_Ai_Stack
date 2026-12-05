@@ -212,3 +212,121 @@ def connect(env=None):
         err("Connexion a Open WebUI impossible (" + str(e) + "). Verifie WEBUI_ADMIN_EMAIL / WEBUI_ADMIN_PASSWORD.")
         raise SystemExit(1)
     return WebUI(base, token), active
+
+
+# ------------------------------------------------------------------ groupe d'utilisateurs et droits de lecture
+# Dans Open WebUI 0.13.5, LIRE un modele (le voir dans le selecteur, discuter avec) est un PARTAGE du modele
+# (access_grants : principal user/group + permission read). Les droits du groupe « Espace de travail > Modeles /
+# Outils / Skills » sont autre chose : ils permettent d'en CREER. Le droit « Outils » permet d'ecrire un outil
+# Python execute dans le conteneur open-webui, donc de lire ses variables (cle LiteLLM, mot de passe Postgres) :
+# il reste reserve aux administrateurs. Autre piege : /models/model/update et /tools/id/<id>/update ignorent
+# access_grants ; seules les routes .../access/update les remplacent.
+GROUPE_DEFAUT = "Utilisateurs"
+ESPACE_DE_TRAVAIL_FERME = {
+    "models": False, "knowledge": False, "prompts": False, "tools": False, "skills": False,
+    "models_import": False, "models_export": False, "models_hidden": False, "prompts_import": False,
+    "prompts_export": False, "tools_import": False, "tools_export": False, "skills_import": False, "skills_export": False,
+}
+
+
+def grant_groupe(gid):
+    return [{"principal_type": "group", "principal_id": gid, "permission": "read"}]
+
+
+def assurer_groupe(api, env, modeles_par_defaut=None):
+    """Groupe des comptes non administrateurs (GROUPE_UTILISATEURS du .env, defaut « Utilisateurs »).
+    Cree s'il manque, avec les comptes non admin deja la (pour qu'aucun ne perde ses agents) ; devient le groupe
+    des nouveaux comptes s'il n'y en a pas. A chaque passage : droits d'espace de travail retires, modele par defaut
+    du groupe. Retourne son id, ou None (les agents restent alors ouverts a tous, avec un avertissement)."""
+    nom = (env.get("GROUPE_UTILISATEURS") or GROUPE_DEFAUT).strip()
+    code, rep = api.call("GET", "/api/v1/groups/")
+    if code != 200:
+        err("Groupes illisibles (" + str(code) + ") : agents laisses ouverts a tous les comptes")
+        return None
+    groupe = next((g for g in items(rep) if (g.get("name") or "").strip() == nom), None)
+    cree = False
+    if not groupe:
+        code, groupe = api.call("POST", "/api/v1/groups/create", {"name": nom, "description": "Comptes non administrateurs : agents de l'instance, sans outils d'administration.",
+                                                                    "permissions": {"workspace": dict(ESPACE_DE_TRAVAIL_FERME)}})
+        if code != 200 or not isinstance(groupe, dict) or not groupe.get("id"):
+            err("Groupe « " + nom + " » non cree (" + str(code) + ") : " + str((groupe or {}).get("detail", groupe))[:160])
+            return None
+        cree = True
+        code, rep = api.call("GET", "/api/v1/users/?page=1")
+        non_admins = [u["id"] for u in items(rep) if u.get("role") in ("user", "pending")] if code == 200 else []
+        if not non_admins and isinstance(rep, dict):
+            non_admins = [u["id"] for u in (rep.get("users") or []) if u.get("role") in ("user", "pending")]
+        if non_admins:
+            api.call("POST", "/api/v1/groups/id/" + groupe["id"] + "/users/add", {"user_ids": non_admins})
+        ok("Groupe « " + nom + " » cree (" + str(len(non_admins)) + " compte(s) non admin ajoute(s))")
+    gid = groupe["id"]
+
+    perms = dict(groupe.get("permissions") or {})
+    workspace = dict(perms.get("workspace") or {})
+    ouverts = sorted(k for k, v in workspace.items() if v and k in ESPACE_DE_TRAVAIL_FERME)
+    perms["workspace"] = {**workspace, **ESPACE_DE_TRAVAIL_FERME}
+    data = dict(groupe.get("data") or {})
+    config = dict(data.get("config") or {})
+    if modeles_par_defaut:
+        config["default_models"] = list(modeles_par_defaut)
+    data["config"] = config
+    if ouverts or data != (groupe.get("data") or {}):
+        corps = {"name": groupe["name"], "description": groupe.get("description") or "", "permissions": perms, "data": data}
+        if groupe.get("parent_group_id"):
+            corps["parent_group_id"] = groupe["parent_group_id"]
+        code, rep = api.call("POST", "/api/v1/groups/id/" + gid + "/update", corps)
+        if code != 200:
+            err("Groupe « " + nom + " » non mis a jour (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+        else:
+            if ouverts:
+                ok("Groupe « " + nom + " » : droits d'espace de travail retires (" + ", ".join(ouverts) + ")")
+            if modeles_par_defaut:
+                ok("Groupe « " + nom + " » : modele par defaut " + ", ".join(modeles_par_defaut))
+
+    code, conf = api.call("GET", "/api/v1/auths/admin/config")
+    if code == 200 and isinstance(conf, dict) and not conf.get("DEFAULT_GROUP_ID"):
+        code, _ = api.call("POST", "/api/v1/auths/admin/config", dict(conf, DEFAULT_GROUP_ID=gid))
+        if code == 200:
+            ok("Groupe « " + nom + " » : groupe des nouveaux comptes")
+    elif not cree and isinstance(conf, dict) and conf.get("DEFAULT_GROUP_ID") not in (None, "", gid):
+        info("Les nouveaux comptes vont dans un autre groupe que « " + nom + " » (Reglages admin > General) : ils ne verront aucun agent.")
+    return gid
+
+
+def poser_droits(api, ressource, rid, grants, nom=""):
+    """Remplace les droits de lecture d'un modele ou d'un outil (les routes de mise a jour les ignorent).
+    ressource : 'model' ou 'tool'. grants = [] : administrateurs seulement."""
+    if ressource == "model":
+        code, rep = api.call("POST", "/api/v1/models/model/access/update", {"id": rid, "access_grants": grants})
+    else:
+        code, rep = api.call("POST", "/api/v1/tools/id/" + rid + "/access/update", {"access_grants": grants})
+    if code != 200:
+        err("Droits de « " + (nom or rid) + " » non poses (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+        return False
+    return True
+
+
+def regler_compaction(api, env):
+    """Compaction du contexte (Reglages admin > Discussions) : au-dela de COMPACTION_SEUIL_JETONS (defaut 100 000), Open
+    WebUI resume les anciens messages de la conversation. Un contexte court garde le decodage speculatif efficace
+    (DSpark, DFlash) et le prefill rapide. Le plafond (token_cap) borne les reglages par modele : il doit rester >= seuil."""
+    try:
+        seuil = int(env.get("COMPACTION_SEUIL_JETONS") or 100000)
+    except ValueError:
+        seuil = 100000
+    code, conf = api.call("GET", "/api/v1/chats/config")
+    if code != 200 or not isinstance(conf, dict):
+        err("Compaction non reglee : configuration des discussions illisible (" + str(code) + ")")
+        return False
+    if conf.get("ENABLE_CONTEXT_COMPACTION") and conf.get("CONTEXT_COMPACTION_TOKEN_THRESHOLD") == seuil \
+            and (conf.get("CONTEXT_COMPACTION_TOKEN_CAP") or 0) >= seuil:
+        return True
+    corps = {k: v for k, v in conf.items() if not k.startswith("DEFAULT_") and k != "TOOL_SEARCH_EMBEDDING_MODEL"}
+    corps.update(ENABLE_CONTEXT_COMPACTION=True, CONTEXT_COMPACTION_TOKEN_THRESHOLD=seuil,
+                 CONTEXT_COMPACTION_TOKEN_CAP=max(seuil, conf.get("CONTEXT_COMPACTION_TOKEN_CAP") or 0))
+    code, rep = api.call("POST", "/api/v1/chats/config", corps)
+    if code != 200:
+        err("Compaction non reglee (" + str(code) + ") : " + str((rep or {}).get("detail", rep))[:160])
+        return False
+    ok("Compaction du contexte : au-dela de " + format(seuil, ",").replace(",", " ") + " jetons")
+    return True
