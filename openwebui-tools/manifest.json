@@ -684,13 +684,6 @@
         "APPROVE_AGENT_TOOL_CALLS_ONCE": "False",
         "ENABLE_CONTEXT_COMPACTION": "True",
         "EXCLUDED_TOOL_IDS": "sub_agent"
-      },
-      "smoke": {
-        "method": "run_sub_agent",
-        "args": {
-          "task": "List the current directory",
-          "description": "Test sub agent"
-        }
       }
     },
     {

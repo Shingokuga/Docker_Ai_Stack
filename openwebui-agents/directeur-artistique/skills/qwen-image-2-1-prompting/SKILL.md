@@ -1,3 +1,5 @@
+> **Portée** : ces règles valent pour les workflows Qwen (`modifier_image`, repli `image-qwen-2-1.json`). Le générateur d'images par défaut est MiniMax H3 Image : voir la skill `minimax-h3-image-prompting` (anglais, pas de chinois).
+
 ## Language: Chinese (mandarin simplified)
 
 Qwen-Image 2.1 is built by Alibaba and the CLIP text encoder is `qwen3vl_8b_bf16` (Qwen3-VL, natively Chinese). Prompts written in Chinese produce dramatically better results than English:

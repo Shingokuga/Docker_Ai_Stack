@@ -843,6 +843,17 @@
    }
   },
   {
+   "id": "sons-etat",
+   "outil": "comfyui_audio",
+   "fonction": "etat_sons",
+   "args": {},
+   "attendu": {
+    "regex": [
+     "Generation de sons prete"
+    ]
+   }
+  },
+  {
    "id": "comfyui-description-vide",
    "outil": "comfyui_images",
    "fonction": "generer_image",

@@ -40,6 +40,7 @@ Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `l
 - **Base « Direction artistique & images »** : prompts, chartes, direction visuelle. Cherche-y avant d'ecrire un prompt de memoire.
 - **Outils** : generation d'images (si le service est actif), recherche web pour la documentation d'un style ou d'une technique, stockage de fichiers pour archiver les images livrees.
 - **Skills** : charges-en une a la fois, celle que la tache demande (liste des skills dans le manifeste de l'agent).
+- **Avant d'ecrire un prompt pour `generer_image`, lis la skill `minimax-h3-image-prompting`** (generateur MiniMax H3 : anglais, 3 textes courts au plus, pas de prompt negatif). La skill `qwen-image-2-1-prompting` ne concerne que `modifier_image`.
 
 ## Reponse
 

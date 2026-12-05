@@ -95,14 +95,23 @@ def main():
         return 0
 
     presents = {t["id"] for t in get("/api/v1/tools/")}
+    # Filtres et actions sont des « fonctions » d'Open WebUI : leur liste est a part de celle des outils
+    fonctions = {f["id"]: f for f in get("/api/v1/functions/")}
     echecs, ok_n, ignores = 0, 0, 0
     for t in manifest["tools"]:
         if ONLY and t["id"] not in ONLY:
             continue
         if any(s not in active for s in t["requires"]):
             print("⏭  %-26s service inactif" % t["id"]); ignores += 1; continue
-        if t["id"] not in presents:
+        if t["id"] not in (fonctions if t.get("type") in ("filter", "action", "pipe") else presents):
             print("❌ %-26s absent d'Open WebUI (lance ./stack outils)" % t["id"]); echecs += 1; continue
+        if t.get("type") in ("filter", "action", "pipe"):
+            # Pas de harnais pour les fonctions : on verifie qu'elles sont presentes et actives
+            if fonctions[t["id"]].get("is_active", True):
+                print("✅ %-26s fonction presente et active" % t["id"]); ok_n += 1
+            else:
+                print("❌ %-26s fonction presente mais inactive (lance ./stack outils)" % t["id"]); echecs += 1
+            continue
         if not t.get("smoke"):
             print("⏭  %-26s pas de test automatique (action necessitant un fichier)" % t["id"]); ignores += 1; continue
         source = get("/api/v1/tools/id/" + t["id"])["content"]

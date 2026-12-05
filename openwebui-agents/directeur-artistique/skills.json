@@ -29,9 +29,16 @@
       "origin": "openclaw"
     },
     {
+      "id": "minimax-h3-image-prompting",
+      "name": "minimax-h3-image-prompting",
+      "description": "Write effective prompts for MiniMax H3 Image, the stack's image generator (generer_image, Image button). Use when writing or fixing an image prompt: English prose structure, text inside the image (max 3 short strings), number of subjects, format and megapixels, no negative prompt, seeds. Based on tests run on this machine.",
+      "kb": "direction-artistique",
+      "origin": "stack"
+    },
+    {
       "id": "qwen-image-2-1-prompting",
       "name": "qwen-image-2.1-prompting",
-      "description": "Write effective prompts for Qwen-Image 2.1 in ComfyUI. Use when (1) a Qwen-Image 2.1 generation ignores details or renders wrong text/UI, (2) deciding between Chinese and English for the scene description, (3) the image must show specific inscriptions/numbers in a specific language, (4) tuning `denoise` for a Qwen-Image 2.1 i2i...",
+      "description": "Qwen-Image 2.1 prompting (Chinese scene description, inscriptions, i2i denoise). Applies to the Qwen workflows only (modifier_image / Qwen-Image-Edit-2511 and the fallback image-qwen-2-1.json); the default generator is MiniMax H3 Image, see minimax-h3-image-prompting.",
       "kb": "direction-artistique",
       "origin": "openclaw"
     }
