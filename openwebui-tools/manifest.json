@@ -478,7 +478,7 @@
       "id": "comfyui_images",
       "file": "comfyui_images.py",
       "name": "Generation d'images (ComfyUI)",
-      "description": "Genere des images avec Qwen-Image 2.1.",
+      "description": "Genere des images avec MiniMax H3 Image (ComfyUI).",
       "requires": [
         "comfyui"
       ],

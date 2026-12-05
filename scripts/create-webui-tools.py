@@ -143,15 +143,14 @@ def map_valves(tool_id, valves, env):
 
 IMAGE_CONNECTION_ID = "comfyui-qwen"
 # Ou Open WebUI ecrit chaque valeur dans comfyui/workflows/text-to-image.json (meme workflow que l'outil
-# comfyui_images). Le prompt va dans le commutateur (texte utilise) ET dans la reecriture optionnelle ;
-# la taille est imposee a l'image latente (elle remplace le selecteur de resolution).
+# comfyui_images : MiniMax H3 Image). Le prompt et la taille vont dans le noeud de conditionnement (la taille
+# remplace le selecteur de resolution) ; pas de lot (n) : le workflow produit une image.
+# L'identifiant « comfyui-qwen » est conserve (historique) pour ne pas orpheliner la connexion existante.
 IMAGE_NODES = [
-    {"type": "prompt", "key": "on_false", "node_ids": ["459:474"]},
-    {"type": "prompt", "key": "prompt", "node_ids": ["459:471"]},
-    {"type": "width", "key": "width", "node_ids": ["459:456"]},
-    {"type": "height", "key": "height", "node_ids": ["459:456"]},
-    {"type": "n", "key": "batch_size", "node_ids": ["459:456"]},
-    {"type": "seed", "key": "seed", "node_ids": ["459:458"]},
+    {"type": "prompt", "key": "prompt", "node_ids": ["5"]},
+    {"type": "width", "key": "width", "node_ids": ["5"]},
+    {"type": "height", "key": "height", "node_ids": ["5"]},
+    {"type": "seed", "key": "seed", "node_ids": ["7"]},
 ]
 # Edition (comfyui/workflows/image-edit-2511.json, Qwen-Image-Edit-2511) : Open WebUI envoie l'image a ComfyUI
 # et met son nom dans le LoadImage 41 ; l'instruction va dans l'encodeur positif.
@@ -163,7 +162,7 @@ EDIT_NODES = [
 
 
 def configurer_generation_images(api, env, problemes):
-    """Reglages admin > Images : generation native d'Open WebUI branchee sur ComfyUI / Qwen-Image 2.1.
+    """Reglages admin > Images : generation native d'Open WebUI branchee sur ComfyUI / MiniMax H3 Image.
 
     Une connexion « comfyui-qwen » (recreee a l'identique a chaque passage : le depot fait foi), sans
     modele impose (le workflow fixe le modele). Modification d'image : sauf si COMFYUI_IMAGE_EDIT=false
@@ -193,7 +192,7 @@ def configurer_generation_images(api, env, problemes):
         problemes.append(("generation d'images", "configuration illisible (" + str(code) + ")"))
         return
     connexion = {
-        "id": IMAGE_CONNECTION_ID, "name": "Qwen-Image 2.1 (ComfyUI)", "type": "comfyui",
+        "id": IMAGE_CONNECTION_ID, "name": "MiniMax H3 Image (ComfyUI)", "type": "comfyui",
         "url": env.get("COMFYUI_BASE_URL") or "http://comfyui:8188", "key": "",
         "config": {"enable": True, "auth_type": "none",
                    "capabilities": {"image_generation": True, "image_edit": edition},
@@ -220,7 +219,7 @@ def configurer_generation_images(api, env, problemes):
         problemes.append(("generation d'images", "configuration refusee (" + str(code) + ") : "
                           + str((rep or {}).get("detail", rep))[:200]))
         return
-    ok("Generation d'images native activee : ComfyUI / Qwen-Image 2.1 (" + connexion["url"] + ")"
+    ok("Generation d'images native activee : ComfyUI / MiniMax H3 Image (" + connexion["url"] + ")"
        + (" ; modification d'image : Qwen-Image-Edit-2511" if edition else " ; modification d'image desactivee (COMFYUI_IMAGE_EDIT)"))
 
 

@@ -63,7 +63,7 @@ def main():
 
     t2i, edit = wfs.get("WORKFLOW", {}), wfs.get("WORKFLOW_EDITION", {})
     attendus = [
-        (t2i, "NOEUD_PROMPT", "on_false"), (t2i, "NOEUD_REECRITURE", "prompt"), (t2i, "NOEUD_FORMAT", "aspect_ratio"),
+        (t2i, "NOEUD_PROMPT", "prompt"), (t2i, "NOEUD_FORMAT", "aspect_ratio"),
         (t2i, "NOEUD_SAMPLER", "seed"),
         (edit, "EDIT_IMAGE1", "image"), (edit, "EDIT_POSITIF", "prompt"), (edit, "EDIT_NEGATIF", "prompt"),
         (edit, "EDIT_RAPIDE", "value"), (edit, "EDIT_SAMPLER", "seed"), (edit, "EDIT_ECHELLE", "image"),
@@ -103,16 +103,13 @@ def main():
         for entree in entrees:
             check(nid in wf and entree in wf[nid]["inputs"], const + " = " + str(nid) + " a une entree « " + entree + " »")
 
-    # MiniMax H3 Image (GGUF) : workflow autonome (pas encore dans un outil Open WebUI), liens et reglages distilles
-    chemin = os.path.join(ROOT, "comfyui", "workflows", "image-minimax-h3.json")
-    with open(chemin, encoding="utf-8") as f:
-        h3 = json.load(f)
-    liens_valides("image-minimax-h3.json", h3)
-    ks = next((n for n in h3.values() if n["class_type"] == "KSampler"), {}).get("inputs", {})
+    # MiniMax H3 Image (GGUF) : reglages distilles et tailles multiples de 32
+    ks = next((n for n in t2i.values() if n["class_type"] == "KSampler"), {}).get("inputs", {})
     check((ks.get("steps"), ks.get("cfg"), ks.get("sampler_name"), ks.get("scheduler")) == (6, 1.0, "euler", "simple"),
-          "image-minimax-h3.json : KSampler distille (6 pas, CFG 1, euler, simple)")
-    cond = next((n for n in h3.values() if n["class_type"] == "MiniMaxH3ImageConditioning"), {}).get("inputs", {})
-    check(cond.get("width", 1) % 32 == 0 and cond.get("height", 1) % 32 == 0, "image-minimax-h3.json : taille multiple de 32")
+          "text-to-image.json : KSampler distille (6 pas, CFG 1, euler, simple)")
+    rs = next((n for n in t2i.values() if n["class_type"] == "ResolutionSelector"), {}).get("inputs", {})
+    check(rs.get("multiple") == 32, "text-to-image.json : ResolutionSelector en multiples de 32")
+    liens_valides("image-qwen-2-1.json", json.load(open(os.path.join(ROOT, "comfyui", "workflows", "image-qwen-2-1.json"), encoding="utf-8")))
 
     if echecs:
         print(str(len(echecs)) + " controle(s) en echec")

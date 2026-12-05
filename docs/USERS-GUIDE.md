@@ -33,7 +33,7 @@ Chat IA avec LLM local, recherche web et outils MCP.
 
 **Adresse** : `https://images.<BASE_DOMAIN>` (uniquement si `COMPOSE_PROFILES=comfyui` est défini dans `.env`)
 
-Génération d'images IA avec Qwen-Image 2.1.
+Génération d'images IA avec MiniMax H3 Image.
 
 Les workflows au format API sont fournis dans le dépôt :
 

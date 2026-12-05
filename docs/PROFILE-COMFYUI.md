@@ -34,7 +34,7 @@ Musique et effets sonores, ~23 Go de plus en NVFP4 (~30 Go avec le DiT BF16). `C
   - Encodeur de texte `qwen_0.6b_ace15` et **planificateur** `qwen_4b_ace15` (LLM qui génère les codes audio, meilleure structure ; désactivable par la valve `PLANIFICATEUR`) → `/models/text_encoders/` ; VAE `ace_1.5_vae` → `/models/vae/`.
 - **Stable Audio 3 Medium** (effets, ambiances, one-shots, nappes ; Stability AI Community License) : `stable_audio_3_medium` → `/models/checkpoints/`, encodeur `t5gemma_b_b_ul2` → `/models/text_encoders/`. Pas la variante « base », réservée au fine-tuning.
 
-### MiniMax H3 Image (`COMFYUI_H3_IMAGE=true`, désactivé par défaut)
+### MiniMax H3 Image (`COMFYUI_H3_IMAGE=true`, actif par défaut : modèle de génération d'images de la stack)
 
 Image de 4 à 20 Mpx native (jusqu'à ~16 Mpx), texte lisible dans l'image, distillé en **6 étapes, CFG 1, euler + simple**. Licence propre à MiniMax : voir `docs/LICENCES.md`. ~30 Go.
 
@@ -59,9 +59,9 @@ La commande enregistre le choix dans `.env` (`COMFYUI_DIFFUSION_VARIANT`), tél�
 
 Les workflows fournis sont dans `comfyui/workflows/` :
 
-- `text-to-image.json` — Génération d'image à partir de texte
+- `text-to-image.json` — Génération d'image à partir de texte avec MiniMax H3 Image (GGUF UD-Q4_K_XL, 6 étapes, CFG 1, 2 Mpx par défaut) ; copie embarquée dans l'outil `comfyui_images` et dans la génération native d'Open WebUI
+- `image-qwen-2-1.json` — Ancien workflow texte vers image Qwen-Image 2.1 (repli, usage non commercial seulement : voir `docs/LICENCES.md`)
 - `image-to-image.json` — Modification d'image existante
-- `image-minimax-h3.json` — Image avec MiniMax H3 Image (GGUF UD-Q4_K_XL, 6 étapes, CFG 1) ; autonome, pas dans un outil Open WebUI
 - `audio-ace-step-1-5-xl-turbo.json` — Musique (ACE-Step 1.5 XL Turbo, 8 étapes, MP3 V0) ; copie embarquée dans l'outil `comfyui_audio`
 - `audio-stable-audio-3.json` — Effet sonore, ambiance ou nappe (Stable Audio 3, 8 étapes LCM, MP3 V0) ; copie embarquée dans l'outil `comfyui_audio`
 

@@ -230,10 +230,10 @@ Les clauses de n8n, d'Open WebUI, de Redis, de la GPL, de l'AGPL, d'Obscura et d
 - Le dépôt Hugging Face est soumis à acceptation : le client (ou l'intégrateur) accepte la licence avec son compte et renseigne `HUGGING_FACE_TOKEN` dans `.env`. Les sorties sont tatouées (watermark Perth) par la bibliothèque.
 - Musique Openverse : licences CC0 ou CC BY par défaut. CC BY impose de **créditer l'auteur** là où la vidéo est publiée : le studio écrit le crédit dans `assets/CREDITS.md` et l'agent le rappelle dans son rapport de livraison.
 
-## MiniMax H3 Image (`COMFYUI_H3_IMAGE=true`, désactivé par défaut)
+## MiniMax H3 Image (`COMFYUI_H3_IMAGE=true`, actif par défaut : génération d'images de la stack)
 
 Licence : MiniMax-H3-Image Community License Agreement. Le GGUF, le VAE et l'encodeur de texte sont des dérivés du modèle, soumis à la même licence.
 
 - Au-delà du seuil de chiffre d'affaires ou pour une mise à disposition à des tiers, une **autorisation écrite de MiniMax** est requise (section IV de la licence ; formulaire : <https://platform.minimax.io/console/license>). Le propriétaire de la machine déclare en avoir reçu une ; la pièce est à conserver hors du dépôt.
 - Afficher « MiniMax-H3-Image » dans l'interface qui en expose les résultats, respecter le territoire applicable et les garde-fous demandés pour la génération destinée à des tiers : relire le texte de la licence avant d'ouvrir le modèle à d'autres utilisateurs.
-- Le modèle n'est branché que sur ComfyUI (workflow `comfyui/workflows/image-minimax-h3.json`), pas encore sur les outils ni les agents Open WebUI : son usage reste celui de l'administrateur.
+- Le modèle est le générateur d'images par défaut : workflow `comfyui/workflows/text-to-image.json`, outil `comfyui_images` et génération native d'Open WebUI. Qwen-Image 2.1 (`image-qwen-2-1.json`) reste téléchargé en repli, mais sa licence est non commerciale.

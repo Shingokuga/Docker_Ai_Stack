@@ -469,12 +469,12 @@ download_comfyui_models() {
         info "Audio desactive (COMFYUI_AUDIO=false) : modeles ACE-Step et Stable Audio 3 non telecharges"
     fi
 
-    # MiniMax H3 Image (GGUF UD-Q4_K_XL, ~30 Go avec l'encodeur de texte) : desactive par defaut, la licence
+    # MiniMax H3 Image (GGUF UD-Q4_K_XL, ~30 Go avec l'encodeur de texte) : actif par defaut, la licence
     # MiniMax demande une autorisation au-dela de 1 M$ de chiffre d'affaires (docs/LICENCES.md).
     # Workflow : comfyui/workflows/image-minimax-h3.json. Le noeud ComfyUI-GGUF est installe par
     # scripts/install-comfyui-gguf.sh.
     local h3_flag
-    h3_flag=$(read_env "COMFYUI_H3_IMAGE" "false")
+    h3_flag=$(read_env "COMFYUI_H3_IMAGE" "true")
     if [ "${COMFYUI_H3_IMAGE:-$h3_flag}" = "true" ]; then
         info "MiniMax H3 Image actif (COMFYUI_H3_IMAGE=true) : GGUF UD-Q4_K_XL + VAE + encodeur Qwen3-VL 32B..."
         mkdir -p "${MODELS_DIR}/unet"
@@ -495,7 +495,7 @@ download_comfyui_models() {
             && ok "Noeud ComfyUI-GGUF pret (redemarrer ComfyUI : docker restart comfyui)" \
             || warn "Installation de ComfyUI-GGUF echouee : scripts/install-comfyui-gguf.sh"
     else
-        info "MiniMax H3 Image desactive (COMFYUI_H3_IMAGE=false) : GGUF non telecharge"
+        info "MiniMax H3 Image desactive (COMFYUI_H3_IMAGE=false) : GGUF non telecharge, la generation d'images exige alors le workflow Qwen (image-qwen-2-1.json)"
     fi
 
     echo ""

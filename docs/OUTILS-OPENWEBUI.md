@@ -18,7 +18,7 @@ principal (« Mon agent principal ») peut alors interroger et piloter la stack 
 | Modèles Ollama | ollama | Modèles installés/chargés, détails, téléchargement |
 | Serveur LLM | llama-server | État du serveur, propriétés du modèle, slots, comptage de tokens |
 | Lecture de documents | docling-serve | Convertir un PDF/Word/page web (par adresse) en Markdown |
-| Génération d'images | comfyui | Générer une image (Qwen-Image 2.1) et l'afficher dans le chat |
+| Génération d'images | comfyui | Générer une image (MiniMax H3 Image) et l'afficher dans le chat |
 | Génération de sons | comfyui (+ `COMFYUI_AUDIO`) | Musique ou chanson (ACE-Step 1.5 XL Turbo) et effets, ambiances, nappes (Stable Audio 3), modérés, joints à la réponse ; le Video Director les importe dans son projet |
 | Synthèse vocale | kokoro | Lire un texte à voix haute (lecteur audio intégré) |
 | Transcription audio | whisper | Transcrire un fichier audio/vidéo accessible par adresse |
