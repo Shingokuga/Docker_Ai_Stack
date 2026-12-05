@@ -34,6 +34,16 @@ Musique et effets sonores, ~23 Go de plus en NVFP4 (~30 Go avec le DiT BF16). `C
   - Encodeur de texte `qwen_0.6b_ace15` et **planificateur** `qwen_4b_ace15` (LLM qui génère les codes audio, meilleure structure ; désactivable par la valve `PLANIFICATEUR`) → `/models/text_encoders/` ; VAE `ace_1.5_vae` → `/models/vae/`.
 - **Stable Audio 3 Medium** (effets, ambiances, one-shots, nappes ; Stability AI Community License) : `stable_audio_3_medium` → `/models/checkpoints/`, encodeur `t5gemma_b_b_ul2` → `/models/text_encoders/`. Pas la variante « base », réservée au fine-tuning.
 
+### MiniMax H3 Image (`COMFYUI_H3_IMAGE=true`, désactivé par défaut)
+
+Image de 4 à 20 Mpx native (jusqu'à ~16 Mpx), texte lisible dans l'image, distillé en **6 étapes, CFG 1, euler + simple**. Licence propre à MiniMax : voir `docs/LICENCES.md`. ~30 Go.
+
+- GGUF `minimax_h3_image_pruned-UD-Q4_K_XL.gguf` (13,6 Go, Unsloth) → `/models/unet/`, chargé par le noeud **ComfyUI-GGUF** (`UnetLoaderGGUF`).
+- VAE `minimax_h3_image_vae_fp16.safetensors` → `/models/vae/`.
+- Encodeur de texte `qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors` (15,7 Go, Comfy-Org, carte Blackwell ; sinon `..._int8_convrot`) → `/models/text_encoders/`, type de `CLIPLoader` « minimax ».
+- Le GGUF ne porte pas la configuration (`pdd_sigmas`) que ComfyUI lit dans un safetensors : `scripts/install-comfyui-gguf.sh` installe le noeud, lui ajoute la lecture d'un fichier compagnon `<modele>.gguf.json` et écrit celui du modèle. Redémarrer ComfyUI ensuite.
+- Mesuré sur RTX 6000D : 6 étapes en 5 s, image 1536² en 10 s, 2048² en 14 s (chargement du GGUF inclus après le premier appel).
+
 ### Changer de modèle selon la carte
 
 ```bash
@@ -51,6 +61,7 @@ Les workflows fournis sont dans `comfyui/workflows/` :
 
 - `text-to-image.json` — Génération d'image à partir de texte
 - `image-to-image.json` — Modification d'image existante
+- `image-minimax-h3.json` — Image avec MiniMax H3 Image (GGUF UD-Q4_K_XL, 6 étapes, CFG 1) ; autonome, pas dans un outil Open WebUI
 - `audio-ace-step-1-5-xl-turbo.json` — Musique (ACE-Step 1.5 XL Turbo, 8 étapes, MP3 V0) ; copie embarquée dans l'outil `comfyui_audio`
 - `audio-stable-audio-3.json` — Effet sonore, ambiance ou nappe (Stable Audio 3, 8 étapes LCM, MP3 V0) ; copie embarquée dans l'outil `comfyui_audio`
 

@@ -98,6 +98,11 @@ EXPECTED_HASHES["qwen_0.6b_ace15.safetensors"]="fd4590c82153b8ddb67e15a2e7aaa8af
 EXPECTED_HASHES["qwen_4b_ace15.safetensors"]="ffe5ffb855086c2ab55e467e9859fb01894781020a0376484dd19de166b79873"
 EXPECTED_HASHES["ace_1.5_vae.safetensors"]="6de92e3a862acd287e08b024ac90f0783a8635451b728721a33ff03565bcb2bb"
 EXPECTED_HASHES["stable_audio_3_medium.safetensors"]="48d9c65e290e7bcd5194e0633bfc2424a59ee9683f5c2d58762d997b7d8ce0b5"
+# MiniMax H3 Image (COMFYUI_H3_IMAGE=true) : GGUF UD-Q4_K_XL d'Unsloth (13,6 Go), VAE image fp16 et encodeur de texte
+# Qwen3-VL 32B NVFP4 AWQ (Comfy-Org, 15,7 Go). Licence MiniMax-H3-Image : voir docs/LICENCES.md.
+EXPECTED_HASHES["minimax_h3_image_pruned-UD-Q4_K_XL.gguf"]="90616d8cef7d4c234485c17ba63db85db1cbe38f50400e66e704060c2494ffdd"
+EXPECTED_HASHES["minimax_h3_image_vae_fp16.safetensors"]="d80e9c2e5cfc9844869961ff5a58c9a9e52182df6bfb30b26018dd7f348721af"
+EXPECTED_HASHES["qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"]="35a88d51044231fe332301d7a62aa81e3f2cba62febeb446e2c1e3e0ef76f2c6"
 EXPECTED_HASHES["t5gemma_b_b_ul2.safetensors"]="1e1eba25be8872edb0d3c6335c6658fd6388e7b14b60da6e454e404cfcd8150e"
 # Pipeline « petite carte » (profil petite-carte, optionnel) : Spark-X2.6-4B + DSpark (Apache-2.0, XHToken)
 # et LFM3-VL-2B (LFM Open License v1.0 : usage commercial pour les entites < 10 M$ de CA annuel)
@@ -462,6 +467,35 @@ download_comfyui_models() {
         fi
     else
         info "Audio desactive (COMFYUI_AUDIO=false) : modeles ACE-Step et Stable Audio 3 non telecharges"
+    fi
+
+    # MiniMax H3 Image (GGUF UD-Q4_K_XL, ~30 Go avec l'encodeur de texte) : desactive par defaut, la licence
+    # MiniMax demande une autorisation au-dela de 1 M$ de chiffre d'affaires (docs/LICENCES.md).
+    # Workflow : comfyui/workflows/image-minimax-h3.json. Le noeud ComfyUI-GGUF est installe par
+    # scripts/install-comfyui-gguf.sh.
+    local h3_flag
+    h3_flag=$(read_env "COMFYUI_H3_IMAGE" "false")
+    if [ "${COMFYUI_H3_IMAGE:-$h3_flag}" = "true" ]; then
+        info "MiniMax H3 Image actif (COMFYUI_H3_IMAGE=true) : GGUF UD-Q4_K_XL + VAE + encodeur Qwen3-VL 32B..."
+        mkdir -p "${MODELS_DIR}/unet"
+        local h3_urls=(
+            "https://huggingface.co/unsloth/MiniMax-H3-Image-GGUF/resolve/main/minimax_h3_image_pruned-UD-Q4_K_XL.gguf|unet/minimax_h3_image_pruned-UD-Q4_K_XL.gguf"
+            "https://huggingface.co/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors|vae/minimax_h3_image_vae_fp16.safetensors"
+            "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors|text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors"
+        )
+        local entree
+        for entree in "${h3_urls[@]}"; do
+            if download_file "${entree%%|*}" "${MODELS_DIR}/${entree##*|}" "MiniMax H3 (${entree##*/})"; then
+                download_count=$((download_count + 1))
+            else
+                missing_count=$((missing_count + 1))
+            fi
+        done
+        bash "$(dirname "$0")/scripts/install-comfyui-gguf.sh" "$(dirname "${MODELS_DIR}")" \
+            && ok "Noeud ComfyUI-GGUF pret (redemarrer ComfyUI : docker restart comfyui)" \
+            || warn "Installation de ComfyUI-GGUF echouee : scripts/install-comfyui-gguf.sh"
+    else
+        info "MiniMax H3 Image desactive (COMFYUI_H3_IMAGE=false) : GGUF non telecharge"
     fi
 
     echo ""

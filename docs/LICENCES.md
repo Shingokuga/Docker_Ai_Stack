@@ -67,6 +67,7 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | lightx2v/Qwen-Image-Edit-2511-Lightning | apache-2.0 / null | Qwen/Qwen-Image-Edit-2511 (apache-2.0) | [repo](https://huggingface.co/lightx2v/Qwen-Image-Edit-2511-Lightning) |
 | Comfy-Org/ACE-Step-1.5 (DiT BF16, qwen_0.6b_ace15, qwen_4b_ace15, ace_1.5_vae) | apache-2.0 / null | ACE-Step 1.5 (apache-2.0) | [repo](https://huggingface.co/Comfy-Org/ACE-Step-1.5) |
 | sjoe1244/ACE-Step-v1.5-xl-turbo-nvfp4 | mit / null | ACE-Step 1.5 XL Turbo (apache-2.0) | [repo](https://huggingface.co/sjoe1244/ACE-Step-v1.5-xl-turbo-nvfp4) |
+| unsloth/MiniMax-H3-Image-GGUF (UD-Q4_K_XL), Comfy-Org/MiniMax-H3-Image (VAE), Comfy-Org/MiniMax-H3 (encodeur Qwen3-VL 32B) | other (minimax-h3-image-community-license-agreement) / null | MiniMaxAI/MiniMax-H3-Image | [licence](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE) |
 | Comfy-Org/stable-audio-3 (stable_audio_3_medium, t5gemma_b_b_ul2) | other / stable-audio-community | Stability AI Community License : usage commercial gratuit sous 1 M$ de chiffre d'affaires annuel (inscription auprès de Stability AI pour un usage commercial), au-delà licence entreprise ; les sons générés appartiennent à l'utilisateur | [repo](https://huggingface.co/Comfy-Org/stable-audio-3) · [licence](https://huggingface.co/stabilityai/stable-audio-open-1.0/blob/main/LICENSE.md) |
 | XHToken/Spark-X2.6-4B-GGUF et XHToken/Spark-X2.6-4B-DSpark-GGUF (profil petite-carte, optionnel) | apache-2.0 / null | XHToken/Spark-X2.6-4B (apache-2.0) | [repo](https://huggingface.co/XHToken/Spark-X2.6-4B) |
 | LiquidAI/LFM3-VL-2B-GGUF (profil petite-carte, optionnel) | other / lfm1.0 (LFM Open License v1.0) | LiquidAI/LFM3-1.7B-Base | [repo](https://huggingface.co/LiquidAI/LFM3-VL-2B) |
@@ -229,3 +230,10 @@ Les clauses de n8n, d'Open WebUI, de Redis, de la GPL, de l'AGPL, d'Obscura et d
 - Le dépôt Hugging Face est soumis à acceptation : le client (ou l'intégrateur) accepte la licence avec son compte et renseigne `HUGGING_FACE_TOKEN` dans `.env`. Les sorties sont tatouées (watermark Perth) par la bibliothèque.
 - Musique Openverse : licences CC0 ou CC BY par défaut. CC BY impose de **créditer l'auteur** là où la vidéo est publiée : le studio écrit le crédit dans `assets/CREDITS.md` et l'agent le rappelle dans son rapport de livraison.
 
+## MiniMax H3 Image (`COMFYUI_H3_IMAGE=true`, désactivé par défaut)
+
+Licence : MiniMax-H3-Image Community License Agreement. Le GGUF, le VAE et l'encodeur de texte sont des dérivés du modèle, soumis à la même licence.
+
+- Au-delà du seuil de chiffre d'affaires ou pour une mise à disposition à des tiers, une **autorisation écrite de MiniMax** est requise (section IV de la licence ; formulaire : <https://platform.minimax.io/console/license>). Le propriétaire de la machine déclare en avoir reçu une ; la pièce est à conserver hors du dépôt.
+- Afficher « MiniMax-H3-Image » dans l'interface qui en expose les résultats, respecter le territoire applicable et les garde-fous demandés pour la génération destinée à des tiers : relire le texte de la licence avant d'ouvrir le modèle à d'autres utilisateurs.
+- Le modèle n'est branché que sur ComfyUI (workflow `comfyui/workflows/image-minimax-h3.json`), pas encore sur les outils ni les agents Open WebUI : son usage reste celui de l'administrateur.

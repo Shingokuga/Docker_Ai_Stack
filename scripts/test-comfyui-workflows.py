@@ -103,6 +103,17 @@ def main():
         for entree in entrees:
             check(nid in wf and entree in wf[nid]["inputs"], const + " = " + str(nid) + " a une entree « " + entree + " »")
 
+    # MiniMax H3 Image (GGUF) : workflow autonome (pas encore dans un outil Open WebUI), liens et reglages distilles
+    chemin = os.path.join(ROOT, "comfyui", "workflows", "image-minimax-h3.json")
+    with open(chemin, encoding="utf-8") as f:
+        h3 = json.load(f)
+    liens_valides("image-minimax-h3.json", h3)
+    ks = next((n for n in h3.values() if n["class_type"] == "KSampler"), {}).get("inputs", {})
+    check((ks.get("steps"), ks.get("cfg"), ks.get("sampler_name"), ks.get("scheduler")) == (6, 1.0, "euler", "simple"),
+          "image-minimax-h3.json : KSampler distille (6 pas, CFG 1, euler, simple)")
+    cond = next((n for n in h3.values() if n["class_type"] == "MiniMaxH3ImageConditioning"), {}).get("inputs", {})
+    check(cond.get("width", 1) % 32 == 0 and cond.get("height", 1) % 32 == 0, "image-minimax-h3.json : taille multiple de 32")
+
     if echecs:
         print(str(len(echecs)) + " controle(s) en echec")
         return 1

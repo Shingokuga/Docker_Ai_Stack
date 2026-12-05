@@ -1,0 +1,10 @@
+{
+  "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "minimax_h3_image_pruned-UD-Q4_K_XL.gguf"}, "_meta": {"title": "Charger MiniMax H3 Image (GGUF UD-Q4_K_XL)"}},
+  "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "type": "minimax", "device": "default"}, "_meta": {"title": "Encodeur de texte Qwen3-VL 32B (NVFP4 AWQ)"}},
+  "3": {"class_type": "VAELoader", "inputs": {"vae_name": "minimax_h3_image_vae_fp16.safetensors"}, "_meta": {"title": "VAE image MiniMax H3"}},
+  "5": {"class_type": "MiniMaxH3ImageConditioning", "inputs": {"clip": ["2", 0], "vae": ["3", 0], "prompt": "A handmade plush fox floating above a summer meadow, warm afternoon light", "width": 2048, "height": 2048}, "_meta": {"title": "Prompt et taille (multiples de 32)"}},
+  "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}, "_meta": {"title": "Negatif (jamais lu : CFG 1)"}},
+  "7": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["5", 1], "seed": 42, "steps": 6, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}, "_meta": {"title": "KSampler (distille : 6 pas, CFG 1)"}},
+  "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}},
+  "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "minimax_h3_image", "images": ["8", 0]}, "_meta": {"title": "Enregistrer l'image"}}
+}
