@@ -1057,6 +1057,10 @@ cmd_update() {
     fi
     echo "5/5 — test de santé réussi : sauvegarde supprimée"
     rm -rf "$backup_dir"
+    if printf '%s\n' "${UPDATE_CHANGED_SERVICES[@]}" | /usr/bin/grep -qx 'open-webui'; then
+        echo "    Open WebUI mis a jour : controle des boutons de la barre de saisie (./stack test-interface)"
+        python3 scripts/test-interface.py || echo "    ⚠️  boutons de la barre de saisie casses par cette version : ils restent dans « + » > Integrations ; corriger openwebui-ui/loader.js"
+    fi
     echo "✅ Mise à jour terminée"
     return 0
 }
@@ -1378,6 +1382,10 @@ stop_inactive_backend() {
         echo "6/6 — outils et agents Open WebUI"
         cmd_openwebui --sans-test || echo "    ⚠️  Open WebUI pas entierement a jour : relancez ./stack openwebui"
     fi
+    if printf '%s\n' "$changed" | /usr/bin/grep -qE '^(openwebui-ui/|versions\.env$)'; then
+        echo "    controle des boutons de la barre de saisie (./stack test-interface)"
+        python3 scripts/test-interface.py || echo "    ⚠️  boutons de la barre de saisie en echec : ils restent dans « + » > Integrations ; corriger openwebui-ui/loader.js"
+    fi
     echo "✅ Mise a jour terminee : $(git rev-parse --short "$old_head") → $(git rev-parse --short HEAD)"
     return 0
 }
@@ -1689,6 +1697,10 @@ case "${1:-}" in
     rapport|rapport-tests)
         # tableau de tous les resultats de tests : data/evals/index.html (--ouvrir : l'ouvre dans le navigateur)
         exec python3 scripts/rapport-tests.py "${@:2}"
+        ;;
+    test-interface)
+        # non-regression des boutons de la barre de saisie (openwebui-ui/loader.js) dans Chromium sans ecran
+        exec python3 scripts/test-interface.py "${@:2}"
         ;;
     test-isolation)
         # deux comptes jetables : chacun ne voit pas les donnees de l'autre (API et outils) ; supprimes a la fin

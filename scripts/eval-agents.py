@@ -97,7 +97,7 @@ def dossier(api, nom, parent_id=None):
     return (rep or {}).get("id") if code == 200 else None
 
 
-def envoyer(api, modele, texte, fichiers, dossier_id):
+def envoyer(api, modele, texte, fichiers, dossier_id, filtres=None):
     """Comme l'interface : nouvelle conversation (parent_id null), outils du modele coches, reponse en tache de fond."""
     aid, uid = str(uuid.uuid4()), str(uuid.uuid4())
     meta = (modele.get("info") or {}).get("meta") or modele.get("meta") or {}
@@ -120,6 +120,8 @@ def envoyer(api, modele, texte, fichiers, dossier_id):
     }
     if fichiers:
         corps["files"] = fichiers
+    if filtres:  # boutons de la barre de saisie (openwebui-ui/loader.js) : filtres actives pour ce message
+        corps["filter_ids"] = list(filtres)
     code, rep = api.call("POST", "/api/chat/completions", corps, timeout=120)
     if code != 200 or not isinstance(rep, dict) or not rep.get("chat_id"):
         raise RuntimeError("envoi refuse (" + str(code) + ") : " + str(rep)[:200])
@@ -286,7 +288,7 @@ def main():
             continue
         try:
             fichiers = [televerser(api, cas["fichier"])] if cas.get("fichier") else []
-            chat_id, aid = envoyer(api, modele, cas["message"], fichiers, dossier_id)
+            chat_id, aid = envoyer(api, modele, cas["message"], fichiers, dossier_id, cas.get("filtres"))
             msg, duree, fini = attendre(api, chat_id, aid, cas.get("limite", 240))
         except Exception as e:  # un cas qui plante n'arrete pas les autres
             err("  " + type(e).__name__ + " : " + str(e)[:200])

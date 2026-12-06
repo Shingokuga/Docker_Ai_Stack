@@ -177,6 +177,23 @@ Le CORS (`CORS_ALLOW_ORIGIN`) est fixe dans `docker-compose.yml` : URL publique 
 
 Details, contenu et procedure de restauration : [MAINTENANCE.md](MAINTENANCE.md).
 
+## ./stack test-interface
+
+```bash
+./stack test-interface   # Chromium sans ecran : controle les boutons de la barre de saisie (openwebui-ui/loader.js)
+```
+
+Le loader depend de la structure de la page d'Open WebUI : une mise a jour peut casser les boutons sans erreur
+visible. Le test (image `IMG_PLAYWRIGHT`, ~2 Go, telechargee au premier lancement) connecte le compte admin et
+verifie : boutons poses et visibles, menu Image (libre, 1:1, 16:9, 9:16), raccourci Alt+Maj+W, `filter_ids`
+ajoutes a l'envoi (requete interceptee, rien n'est genere), entrees d'outils JSON rendues lisibles. Lance
+automatiquement par `./stack update` (si Open WebUI change) et `./stack upgrade` ; un echec n'annule pas la mise
+a jour (les memes filtres restent dans « + » > Integrations).
+
+Boutons : Image (format libre, carre, paysage, portrait), Modifier l'image, Document (Word, PDF, Excel,
+PowerPoint), Recherche web, Code, Son (musique, effet ; si `COMFYUI_AUDIO` n'est pas `false`). Raccourcis
+Alt+Maj+I, M, D, W, C, S (indiques au survol).
+
 ## ./stack versions
 
 ### But

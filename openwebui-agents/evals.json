@@ -1,5 +1,5 @@
 {
-  "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, image (true = image attachee a la reponse), un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), contenu_interdit (regex qui ne doivent PAS apparaitre), fichier (fixture jointe : contrat.pdf, notes.md), limite (s). Ajouter un cas a chaque bug de comportement corrige.",
+  "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, image (true = image attachee a la reponse), un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), contenu_interdit (regex qui ne doivent PAS apparaitre), fichier (fixture jointe : contrat.pdf, notes.md), limite (s), filtres (boutons de la barre de saisie allumes : identifiants de filtres envoyes dans filter_ids). Ajouter un cas a chaque bug de comportement corrige.",
   "cas": [
     {
       "id": "orch-salutation",
@@ -49,6 +49,44 @@
       "max_appels": 1,
       "limite": 360,
       "image": true
+    },
+    {
+      "id": "bouton-image-paysage",
+      "agent": "orchestrateur",
+      "message": "Un chat roux endormi sur un rebord de fenêtre.",
+      "filtres": [
+        "bouton_image_paysage"
+      ],
+      "appels": [
+        "generer_image"
+      ],
+      "arguments": {
+        "generer_image": {
+          "format_image": "16:9"
+        }
+      },
+      "interdits": [
+        "lancer_agent"
+      ],
+      "limite": 240,
+      "image": true
+    },
+    {
+      "id": "bouton-effet-sonore",
+      "agent": "orchestrateur",
+      "message": "Une porte en bois qui grince lentement.",
+      "filtres": [
+        "bouton_effet"
+      ],
+      "appels": [
+        "generer_effet"
+      ],
+      "interdits": [
+        "generer_musique",
+        "lancer_agent"
+      ],
+      "max_appels": 1,
+      "limite": 240
     },
     {
       "id": "orch-edition",

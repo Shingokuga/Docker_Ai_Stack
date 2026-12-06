@@ -130,6 +130,78 @@
       "smoke": null
     },
     {
+      "id": "bouton_image_carre",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Image carree",
+      "description": "Bouton de la barre de saisie (menu Image > carre) : impose une image au format 1:1 pour le message envoye.",
+      "requires": [
+        "comfyui",
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Image carree",
+        "CONSIGNE": "Le message de l'utilisateur decrit l'image a creer : traduis-le en une description anglaise detaillee (sujet, decor, lumiere, style, cadrage) et appelle generer_image avec format_image = « 1:1 » (choisi par l'utilisateur, ne le change pas). Un seul appel.",
+        "OUTIL_ID": "comfyui_images",
+        "FONCTION": "generer_image"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_image_paysage",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Image paysage",
+      "description": "Bouton de la barre de saisie (menu Image > paysage) : impose une image au format 16:9 pour le message envoye.",
+      "requires": [
+        "comfyui",
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Image paysage",
+        "CONSIGNE": "Le message de l'utilisateur decrit l'image a creer : traduis-le en une description anglaise detaillee (sujet, decor, lumiere, style, cadrage) et appelle generer_image avec format_image = « 16:9 » (choisi par l'utilisateur, ne le change pas). Un seul appel.",
+        "OUTIL_ID": "comfyui_images",
+        "FONCTION": "generer_image"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_image_portrait",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Image portrait",
+      "description": "Bouton de la barre de saisie (menu Image > portrait) : impose une image au format 9:16 pour le message envoye.",
+      "requires": [
+        "comfyui",
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "NOM": "Image portrait",
+        "CONSIGNE": "Le message de l'utilisateur decrit l'image a creer : traduis-le en une description anglaise detaillee (sujet, decor, lumiere, style, cadrage) et appelle generer_image avec format_image = « 9:16 » (choisi par l'utilisateur, ne le change pas). Un seul appel.",
+        "OUTIL_ID": "comfyui_images",
+        "FONCTION": "generer_image"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
       "id": "bouton_modifier_image",
       "file": "bouton_outil.py",
       "name": "Bouton · Modifier l'image",
@@ -287,6 +359,56 @@
         "CONSIGNE",
         "FONCTIONNALITE",
         "NOM"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_musique",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Musique",
+      "description": "Bouton de la barre de saisie (menu Son > Musique) : impose « Musique » pour le message envoye.",
+      "requires": [
+        "comfyui",
+        "open-webui"
+      ],
+      "si_env": "COMFYUI_AUDIO",
+      "type": "filter",
+      "valves": {
+        "NOM": "Musique",
+        "CONSIGNE": "Le message de l'utilisateur decrit la musique a creer : ecris la description (tags) en anglais (genre, ambiance, tempo, instruments, voix ou « no vocals »), des paroles structurees seulement s'il en demande, et une duree adaptee. Un seul appel.",
+        "OUTIL_ID": "comfyui_audio",
+        "FONCTION": "generer_musique"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
+      ],
+      "smoke": null
+    },
+    {
+      "id": "bouton_effet",
+      "file": "bouton_outil.py",
+      "name": "Bouton · Effet sonore",
+      "description": "Bouton de la barre de saisie (menu Son > Effet sonore) : impose « Effet sonore » pour le message envoye.",
+      "requires": [
+        "comfyui",
+        "open-webui"
+      ],
+      "si_env": "COMFYUI_AUDIO",
+      "type": "filter",
+      "valves": {
+        "NOM": "Effet sonore",
+        "CONSIGNE": "Le message de l'utilisateur decrit le son a creer (bruitage, ambiance, son d'interface, nappe sans voix) : ecris la description en anglais et choisis une duree adaptee. Un seul appel.",
+        "OUTIL_ID": "comfyui_audio",
+        "FONCTION": "generer_effet"
+      },
+      "refresh": [
+        "CONSIGNE",
+        "FONCTION",
+        "NOM",
+        "OUTIL_ID"
       ],
       "smoke": null
     },

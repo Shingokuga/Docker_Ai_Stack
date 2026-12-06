@@ -3,16 +3,19 @@
 // Open WebUI charge /static/loader.js sur chaque page (fichier vide d'origine, prevu pour du JavaScript
 // personnalise). Celui-ci est monte par docker-compose.yml a la SOURCE (/app/build/static/loader.js) :
 // au demarrage, Open WebUI vide son dossier static et le recopie depuis la source.
+// Modifier ce fichier SUR PLACE (editeur, pas sed -i ni mv) : le montage d'un fichier suit son inode. Test :
+// ./stack test-interface (Chromium sans ecran).
 //
-// Boutons, juste apres le \u00ab + \u00bb : Image, Modifier l'image, Document (Word / PDF / Excel / PowerPoint),
-// Recherche web, Interpreteur de code. Un bouton allume IMPOSE son outil pour le message envoye, puis
+// Boutons, juste apres le \u00ab + \u00bb : Image (format libre, carre, paysage, portrait), Modifier l'image,
+// Document (Word / PDF / Excel / PowerPoint), Recherche web, Interpreteur de code, Son (musique, effet).
+// Raccourcis : Alt+Maj+lettre (I, M, D, W, C, S), indiques au survol. Entrees des outils en JSON : rendu lisible. Un bouton allume IMPOSE son outil pour le message envoye, puis
 // s'eteint. Mecanisme : a l'envoi (POST /api/chat/completions), l'identifiant du filtre activable du
 // bouton (openwebui-tools/bouton_outil.py, installe sous bouton_image, bouton_word...) est ajoute a
 // \u00ab filter_ids \u00bb ; c'est le serveur qui ajoute l'outil et donne la consigne au modele. Un bouton n'est
 // montre que si son filtre existe pour le modele choisi (service actif). Sans ce script, les memes
 // filtres restent dans \u00ab + \u00bb > Integrations.
 //
-// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.0.0
+// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.2.0
 (function () {
 	'use strict';
 	if (window.__ustackBoutons) return;
@@ -28,19 +31,28 @@
 		modifier: 'm16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125',
 		document: 'M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z',
 		web: 'M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418',
-		code: 'M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5'
+		code: 'M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5',
+		son: 'm9 9 10.5-3m0 6.553v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 1 1-.99-3.467l2.31-.66a2.25 2.25 0 0 0 1.632-2.163Zm0 0V2.25L9 5.25v10.303m0 0v3.75a2.25 2.25 0 0 1-1.632 2.163l-1.32.377a1.803 1.803 0 0 1-.99-3.467l2.31-.66A2.25 2.25 0 0 0 9 15.553Z'
 	};
 
 	// cle : identifiant du bouton ; filtres : identifiants des filtres (un seul, sauf Document : un par format)
+	// formats : [valeur, entree du menu, libelle du bouton allume] ; touche : raccourci Alt+Maj+touche (e.code)
 	var BOUTONS = [
-		{ cle: 'image', nom: 'Image', icone: 'image', filtres: { '': 'bouton_image' }, aide: 'Cr\u00e9er une image \u00e0 partir du message' },
-		{ cle: 'modifier', nom: "Modifier l'image", icone: 'modifier', filtres: { '': 'bouton_modifier_image' }, aide: 'Modifier la derni\u00e8re image de la conversation selon le message' },
-		{ cle: 'document', nom: 'Document', icone: 'document', aide: 'Produire la r\u00e9ponse dans un fichier',
+		{ cle: 'image', nom: 'Image', icone: 'image', touche: 'KeyI', aide: 'Cr\u00e9er une image \u00e0 partir du message',
+			filtres: { libre: 'bouton_image', carre: 'bouton_image_carre', paysage: 'bouton_image_paysage', portrait: 'bouton_image_portrait' },
+			formats: [['libre', 'Format libre', 'Image'], ['carre', 'Carr\u00e9 (1:1)', 'Image 1:1'],
+				['paysage', 'Paysage (16:9)', 'Image 16:9'], ['portrait', 'Portrait (9:16)', 'Image 9:16']] },
+		{ cle: 'modifier', nom: "Modifier l'image", icone: 'modifier', touche: 'KeyM', filtres: { '': 'bouton_modifier_image' }, aide: 'Modifier la derni\u00e8re image de la conversation selon le message' },
+		{ cle: 'document', nom: 'Document', icone: 'document', touche: 'KeyD', aide: 'Produire la r\u00e9ponse dans un fichier',
 			filtres: { word: 'bouton_word', pdf: 'bouton_pdf', excel: 'bouton_excel', powerpoint: 'bouton_powerpoint' },
 			formats: [['word', 'Word'], ['pdf', 'PDF'], ['excel', 'Excel'], ['powerpoint', 'PowerPoint']] },
-		{ cle: 'web', nom: 'Recherche web', icone: 'web', filtres: { '': 'bouton_recherche_web' }, aide: 'Chercher sur internet avant de r\u00e9pondre' },
-		{ cle: 'code', nom: 'Code', icone: 'code', filtres: { '': 'bouton_code' }, aide: "Utiliser l'interpr\u00e9teur de code (Python)" }
+		{ cle: 'web', nom: 'Recherche web', icone: 'web', touche: 'KeyW', filtres: { '': 'bouton_recherche_web' }, aide: 'Chercher sur internet avant de r\u00e9pondre' },
+		{ cle: 'code', nom: 'Code', icone: 'code', touche: 'KeyC', filtres: { '': 'bouton_code' }, aide: "Utiliser l'interpr\u00e9teur de code (Python)" },
+		{ cle: 'son', nom: 'Son', icone: 'son', touche: 'KeyS', aide: 'Cr\u00e9er une musique ou un effet sonore \u00e0 partir du message',
+			filtres: { musique: 'bouton_musique', effet: 'bouton_effet' },
+			formats: [['musique', 'Musique'], ['effet', 'Effet sonore']] }
 	];
+	var LETTRE = { KeyI: 'I', KeyM: 'M', KeyD: 'D', KeyW: 'W', KeyC: 'C', KeyS: 'S' };
 	var etat = {};          // cle -> '' (allume) ou format (Document) ; absent = eteint
 	var filtresModeles = {}; // id du modele -> { id du filtre: true } ; vide tant que /api/models n'a pas repondu
 	var modelesCharges = false;
@@ -60,7 +72,14 @@
 		'.dark #ustack-menu{background:#1f1f1f;color:#eee}' +
 		'#ustack-menu button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:8px;background:none;border:0;color:inherit;cursor:pointer}' +
 		'#ustack-menu button:hover{background:rgba(120,120,120,.14)}' +
-		'@media (max-width:640px){.ustack-btn .ustack-txt{display:none}.ustack-btn{padding:0 7px}}';
+		'@media (max-width:640px){.ustack-btn .ustack-txt{display:none}.ustack-btn{padding:0 7px}}' +
+		'.ustack-json{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}' +
+		'.ustack-json-pre{margin:0;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto;font-size:11.5px}' +
+		'.ustack-carte{border:1px solid rgba(120,120,120,.25);border-radius:10px;padding:6px 10px}' +
+		'.ustack-carte>summary{cursor:pointer;font-weight:600;font-size:12px}' +
+		'.ustack-carte-texte{white-space:pre-wrap;word-break:break-word;margin-top:6px;max-height:420px;overflow:auto;font-size:11.5px;line-height:1.45}' +
+		'.ustack-carte-meta{font-size:11px;opacity:.7;margin-top:4px}' +
+		'.ustack-brut{align-self:flex-start;font-size:10.5px;opacity:.6;background:none;border:0;padding:0;cursor:pointer;color:inherit;text-decoration:underline}';
 	document.head.appendChild(style);
 
 	// ------------------------------------------------------------ modele choisi et filtres disponibles
@@ -92,22 +111,31 @@
 			})
 			.catch(function () { /* le serveur repondra au prochain essai */ });
 	}
+	// Filtres du modele choisi. Dans un nouvel onglet, Open WebUI n'ecrit selectedModels qu'au premier changement
+	// de modele : modele inconnu = filtres presents sur au moins un modele (les filtres des boutons sont globaux).
+	function filtresChoisis() {
+		var m = modeleChoisi();
+		if (m && filtresModeles[m]) return filtresModeles[m];
+		var tous = {};
+		for (var k in filtresModeles) for (var f in filtresModeles[k]) tous[f] = true;
+		return tous;
+	}
 	// un bouton est montre si au moins un de ses filtres existe pour le modele choisi
 	function disponible(b) {
 		if (!modelesCharges) return true;
-		var f = filtresModeles[modeleChoisi()] || {};
+		var f = filtresChoisis();
 		for (var k in b.filtres) { if (f[b.filtres[k]]) return true; }
 		return false;
 	}
 	function formatsDisponibles(b) {
-		var f = filtresModeles[modeleChoisi()] || {};
+		var f = filtresChoisis();
 		return b.formats.filter(function (x) { return !modelesCharges || f[b.filtres[x[0]]]; });
 	}
 
 	// ------------------------------------------------------------ boutons
 	function libelle(b) {
 		if (b.formats && etat[b.cle]) {
-			for (var i = 0; i < b.formats.length; i++) if (b.formats[i][0] === etat[b.cle]) return b.formats[i][1];
+			for (var i = 0; i < b.formats.length; i++) if (b.formats[i][0] === etat[b.cle]) return b.formats[i][2] || b.formats[i][1];
 		}
 		return b.nom;
 	}
@@ -143,6 +171,8 @@
 				etat[b.cle] = x[0];
 				fermerMenu();
 				peindre(b, el);
+				var saisie = document.getElementById('chat-input');
+				if (saisie) saisie.focus();
 			});
 			menu.appendChild(item);
 		});
@@ -156,7 +186,7 @@
 		var el = document.createElement('button');
 		el.type = 'button';
 		el.setAttribute('data-ustack', b.cle);
-		el.title = b.aide;
+		el.title = b.aide + (b.touche ? ' (Alt+Maj+' + LETTRE[b.touche] + ')' : '');
 		el.addEventListener('click', function (e) {
 			e.preventDefault(); e.stopPropagation();
 			if (Object.prototype.hasOwnProperty.call(etat, b.cle)) {
@@ -173,6 +203,28 @@
 		peindre(b, el);
 		return el;
 	}
+	// Raccourcis : Alt+Maj+lettre. Un bouton a formats ouvre son menu ; fleches et Entree pour choisir, Echap ferme.
+	document.addEventListener('keydown', function (e) {
+		var menu = document.getElementById('ustack-menu');
+		if (menu && (e.key === 'Escape' || e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+			e.preventDefault();
+			if (e.key === 'Escape') { fermerMenu(); return; }
+			var items = [].slice.call(menu.querySelectorAll('button'));
+			var i = items.indexOf(document.activeElement);
+			i = e.key === 'ArrowDown' ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+			if (items[i]) items[i].focus();
+			return;
+		}
+		if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+		var b = BOUTONS.filter(function (x) { return x.touche === e.code; })[0];
+		var el = b && document.querySelector('[data-ustack="' + b.cle + '"]');
+		if (!el || el.style.display === 'none') return;
+		e.preventDefault(); e.stopPropagation();
+		el.click();
+		var m = document.getElementById('ustack-menu');
+		var premier = m && m.querySelector('button');
+		if (premier) premier.focus();
+	}, true);
 	document.addEventListener('click', function (e) {
 		var m = document.getElementById('ustack-menu');
 		if (m && !m.contains(e.target)) fermerMenu();
@@ -202,7 +254,7 @@
 	new MutationObserver(function () {
 		if (prevu) return;
 		prevu = true;
-		setTimeout(function () { prevu = false; installer(); peindreTout(); }, 120);
+		setTimeout(function () { prevu = false; installer(); peindreTout(); try { rendreEntrees(); } catch (e) { /* rien */ } }, 120);
 	}).observe(document.documentElement, { childList: true, subtree: true });
 
 	// Changement de modele : sessionStorage.selectedModels change sans evenement : on surveille.
@@ -215,6 +267,136 @@
 			peindreTout();
 		}
 	}, 800);
+
+	// ------------------------------------------------------------ entrees des outils lisibles
+	// Dans le detail d'un appel d'outil ([id$="-tool-call"]), Open WebUI affiche chaque argument sur une ligne :
+	// <span>cle</span> <span>valeur</span>. Une valeur JSON (liste ou objet, par exemple \u00ab tasks \u00bb de
+	// run_parallel_sub_agents) arrive sur une seule ligne avec ses \n et \" : on cache la valeur d'origine (jamais
+	// modifiee, Svelte la garde) et on ajoute a cote un rendu lisible ; \u00ab brut \u00bb rebascule sur l'original.
+	var CHAMPS_TITRE = ['description', 'titre', 'title', 'nom', 'name', 'agent', 'id'];
+	var CHAMPS_TEXTE = ['prompt', 'consigne', 'instructions', 'message', 'contenu', 'content', 'texte', 'text', 'result', 'resultat', 'error', 'erreur'];
+	function premierChamp(o, liste) {
+		for (var i = 0; i < liste.length; i++) if (typeof o[liste[i]] === 'string' && o[liste[i]]) return liste[i];
+		return null;
+	}
+	function enCartes(v) {
+		return Array.isArray(v) && v.length > 0 && v.every(function (x) {
+			return x && typeof x === 'object' && !Array.isArray(x) && premierChamp(x, CHAMPS_TEXTE);
+		});
+	}
+	// objet dont un champ est une liste de taches ou de resultats (sortie de run_parallel_sub_agents) : ce champ
+	function listeDeCartes(v) {
+		if (enCartes(v)) return { liste: v, reste: {} };
+		if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+		var cles = Object.keys(v).filter(function (k) { return enCartes(v[k]); });
+		if (cles.length !== 1) return null;
+		var reste = {};
+		Object.keys(v).forEach(function (k) { if (k !== cles[0]) reste[k] = v[k]; });
+		return { liste: v[cles[0]], reste: reste };
+	}
+	function rendreValeur(v) {
+		var bloc = document.createElement('div');
+		bloc.className = 'ustack-json';
+		var lc = listeDeCartes(v);
+		if (!lc) {
+			var pre = document.createElement('pre');
+			pre.className = 'ustack-json-pre';
+			pre.textContent = JSON.stringify(v, null, 2);
+			bloc.appendChild(pre);
+			return bloc;
+		}
+		Object.keys(lc.reste).forEach(function (k) {
+			var meta = document.createElement('div');
+			meta.className = 'ustack-carte-meta';
+			meta.textContent = k + ' : ' + (typeof lc.reste[k] === 'string' ? lc.reste[k] : JSON.stringify(lc.reste[k]));
+			bloc.appendChild(meta);
+		});
+		v = lc.liste;
+		v.forEach(function (x, i) {
+			var champTitre = premierChamp(x, CHAMPS_TITRE), champTexte = premierChamp(x, CHAMPS_TEXTE);
+			var carte = document.createElement('details');
+			carte.className = 'ustack-carte';
+			if (v.length === 1) carte.open = true;
+			var titre = document.createElement('summary');
+			titre.textContent = (i + 1) + '. ' + (champTitre ? x[champTitre] : 'T\u00e2che');
+			carte.appendChild(titre);
+			var texte = document.createElement('div');
+			texte.className = 'ustack-carte-texte';
+			texte.textContent = x[champTexte];
+			carte.appendChild(texte);
+			var autres = Object.keys(x).filter(function (k) { return k !== champTitre && k !== champTexte; });
+			if (autres.length) {
+				var meta = document.createElement('div');
+				meta.className = 'ustack-carte-meta';
+				meta.textContent = autres.map(function (k) {
+					return k + ' : ' + (typeof x[k] === 'string' ? x[k] : JSON.stringify(x[k]));
+				}).join(' \u00b7 ');
+				carte.appendChild(meta);
+			}
+			bloc.appendChild(carte);
+		});
+		return bloc;
+	}
+	// cache val (laisse a Svelte) et ajoute apres lui le rendu lisible, avec un lien « brut » / « lisible »
+	function remplacer(val, v) {
+		var conteneur = document.createElement('div');
+		conteneur.className = 'ustack-json ustack-json-bascule';
+		var rendu = rendreValeur(v);
+		conteneur.appendChild(rendu);
+		var brut = document.createElement('button');
+		brut.type = 'button';
+		brut.className = 'ustack-brut';
+		brut.textContent = 'brut';
+		brut.addEventListener('click', function (e) {
+			e.preventDefault(); e.stopPropagation();
+			var lisible = val.style.display === 'none';
+			val.style.display = lisible ? '' : 'none';
+			rendu.style.display = lisible ? 'none' : '';
+			brut.textContent = lisible ? 'lisible' : 'brut';
+		});
+		conteneur.appendChild(brut);
+		val.style.display = 'none';
+		val.parentNode.insertBefore(conteneur, val.nextSibling);
+	}
+	function rendreEntrees() {
+		var appels = document.querySelectorAll('[id$="-tool-call"]');
+		for (var a = 0; a < appels.length; a++) {
+			var spans = appels[a].querySelectorAll('div > span:last-child');
+			for (var i = 0; i < spans.length; i++) {
+				var val = spans[i];
+				var ligne = val.parentNode;
+				var enfants = [].filter.call(ligne.children, function (c) { return !/ustack-json-bascule/.test(c.className); });
+				if (enfants.length !== 2 || enfants[0].tagName !== 'SPAN' || enfants[1] !== val) continue;
+				var texte = val.textContent;
+				if (val.getAttribute('data-ustack-vu') === texte) continue;
+				val.setAttribute('data-ustack-vu', texte);
+				var ancien = ligne.querySelector('.ustack-json-bascule');
+				if (ancien) ancien.parentNode.removeChild(ancien);
+				val.style.display = '';
+				var t = texte.trim();
+				if (t.length < 3 || (t.charAt(0) !== '[' && t.charAt(0) !== '{')) continue;
+				var v;
+				try { v = JSON.parse(t); } catch (e) { continue; }
+				if (!v || typeof v !== 'object') continue;
+				remplacer(val, v);
+			}
+			// Sortie : deja indentee par Open WebUI ; on ne la remplace que si elle contient une liste de resultats
+			var pres = appels[a].querySelectorAll('pre:not(.ustack-json-pre)');
+			for (var j = 0; j < pres.length; j++) {
+				var pre = pres[j], tp = pre.textContent;
+				if (pre.getAttribute('data-ustack-vu') === tp) continue;
+				pre.setAttribute('data-ustack-vu', tp);
+				var suivant = pre.nextSibling;
+				if (suivant && suivant.className && /ustack-json-bascule/.test(suivant.className)) suivant.parentNode.removeChild(suivant);
+				pre.style.display = '';
+				var vo;
+				try { vo = JSON.parse(tp.trim()); } catch (e) { continue; }
+				if (listeDeCartes(vo)) remplacer(pre, vo);
+			}
+		}
+	}
+
+	window.__ustackRendreEntrees = rendreEntrees; // pour ./stack test-interface
 
 	// ------------------------------------------------------------ envoi du message
 	var fetchOrigine = window.fetch;
