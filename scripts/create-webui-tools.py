@@ -87,8 +87,20 @@ def compose(*args):
 
 
 def active_services():
-    r = compose("ps", "--services", "--status", "running")
-    return set(r.stdout.split())
+    actifs = set(compose("ps", "--services", "--status", "running").stdout.split())
+    # Instance client (./stack client) : les services GPU et de recherche sont ceux du proprietaire, dans SON projet
+    # compose. SERVICES_PARTAGES (liste) et PROPRIETAIRE_DIR sont ecrits dans le .env du client.
+    try:
+        with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
+            env = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#"))
+    except OSError:
+        env = {}
+    partages = [s for s in (env.get("SERVICES_PARTAGES") or "").split(",") if s]
+    if partages and env.get("PROPRIETAIRE_DIR"):
+        r = subprocess.run(["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", "ps", "--services",
+                            "--status", "running"], cwd=env["PROPRIETAIRE_DIR"], capture_output=True, text=True)
+        actifs |= set(r.stdout.split()) & set(partages)
+    return actifs
 
 
 def container_ip(service):

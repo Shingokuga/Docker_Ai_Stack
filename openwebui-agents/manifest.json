@@ -139,7 +139,7 @@
       "requires": [
         "open-webui"
       ],
-      "description": "Conçoit des vidéos programmatiques finies en HyperFrames ou Remotion : brief, storyboard chronométré, composition, plan sonore, contrôle et livraison.",
+      "description": "Crée des vidéos courtes (présentation, motion design) : brief, storyboard chronométré, mise en images, son et musique, contrôle et livraison du fichier final.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -162,7 +162,8 @@
         "sub_agent"
       ],
       "tags": [
-        "vidéo"
+        "Vidéo",
+        "Création"
       ],
       "suggestions": [
         {
@@ -204,7 +205,7 @@
         "owner",
         "clients"
       ],
-      "description": "Conçoit et produit les images d'un projet : prompts d'image structures, coherence de marque, generation locale, livraison image + prompt.",
+      "description": "Crée les images d'un projet avec une identité visuelle cohérente : prompts d'image soignés, séries d'images, livraison de l'image et de son prompt.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -220,8 +221,8 @@
         "docling_documents"
       ],
       "tags": [
-        "image",
-        "design"
+        "Image",
+        "Création"
       ],
       "suggestions": [
         {
@@ -258,7 +259,7 @@
       "sets": [
         "clients"
       ],
-      "description": "Construit, teste et exploite les workflows n8n : JSON complet, gestion d'erreur, idempotence, diagnostic des executions en echec.",
+      "description": "Construit, teste et dépanne les automatisations n8n : workflows complets, gestion des erreurs, diagnostic des exécutions en échec.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -272,7 +273,8 @@
         "docling_documents"
       ],
       "tags": [
-        "automatisation"
+        "Automatisation",
+        "Technique"
       ],
       "suggestions": [
         {
@@ -310,7 +312,7 @@
       "sets": [
         "clients"
       ],
-      "description": "Transcrit un enregistrement et produit un compte rendu structure : date et participants, decisions, actions avec responsable et echeance, questions ouvertes.",
+      "description": "Transforme un enregistrement ou des notes en compte rendu structuré : date et participants, décisions, actions avec responsable et échéance, questions ouvertes.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -328,7 +330,8 @@
         "vision_images"
       ],
       "tags": [
-        "reunion"
+        "Réunion",
+        "Bureautique"
       ],
       "suggestions": [
         {
@@ -365,7 +368,7 @@
       "sets": [
         "clients"
       ],
-      "description": "Prospection et vente pour une PME : discovery structuree, qualification MEDDPICC, offres, propositions, outbound par signal, hygiene du pipeline, expansion de compte.",
+      "description": "Aide à vendre pour une PME : préparation de rendez-vous, qualification des prospects, offres et propositions, relances, suivi du pipeline commercial.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -380,7 +383,8 @@
         "vision_images"
       ],
       "tags": [
-        "commercial"
+        "Commercial",
+        "Métier"
       ],
       "suggestions": [
         {
@@ -417,7 +421,7 @@
       "sets": [
         "clients"
       ],
-      "description": "Visibilite et demande qualifiee : SEO technique et editorial, contenu, LinkedIn, e-mailing, social, et optimisation pour etre cite par les reponses IA.",
+      "description": "Aide à se faire connaître et à générer des demandes : référencement, contenus, LinkedIn, e-mailing, réseaux sociaux, visibilité dans les réponses des IA.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -432,7 +436,8 @@
         "vision_images"
       ],
       "tags": [
-        "marketing"
+        "Marketing",
+        "Métier"
       ],
       "suggestions": [
         {
@@ -469,7 +474,7 @@
       "sets": [
         "clients"
       ],
-      "description": "Contrats, RGPD et conformite : revue clause par clause par risque, cartographie des donnees, ecarts de conformite, checklist d intake client, plan d actions.",
+      "description": "Aide sur les contrats, le RGPD et la conformité : revue de contrat clause par clause, cartographie des données, écarts de conformité, plan d'actions. Ne remplace pas un avis juridique.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -484,8 +489,8 @@
         "server:mcp:obscura"
       ],
       "tags": [
-        "juridique",
-        "rgpd"
+        "Juridique",
+        "Métier"
       ],
       "suggestions": [
         {
@@ -547,7 +552,7 @@
         "sub_agent"
       ],
       "tags": [
-        "orchestrateur"
+        "Administration"
       ],
       "description": "Point d'entrée de la stack : fait lui-même les tâches simples (image, recherche web, lecture de document, transcription, voix, fichiers, état de la stack) et oriente vers l'agent spécialisé pour un vrai chantier.",
       "suggestions": [
@@ -621,8 +626,7 @@
         "sub_agent"
       ],
       "tags": [
-        "orchestrateur",
-        "utilisateurs"
+        "Assistant"
       ],
       "description": "Point d'entrée des utilisateurs : image, recherche web, lecture de document, transcription, voix, fichiers, documents Office ; oriente vers l'agent spécialisé pour un vrai chantier. Sans outil d'administration, et sans détails techniques sur l'installation.",
       "suggestions": [
@@ -700,9 +704,7 @@
         "sub_agent"
       ],
       "tags": [
-        "orchestrateur",
-        "test",
-        "petite-carte"
+        "Administration"
       ],
       "description": "Test du pipeline « petite carte » : même rôle et mêmes outils que L'orchestrateur, sur Spark-X2.6-4B (llama.cpp + DSpark) ; les images sont lues par LFM3-VL-2B (filtre vision_relais et outil voir_image).",
       "suggestions": [

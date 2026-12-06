@@ -124,3 +124,6 @@ http://certificat.{$BASE_DOMAIN} {
         file_server
     }
 }
+
+# Instances clients (./stack client creer) : un fichier par client
+import /etc/caddy/clients/*.caddy

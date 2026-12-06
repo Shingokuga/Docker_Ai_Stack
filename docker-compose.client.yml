@@ -1,0 +1,40 @@
+# ============================================================
+# Instance CLIENT (./stack client creer) : un Open WebUI avec SA base Postgres et SON Qdrant.
+# Les services partages (LiteLLM, recherche, lecture de documents, images, voix, studio video, reranker) sont
+# ceux du proprietaire, joints par le reseau partage « partage_net » (docker-compose.yml). Les bases, Qdrant et
+# l'interface du proprietaire n'y sont PAS : un client ne voit que ce qui est dans ce reseau.
+# Ce fichier reprend la definition de docker-compose.yml (extends) : une variable ajoutee a Open WebUI dans le
+# fichier principal arrive chez les clients au prochain ./stack client maj, sans second endroit a modifier.
+# COMPOSE_FILE=docker-compose.client.yml est ecrit dans le .env du client.
+# ============================================================
+name: ${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME manquant}
+
+services:
+  postgres:
+    extends: {file: docker-compose.yml, service: postgres}
+    networks: !override [default]
+
+  qdrant:
+    extends: {file: docker-compose.yml, service: qdrant}
+    networks: !override [default]
+    ports: !reset []
+
+  open-webui:
+    extends: {file: docker-compose.yml, service: open-webui}
+    environment:
+      # Jamais la cle maitre du proprietaire : sans cle d'instance, l'instance ne demarre pas.
+      OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:?LITELLM_INSTANCE_KEY manquant (instance client : jamais la cle maitre)}
+      RAG_OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:?LITELLM_INSTANCE_KEY manquant}
+    depends_on: !override
+      postgres: {condition: service_healthy}
+      qdrant: {condition: service_healthy}
+    networks: !override
+      default: {}
+      partage_net:
+        # nom unique : plusieurs clients sur le meme reseau partage (Caddy joint chaque instance par ce nom)
+        aliases: ["oi-${INSTANCE_NOM:?INSTANCE_NOM manquant}"]
+
+networks:
+  partage_net:
+    external: true
+    name: ${RESEAU_PARTAGE:-ustack_partage_net}

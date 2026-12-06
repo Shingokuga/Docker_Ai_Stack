@@ -299,7 +299,7 @@ services:
       timeout: 10s
       retries: 15
       start_period: 120s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
 
   # MARK: llama-vision
@@ -362,7 +362,7 @@ services:
       timeout: 10s
       retries: 15
       start_period: 90s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
 
   # MARK: bge-embed
@@ -447,7 +447,7 @@ services:
       timeout: 10s
       retries: 15
       start_period: 120s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
 
   # MARK: diarization
@@ -478,7 +478,7 @@ services:
       timeout: 10s
       retries: 15
       start_period: 60s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
 
 
@@ -781,7 +781,7 @@ services:
       retries: 10
       # 1er démarrage : migrations Prisma de la base, plusieurs minutes sur une machine chargée
       start_period: 240s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 4g
     #   cpus: 2.0
@@ -952,7 +952,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 2g
     #   cpus: 2.0
@@ -1013,7 +1013,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 120s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 8g
     #   cpus: 4.0
@@ -1046,7 +1046,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 30s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 1g
     #   cpus: 1.0
@@ -1093,6 +1093,8 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/certificat:/srv/certificat:ro
+      # un fichier par client (./stack client creer) : https://chat-<client>.<domaine> -> son Open WebUI
+      - ./caddy/clients:/etc/caddy/clients:ro
       - ${DATA_DIR:-./data}/caddy:/data/caddy
       - ${DATA_DIR:-./data}/comfyui/output:/comfyui/output:ro
     healthcheck:
@@ -1102,7 +1104,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 512m
     #   cpus: 1.0
@@ -1180,7 +1182,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 90s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 4g
     #   cpus: 2.0
@@ -1212,7 +1214,7 @@ services:
       - ${DATA_DIR:-./data}/studio-video/cache:/cache
     expose:
       - "8000"
-    networks: [studio_net]
+    networks: [studio_net, partage_net]
     logging: *default-logging
 
   # MARK: voix-fr
@@ -1242,7 +1244,7 @@ services:
       - ${DATA_DIR:-./data}/voix-fr/voix:/voix
     expose:
       - "8000"
-    networks: [studio_net]
+    networks: [studio_net, partage_net]
     logging: *default-logging
 
   # MARK: whisper
@@ -1292,7 +1294,7 @@ services:
       timeout: 10s
       retries: 60
       start_period: 120s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 8g
     #   cpus: 4.0
@@ -1571,7 +1573,7 @@ services:
       timeout: 10s
       retries: 15
       start_period: 120s
-    networks: [ai_net]
+    networks: [ai_net, partage_net]
     logging: *default-logging
     #   mem_limit: 16g
     #   cpus: 4.0
@@ -1682,6 +1684,12 @@ networks:
   # Studio video et voix : isoles du reste de la stack (seul Open WebUI y est aussi).
   studio_net:
     driver: bridge
+  # Reseau PARTAGE avec les instances clients (./stack client) : seuls y sont les services que les clients utilisent
+  # (LiteLLM, recherche, lecture de documents, images, voix, studio video, n8n pour les signalements) et Caddy.
+  # Les bases, Qdrant et l'interface du proprietaire n'y sont pas. Nom fixe : les instances clients le referencent.
+  partage_net:
+    driver: bridge
+    name: ${RESEAU_PARTAGE:-ustack_partage_net}
 
 # MARK: - Volumes
 volumes:
