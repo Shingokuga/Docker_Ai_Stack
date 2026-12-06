@@ -126,6 +126,23 @@ def deployer(dossier):
     return code
 
 
+def completer_requis(dossier):
+    """docker-compose.yml est lu en entier (extends) : ses variables obligatoires doivent avoir une valeur, meme pour des
+    services absents de l'instance. Valeur factice « inutilise » (jamais un secret du proprietaire)."""
+    chemin = os.path.join(dossier, ".env")
+    env = lire_env(chemin)
+    with open(os.path.join(dossier, "docker-compose.yml"), encoding="utf-8") as f:
+        requis = set(re.findall(r"\$\{(\w+):\?", f.read()))
+    with open(os.path.join(dossier, "versions.env"), encoding="utf-8") as f:
+        requis -= {l.split("=", 1)[0] for l in f if "=" in l}
+    manque = sorted(k for k in requis if k not in env)
+    if manque:
+        with open(chemin, "a", encoding="utf-8") as f:
+            f.write("# variables exigees par docker-compose.yml, sans usage dans une instance client\n")
+            for k in manque:
+                f.write("%s=inutilise\n" % k)
+
+
 def caddy_recharger():
     r = cwt.compose("exec", "-T", "caddy", "caddy", "reload", "--config", "/etc/caddy/Caddyfile")
     return r.returncode == 0
@@ -196,6 +213,8 @@ def creer(a):
         f.write("\n".join(lignes) + "\n")
     os.chmod(chemin_env, 0o600)
 
+    completer_requis(dossier)
+
     # 4. Caddy : un fichier par client
     with open(os.path.join(ROOT, "caddy", "clients", nom + ".caddy"), "w", encoding="utf-8") as f:
         f.write("%s {\n    tls internal\n    encode zstd gzip\n    header {\n        -Server\n        X-Content-Type-Options nosniff\n"
@@ -261,6 +280,8 @@ def mettre_a_jour_un(nom, c):
     if r.returncode != 0:
         echec("%s : git pull refuse : %s" % (nom, r.stderr.strip()[:200]))
         return False
+    shutil.copy(os.path.join(ROOT, "versions.env"), os.path.join(d, "versions.env"))
+    completer_requis(d)
     r = compose(d, "up", "-d", "--remove-orphans")
     if r.returncode != 0 or not attendre_ok(d, delai=300):
         echec("%s : demarrage apres mise a jour echoue : ./stack client retour %s" % (nom, nom))
