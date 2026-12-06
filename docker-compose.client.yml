@@ -23,7 +23,7 @@ services:
     extends: {file: docker-compose.yml, service: open-webui}
     environment:
       # Jamais la cle maitre du proprietaire : sans cle d'instance, l'instance ne demarre pas.
-      OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:?LITELLM_INSTANCE_KEY manquant (instance client : jamais la cle maitre)}
+      OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:?LITELLM_INSTANCE_KEY manquant, jamais la cle maitre sur un client}
       RAG_OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:?LITELLM_INSTANCE_KEY manquant}
     depends_on: !override
       postgres: {condition: service_healthy}
