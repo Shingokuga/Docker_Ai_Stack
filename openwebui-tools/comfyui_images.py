@@ -1,7 +1,7 @@
 """
 title: Generation d'images (ComfyUI)
 author: Stack Universelle AI
-version: 1.6.0
+version: 1.6.1
 description: Genere une image a partir d'une description avec MiniMax H3 Image (GGUF) sur ComfyUI et l'attache a la reponse dans le chat ; modifie une image de la conversation avec Qwen-Image-Edit-2511.
 requirements: httpx, pydantic
 """
@@ -173,7 +173,14 @@ def _id_fichier(f: dict):
     return m.group(1) if m else None
 
 
-async def _images_de_la_conversation(chat_id):
+def _a_le_droit(proprietaire_id, user) -> bool:
+    """Isolation entre comptes : Open WebUI accepte un chat_id qui n'est pas a l'utilisateur (il ne le refuse pas),
+    donc chaque outil verifie lui-meme le proprietaire du chat et de chaque fichier (les admins voient tout)."""
+    user = user or {}
+    return user.get("role") == "admin" or (bool(proprietaire_id) and proprietaire_id == user.get("id"))
+
+
+async def _images_de_la_conversation(chat_id, user=None):
     """[(nom, octets, type)] des images jointes ou generees dans la conversation, dans l'ordre chronologique."""
     import inspect
     from open_webui.models.chats import Chats
@@ -182,7 +189,7 @@ async def _images_de_la_conversation(chat_id):
 
     chat = Chats.get_chat_by_id(chat_id)
     chat = await chat if inspect.isawaitable(chat) else chat
-    if not chat:
+    if not chat or not _a_le_droit(chat.user_id, user):
         return []
     messages = ((chat.chat or {}).get("history") or {}).get("messages") or {}
     ids, vus = [], set()
@@ -199,7 +206,7 @@ async def _images_de_la_conversation(chat_id):
     for fid in ids:
         modele = Files.get_file_by_id(fid)
         modele = await modele if inspect.isawaitable(modele) else modele
-        if not modele or not getattr(modele, "path", None):
+        if not modele or not getattr(modele, "path", None) or not _a_le_droit(modele.user_id, user):
             continue
         chemin = await asyncio.to_thread(Storage.get_file, modele.path)
 
@@ -419,7 +426,7 @@ class Tools:
                 await statut("Demande refusee par la moderation", True)
                 return _message_refus(refus)
         try:
-            images = await _images_de_la_conversation(chat_id)
+            images = await _images_de_la_conversation(chat_id, __user__)
         except Exception as e:
             return "Lecture des images de la conversation impossible : " + type(e).__name__ + " " + str(e)[:200]
         if image_id.strip():

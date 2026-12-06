@@ -1,7 +1,7 @@
 """
 title: Voir les images et retrouver les fichiers
 author: Stack Universelle AI
-version: 2.0.1
+version: 2.0.2
 description: Montre une image au modele (jointe, generee, modifiee, capture d'ecran d'un outil comme le navigateur Obscura, image d'une autre conversation ou d'une adresse web) et retrouve les fichiers de l'utilisateur dans Open WebUI (images, documents, audio deja crees ou envoyes, toutes conversations). Modele avec vision (Qwen) : il voit l'image elle-meme. Modele sans vision (Spark) : LFM3-VL-2B la decrit.
 requirements: httpx, pydantic
 """
@@ -101,7 +101,14 @@ async def _sans_doublons(fichiers):
     return gardes
 
 
-async def _ids_images(chat_id) -> list:
+def _a_le_droit(proprietaire_id, user) -> bool:
+    """Isolation entre comptes : Open WebUI accepte un chat_id qui n'est pas a l'utilisateur (il ne le refuse pas),
+    donc chaque outil verifie lui-meme le proprietaire du chat et de chaque fichier (les admins voient tout)."""
+    user = user or {}
+    return user.get("role") == "admin" or (bool(proprietaire_id) and proprietaire_id == user.get("id"))
+
+
+async def _ids_images(chat_id, user=None) -> list:
     """Ids des images de la conversation (jointes, generees, renvoyees par un outil), de la plus ancienne a la
     plus recente, sans doublon de contenu."""
     from open_webui.models.chats import Chats
@@ -109,6 +116,8 @@ async def _ids_images(chat_id) -> list:
 
     ids = []
     chat = await _attendre(Chats.get_chat_by_id(chat_id))
+    if chat and not _a_le_droit(chat.user_id, user):
+        return []
     if chat:
         messages = ((chat.chat or {}).get("history") or {}).get("messages") or {}
         for m in messages.values():
@@ -133,7 +142,7 @@ async def _ids_images(chat_id) -> list:
     if not ids:
         return []
     fichiers = await _attendre(Files.get_files_by_ids(ids))
-    images = [f for f in fichiers or [] if _est_image(f)]
+    images = [f for f in fichiers or [] if _est_image(f) and _a_le_droit(f.user_id, user)]
     images.sort(key=lambda f: f.created_at or 0)
     return [f.id for f in await _sans_doublons(images)]
 
@@ -321,7 +330,7 @@ class Tools:
         else:
             from open_webui.models.files import Files
 
-            ids = await _ids_images(__chat_id__ or (__metadata__ or {}).get("chat_id"))
+            ids = await _ids_images(__chat_id__ or (__metadata__ or {}).get("chat_id"), __user__)
             if not ids:
                 return ("Aucune image dans cette conversation. Pour une image d'une autre conversation : "
                         "chercher_fichiers puis voir_image(image_id=...).")

@@ -1,7 +1,7 @@
 """
 title: Documents Office (Word, PDF, Excel, PowerPoint)
 author: Stack Universelle AI
-version: 2.0.0
+version: 2.0.1
 description: Cree un document Word, PDF, Excel ou PowerPoint a partir d'un contenu Markdown (titres, listes, tableaux, gras, italique) avec les images de la conversation et leurs legendes, et le joint a la reponse pour telechargement.
 requirements: python-docx, python-pptx, openpyxl, fpdf2, pydantic
 """
@@ -442,14 +442,21 @@ def _id_fichier(f: dict):
     return m.group(1) if m else None
 
 
-async def images_de_la_conversation(chat_id: str) -> list:
+def _a_le_droit(proprietaire_id, user) -> bool:
+    """Isolation entre comptes : Open WebUI accepte un chat_id qui n'est pas a l'utilisateur (il ne le refuse pas),
+    donc chaque outil verifie lui-meme le proprietaire du chat et de chaque fichier (les admins voient tout)."""
+    user = user or {}
+    return user.get("role") == "admin" or (bool(proprietaire_id) and proprietaire_id == user.get("id"))
+
+
+async def images_de_la_conversation(chat_id: str, user=None) -> list:
     """[(nom, octets)] des images jointes ou generees dans la conversation, dans l'ordre chronologique."""
     from open_webui.models.chats import Chats
     from open_webui.models.files import Files
     from open_webui.storage.provider import Storage
 
     chat = await _attendre(Chats.get_chat_by_id(chat_id))
-    if not chat:
+    if not chat or not _a_le_droit(chat.user_id, user):
         return []
     messages = ((chat.chat or {}).get("history") or {}).get("messages") or {}
     ordonnes = sorted(messages.values(), key=lambda m: m.get("timestamp") or 0)
@@ -466,7 +473,7 @@ async def images_de_la_conversation(chat_id: str) -> list:
     images = []
     for fid in ids:
         modele = await _attendre(Files.get_file_by_id(fid))
-        if not modele or not getattr(modele, "path", None):
+        if not modele or not getattr(modele, "path", None) or not _a_le_droit(modele.user_id, user):
             continue
         chemin = await asyncio.to_thread(Storage.get_file, modele.path)
 
@@ -529,7 +536,7 @@ class Tools:
             if any(b[0] == "image" for b in blocs):
                 if not chat_id:
                     return "Impossible d'inserer des images : pas de conversation enregistree. Enleve les lignes ![...](image:N)."
-                images = (await images_de_la_conversation(chat_id))[: self.valves.MAX_IMAGES]
+                images = (await images_de_la_conversation(chat_id, user))[: self.valves.MAX_IMAGES]
             octets, n_images, avert = await asyncio.to_thread(RENDUS[ext], titre, blocs, images)
             if request is None or not user:
                 return "Fichier construit mais impossible de le joindre (contexte Open WebUI absent)."
