@@ -3446,56 +3446,6 @@
    "_note": "Un modele non concerne : le message passe tel quel (aucun service requis)."
   },
   {
-   "id": "memoire-entree",
-   "outil": "auto_memory",
-   "fonction": "inlet",
-   "args": {
-    "body": {
-     "messages": [
-      {
-       "role": "user",
-       "content": "bonjour"
-      }
-     ]
-    }
-   },
-   "attendu": {
-    "chemins": {
-     "messages.0.content": "bonjour"
-    }
-   }
-  },
-  {
-   "id": "memoire-sortie-neutre",
-   "outil": "auto_memory",
-   "fonction": "outlet",
-   "args": {
-    "body": {
-     "messages": [
-      {
-       "role": "user",
-       "content": "Merci."
-      },
-      {
-       "role": "assistant",
-       "content": "De rien."
-      }
-     ]
-    }
-   },
-   "lent": true,
-   "requires": [
-    "litellm"
-   ],
-   "limite": 180,
-   "attendu": {
-    "chemins": {
-     "messages.1.content": "De rien"
-    }
-   },
-   "_note": "Message sans information memorisable : verifie que le filtre (appel au LLM) se termine sans erreur. Verifie le bug Users.get_user_by_id asynchrone."
-  },
-  {
    "id": "export-excel",
    "outil": "export_to_excel",
    "fonction": "action",

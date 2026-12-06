@@ -92,8 +92,8 @@ def main():
         corps = [c for ch, c in api.ecritures if ch.endswith(("/update", "/create")) and c.get("params")]
         return (corps[0]["meta"].get("builtinTools") if corps else "aucun envoi")
 
-    if builtin({"outil_skills": False}) == {"skills": False} and builtin({}) is None:
-        print("OK  outil_skills false : builtinTools.skills a false, et seulement pour cet agent")
+    if builtin({"outil_skills": False}) == {"subagents": False, "skills": False} and builtin({}) == {"subagents": False}:
+        print("OK  outil_skills false : builtinTools.skills a false, et seulement pour cet agent ; delegate_task retire partout")
     else:
         print("ECHEC : outil_skills mal applique : %r / %r" % (builtin({"outil_skills": False}), builtin({})))
         echecs += 1

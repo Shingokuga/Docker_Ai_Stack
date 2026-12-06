@@ -366,6 +366,9 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
         else:
             warn("outil lancer_agent absent : delegation par delegate_task (l'agent lance aura les outils de « "
                  + agent["name"] + " », pas les siens). ./stack outils puis ./stack agents.")
+    # Aucun agent ne garde delegate_task (decision du 2026-12-06) : il se delegue a lui-meme. lancer_agent et sub_agent
+    # sont des outils a part, non concernes.
+    corps["meta"].setdefault("builtinTools", {})["subagents"] = False
     # outil_skills false : Open WebUI 0.13 injecte a chaque tour un appel cache list_available_skills avec TOUS les
     # skills lisibles par le compte (ceux des autres agents compris, ~19 000 caracteres) : sur un « bonjour »,
     # l'orchestrateur enchainait view_skill puis generer_image. Sans l'outil, ni liste ni view_skill ; et sans skillIds,

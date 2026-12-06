@@ -822,6 +822,9 @@ services:
       # Les statistiques chiffrees (/api/v1/analytics : modeles, utilisateurs, jetons, par jour) restent ; seules
       # celles qui montrent le contenu des messages sont coupees.
       ENABLE_ADMIN_CHAT_ACCESS: ${ENABLE_ADMIN_CHAT_ACCESS:-false}
+      # Memoire : relecture native toutes les 5 questions (remplace le filtre auto_memory, un appel a chaque reponse).
+      ENABLE_MEMORY_BACKGROUND_REVIEW: ${ENABLE_MEMORY_BACKGROUND_REVIEW:-true}
+      MEMORIES_REVIEW_INTERVAL_TURNS: ${MEMORIES_REVIEW_INTERVAL_TURNS:-5}
       ENABLE_ADMIN_EXPORT: ${ENABLE_ADMIN_EXPORT:-false}
       # Pas de compteur de connectes visible par tous, pas d'appel sortant de verification de version, pas de gadgets
       ENABLE_PUBLIC_ACTIVE_USERS_COUNT: ${ENABLE_PUBLIC_ACTIVE_USERS_COUNT:-false}

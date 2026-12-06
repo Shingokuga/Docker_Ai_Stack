@@ -22,26 +22,6 @@
       "acces": "admin"
     },
     {
-      "id": "auto_memory",
-      "file": "auto_memory.py",
-      "name": "Mémoire automatique (Auto Memory)",
-      "description": "Filtre qui extrait et stocke automatiquement les informations valables des conversations en Mémoires Open WebUI.",
-      "requires": [
-        "open-webui"
-      ],
-      "type": "filter",
-      "valves": {
-        "openai_api_url": "http://litellm:4000/v1",
-        "model": "chat",
-        "api_key": "env:LITELLM_CLE_OI"
-      },
-      "refresh": [
-        "openai_api_url",
-        "model"
-      ],
-      "smoke": null
-    },
-    {
       "id": "moderation_images",
       "file": "moderation_images.py",
       "name": "Modération des images",
