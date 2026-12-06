@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""surveillance.py — controle de la stack toutes les 5 minutes ; alerte seulement quand l'etat CHANGE.
+
+    ./stack surveillance            un passage (ce que fait la tache cron)
+    ./stack surveillance --etat     affiche l'etat sans alerter
+    ./stack surveillance --test     envoie une alerte de test
+    ./stack surveillance --cron     installe la tache (toutes les 5 minutes)
+
+Controles : conteneurs (malsain, redemarrage en boucle, arret anormal, service qui s'arrete), GPU (pilote
+joignable, temperature), disque (racine et sauvegardes), modele de chat (vrai appel d'un jeton via LiteLLM),
+ComfyUI (joignable ; faux manque de memoire « Requested 4 bytes » -> redemarrage automatique), derniere
+sauvegarde (moins de 26 h si la tache est installee).
+
+Alertes : POST JSON sur le webhook n8n « ustack-alertes » (workflow « Alertes de la stack » -> Telegram,
+cree par scripts/n8n-alertes.py). Si n8n ne repond pas, l'alerte reste dans data/surveillance/alertes.log.
+Etat courant (pour l'interface ou d'autres outils) : data/surveillance/etat.json.
+"""
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+spec = importlib.util.spec_from_file_location("cwt", os.path.join(ROOT, "scripts", "create-webui-tools.py"))
+cwt = importlib.util.module_from_spec(spec)
+_argv, sys.argv = sys.argv, sys.argv[:1]
+spec.loader.exec_module(cwt)
+sys.argv = _argv
+
+DOSSIER = os.path.join(ROOT, "data", "surveillance")
+ETAT = os.path.join(DOSSIER, "etat.json")
+JOURNAL = os.path.join(DOSSIER, "alertes.log")
+TEMP_MAX = 85
+DISQUE_MIN_POURCENT = 10
+FAUX_OOM = "would exceed allowed memory"
+
+
+def sh(*cmd, timeout=60):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        return subprocess.CompletedProcess(cmd, 1, "", str(e))
+
+
+def controles(env, precedent):
+    """{cle: (niveau, message)} des problemes en cours ; niveau = critique | alerte. + infos (actions faites)."""
+    pb, infos, en_marche = {}, [], []
+    # 1. Conteneurs
+    r = cwt.compose("ps", "-a", "--format", "{{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}")
+    for ligne in r.stdout.split():
+        svc, etat, sante, code = (ligne.split("|") + ["", "", ""])[:4]
+        if etat == "running":
+            en_marche.append(svc)
+            if sante == "unhealthy":
+                pb["conteneur:" + svc] = ("alerte", "Service %s en mauvaise sante (healthcheck en echec)" % svc)
+        elif etat == "restarting":
+            pb["conteneur:" + svc] = ("critique", "Service %s redemarre en boucle" % svc)
+        elif etat in ("exited", "dead") and code not in ("0", ""):
+            pb["conteneur:" + svc] = ("critique", "Service %s arrete (code %s)" % (svc, code))
+    for svc in precedent.get("en_marche", []):
+        if svc not in en_marche and "conteneur:" + svc not in pb:
+            pb["conteneur:" + svc] = ("alerte", "Service %s ne tourne plus (il tournait au controle precedent)" % svc)
+    # 2. GPU
+    g = sh("nvidia-smi", "--query-gpu=temperature.gpu,memory.used,memory.total,power.draw", "--format=csv,noheader,nounits")
+    gpu = {}
+    if g.returncode != 0:
+        msg = (g.stdout + g.stderr).strip()[:200]
+        pb["gpu"] = ("critique", "Carte graphique injoignable (nvidia-smi : %s). Pilote mis a jour sans redemarrage ?" % msg)
+    else:
+        t, used, total, watts = [float(x) for x in g.stdout.strip().split(",")[:4]]
+        gpu = {"temperature": t, "vram_mo": used, "vram_total_mo": total, "watts": watts}
+        if t >= TEMP_MAX:
+            pb["gpu:temperature"] = ("alerte", "Carte graphique a %d C (seuil %d C)" % (t, TEMP_MAX))
+    # 3. Disques
+    for nom, chemin in (("racine", "/"), ("sauvegardes", os.path.expanduser(env.get("SAUVEGARDES_DIR") or "~/sauvegardes-ustack"))):
+        if os.path.isdir(chemin):
+            u = shutil.disk_usage(chemin)
+            libre = 100 * u.free / u.total
+            if libre < DISQUE_MIN_POURCENT:
+                pb["disque:" + nom] = ("alerte", "Disque %s presque plein : %.0f %% libre (%d Go)" % (nom, libre, u.free // 2**30))
+    # 4. Modele de chat : un vrai appel d'un jeton (detecte SGLang bloque, pas seulement arrete)
+    ip = cwt.container_ip("litellm")
+    if ip and "sglang" in en_marche:
+        cle = env.get("LITELLM_INSTANCE_KEY") or env.get("LITELLM_MASTER_KEY", "")
+        req = urllib.request.Request("http://%s:4000/v1/chat/completions" % ip, method="POST",
+                                     data=json.dumps({"model": "chat", "max_tokens": 1,
+                                                      "messages": [{"role": "user", "content": "ok"}]}).encode(),
+                                     headers={"Authorization": "Bearer " + cle, "Content-Type": "application/json"})
+        t0 = time.time()
+        try:
+            urllib.request.urlopen(req, timeout=90).read()
+            if time.time() - t0 > 60:
+                pb["modele"] = ("alerte", "Le modele de chat repond tres lentement (%.0f s pour un jeton)" % (time.time() - t0))
+        except Exception as e:
+            pb["modele"] = ("critique", "Le modele de chat ne repond plus (%s). Les utilisateurs recoivent une erreur." % type(e).__name__)
+    elif "sglang" in precedent.get("en_marche", []) and "sglang" not in en_marche:
+        pass  # deja signale par la regle des conteneurs
+    # 5. ComfyUI : faux manque de memoire -> redemarrage automatique (vu le 2026-12-06 apres un reboot)
+    if "comfyui" in en_marche:
+        logs = sh("docker", "logs", "--since", "6m", "comfyui")
+        if FAUX_OOM in (logs.stdout + logs.stderr) and "Currently allocated     : 0 bytes" in (logs.stdout + logs.stderr):
+            sh("docker", "restart", "comfyui", timeout=180)
+            infos.append(("alerte", "ComfyUI bloque (faux manque de memoire GPU) : redemarre automatiquement. "
+                                    "Les images en cours ont echoue, les suivantes fonctionnent."))
+    # 6. Sauvegarde : seulement si la tache est installee
+    cron = sh("crontab", "-l").stdout
+    if "# ustack-sauvegarde" in cron:
+        racine = os.path.join(os.path.expanduser(env.get("SAUVEGARDES_DIR") or "~/sauvegardes-ustack"), "quotidiennes")
+        bonnes = [d for d in (os.listdir(racine) if os.path.isdir(racine) else [])
+                  if not os.path.exists(os.path.join(racine, d, "ECHEC"))]
+        recente = max((os.path.getmtime(os.path.join(racine, d)) for d in bonnes), default=0)
+        if time.time() - recente > 26 * 3600:
+            pb["sauvegarde"] = ("alerte", "Aucune sauvegarde reussie depuis plus de 26 h")
+    return pb, infos, en_marche, gpu
+
+
+def envoyer(env, alertes):
+    """alertes : [(niveau, message)] -> n8n ; journal local si n8n ne repond pas."""
+    if not alertes:
+        return
+    os.makedirs(DOSSIER, exist_ok=True)
+    instance = env.get("INSTANCE_NOM") or "principale"
+    texte = "\n".join({"critique": "🔴 ", "alerte": "🟠 ", "retabli": "✅ ", "info": "ℹ️ "}.get(n, "") + m for n, m in alertes)
+    corps = {"instance": instance, "texte": "Stack « %s »\n%s" % (instance, texte),
+             "alertes": [{"niveau": n, "message": m} for n, m in alertes], "date": time.strftime("%Y-%m-%d %H:%M:%S")}
+    ok = False
+    ip = cwt.container_ip("n8n")
+    if ip:
+        req = urllib.request.Request("http://%s:5678/webhook/ustack-alertes" % ip, method="POST",
+                                     data=json.dumps(corps).encode(), headers={"Content-Type": "application/json"})
+        try:
+            urllib.request.urlopen(req, timeout=20).read()
+            ok = True
+        except Exception as e:
+            corps["n8n"] = "non envoye : %s" % e
+    with open(JOURNAL, "a", encoding="utf-8") as f:
+        f.write(json.dumps(corps, ensure_ascii=False) + "\n")
+    print(("envoye a n8n" if ok else "n8n indisponible, journal local") + " :\n" + texte)
+
+
+def main():
+    env = cwt.read_env()
+    if "--cron" in sys.argv:
+        ligne = "*/5 * * * * cd %s && python3 scripts/surveillance.py >> %s/surveillance.log 2>&1 # ustack-surveillance" % (ROOT, os.path.expanduser("~"))
+        cron = sh("crontab", "-l").stdout
+        nouveau = "".join(l + "\n" for l in cron.splitlines() if "# ustack-surveillance" not in l) + ligne + "\n"
+        subprocess.run(["crontab", "-"], input=nouveau, text=True, check=True)
+        print("Tache installee : " + ligne)
+        return 0
+    if "--test" in sys.argv:
+        envoyer(env, [("info", "Alerte de test : la chaine surveillance -> n8n -> Telegram fonctionne.")])
+        return 0
+    precedent = json.load(open(ETAT)) if os.path.exists(ETAT) else {}
+    pb, infos, en_marche, gpu = controles(env, precedent)
+    if "--etat" in sys.argv:
+        print(json.dumps({"problemes": pb, "gpu": gpu, "services": len(en_marche)}, indent=1, ensure_ascii=False))
+        return 0
+    anciens = precedent.get("problemes", {})
+    alertes = [tuple(v) for k, v in pb.items() if k not in anciens] + infos
+    alertes += [("retabli", "Retabli : " + v[1]) for k, v in anciens.items() if k not in pb]
+    envoyer(env, alertes)
+    os.makedirs(DOSSIER, exist_ok=True)
+    json.dump({"date": time.strftime("%Y-%m-%d %H:%M:%S"), "problemes": pb, "en_marche": en_marche, "gpu": gpu},
+              open(ETAT, "w"), indent=1, ensure_ascii=False)
+    if not alertes:
+        print("%s : RAS (%d services, %d probleme(s) en cours)" % (time.strftime("%H:%M"), len(en_marche), len(pb)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -65,9 +65,20 @@ Les données critiques sont dans les dossiers suivants (relatifs à `DATA_DIR`, 
 
 ## Monitoring et alertes
 
-### État actuel
+### Surveillance : `./stack surveillance`
 
-Aucun système de monitoring ou d'alerting n'est déployé dans la stack.
+Contrôle toutes les 5 minutes (tâche cron : `./stack surveillance --cron`) ; **alerte seulement quand l'état change** (un message à l'apparition d'un problème, un « Rétabli » à sa disparition).
+
+| Contrôle | Alerte |
+|---|---|
+| Conteneurs | malsain, redémarrage en boucle, arrêté avec un code d'erreur, service qui tournait et ne tourne plus |
+| GPU | `nvidia-smi` en erreur (pilote mis à jour sans redémarrage), température ≥ 85 °C |
+| Disques | racine ou dossier de sauvegarde sous 10 % libres |
+| Modèle de chat | vrai appel d'un jeton via LiteLLM : pas de réponse, ou plus de 60 s |
+| ComfyUI | faux manque de mémoire (« Requested 4 bytes ») : **redémarrage automatique** puis message |
+| Sauvegarde | aucune sauvegarde réussie depuis 26 h (si la tâche de sauvegarde est installée) |
+
+Envoi : webhook n8n `ustack-alertes`, workflow « Alertes de la stack » créé par `./stack alertes-n8n` (webhook → Telegram). Une fois : dans n8n, renseigner l'identifiant Telegram (jeton du bot de @BotFather) et le chat ID dans le nœud Telegram, activer le workflow, puis `./stack surveillance --test`. Tant que n8n ne répond pas, les alertes restent dans `data/surveillance/alertes.log`. État courant : `data/surveillance/etat.json`.
 
 ### Supervision basique
 

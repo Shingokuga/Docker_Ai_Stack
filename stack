@@ -1702,6 +1702,14 @@ case "${1:-}" in
         # N requetes simultanees sur le chat + VRAM, puissance, temperature ; ex. ./stack test-charge 5 10
         exec python3 scripts/test-charge.py "${@:2}"
         ;;
+    surveillance|monitoring)
+        # controle de la stack, alerte n8n -> Telegram quand l'etat change ; --etat, --test, --cron (toutes les 5 min)
+        exec python3 scripts/surveillance.py "${@:2}"
+        ;;
+    alertes-n8n)
+        # cree/met a jour le workflow n8n « Alertes de la stack » (webhook -> Telegram)
+        exec python3 scripts/n8n-alertes.py "${@:2}"
+        ;;
     durcir|harden)
         # reimpose les reglages de securite d'Open WebUI (invitation, message d'attente, URL publique) ; --simuler
         exec python3 scripts/durcir-openwebui.py "${@:2}"
