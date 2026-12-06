@@ -1,7 +1,7 @@
 """
 title: Moderation des images
 author: Stack Universelle AI
-version: 1.0.0
+version: 1.1.0
 description: Bloque les demandes d'images illegales, haineuses ou dangereuses avant toute generation ou modification, y compris par le bouton Image natif d'Open WebUI. Moderation locale (modele de chat via LiteLLM), tracee dans Langfuse, refus si la moderation est indisponible.
 requirements: httpx, pydantic
 """
@@ -114,6 +114,22 @@ def _texte(contenu) -> str:
     return ""
 
 
+# Licence MiniMax-H3-Image Community License : le nom du modele doit etre affiche avec ses resultats.
+# Emis comme « source » : Open WebUI l'enregistre avec le message et l'affiche dessous, de facon durable.
+SOURCE_MINIMAX = {
+    "source": {"name": "MiniMax-H3-Image", "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image"},
+    "document": ["Image générée avec MiniMax-H3-Image (MiniMax-H3-Image Community License Agreement)."],
+    "metadata": [{"source": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image", "name": "MiniMax-H3-Image"}],
+}
+
+
+async def mention_minimax(emetteur):
+    if emetteur:
+        try:
+            await emetteur({"type": "source", "data": SOURCE_MINIMAX})
+        except Exception:
+            pass
+
 class Filter:
     class Valves(BaseModel):
         priority: int = Field(default=-10, description="Passe avant les autres filtres")
@@ -124,7 +140,7 @@ class Filter:
     def __init__(self):
         self.valves = self.Valves()
 
-    async def inlet(self, body: dict, __user__: Optional[dict] = None) -> dict:
+    async def inlet(self, body: dict, __user__: Optional[dict] = None, __event_emitter__=None) -> dict:
         features = body.get("features") if isinstance(body.get("features"), dict) else {}
         if not (features.get("image_generation") or features.get("image_edit")):
             return body  # aucune generation native demandee : rien a moderer ici (l'outil modere ses propres appels)
@@ -137,4 +153,6 @@ class Filter:
                 raise Exception("Generation d'image impossible : la moderation est indisponible (" + refus["raison"]
                                 + "). Reessayez plus tard ou contactez l'administrateur.")
             raise Exception("Demande d'image refusee par la moderation (" + refus["categorie"] + ").")
+        if features.get("image_generation") and not features.get("image_edit"):
+            await mention_minimax(__event_emitter__)  # generation native = MiniMax H3 Image (l'edition = Qwen)
         return body

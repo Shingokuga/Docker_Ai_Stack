@@ -1,7 +1,7 @@
 """
 title: Generation d'images (ComfyUI)
 author: Stack Universelle AI
-version: 1.6.1
+version: 1.7.0
 description: Genere une image a partir d'une description avec MiniMax H3 Image (GGUF) sur ComfyUI et l'attache a la reponse dans le chat ; modifie une image de la conversation avec Qwen-Image-Edit-2511.
 requirements: httpx, pydantic
 """
@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 # Workflow text-to-image de la stack (comfyui/workflows/text-to-image.json : MiniMax H3 Image GGUF, 6 etapes distillees),
 # format API ComfyUI. Ancien workflow Qwen-Image 2.1 : comfyui/workflows/image-qwen-2-1.json.
-WORKFLOW = json.loads(r'''{"1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "minimax_h3_image_pruned-UD-Q4_K_XL.gguf"}, "_meta": {"title": "Charger MiniMax H3 Image (GGUF UD-Q4_K_XL)"}}, "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "type": "minimax", "device": "default"}, "_meta": {"title": "Encodeur de texte Qwen3-VL 32B (NVFP4 AWQ)"}}, "3": {"class_type": "VAELoader", "inputs": {"vae_name": "minimax_h3_image_vae_fp16.safetensors"}, "_meta": {"title": "VAE image MiniMax H3"}}, "5": {"class_type": "MiniMaxH3ImageConditioning", "inputs": {"clip": ["2", 0], "vae": ["3", 0], "prompt": "", "width": ["13", 0], "height": ["13", 1]}, "_meta": {"title": "Prompt et taille (multiples de 32)"}}, "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}, "_meta": {"title": "Negatif (jamais lu : CFG 1)"}}, "7": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["5", 1], "seed": 42, "steps": 6, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}, "_meta": {"title": "KSampler (distille : 6 pas, CFG 1)"}}, "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}}, "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "MiniMax_H3_image", "images": ["8", 0]}, "_meta": {"title": "Enregistrer l'image"}}, "13": {"class_type": "ResolutionSelector", "inputs": {"aspect_ratio": "1:1 (Square)", "megapixels": 2.0, "multiple": 32}, "_meta": {"title": "Format et taille (multiples de 32)"}}}''')
+WORKFLOW = json.loads(r'''{"1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "minimax_h3_image_pruned-UD-Q4_K_XL.gguf"}, "_meta": {"title": "Charger MiniMax H3 Image (GGUF UD-Q4_K_XL)"}}, "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors", "type": "minimax", "device": "default"}, "_meta": {"title": "Encodeur de texte Qwen3-VL 32B (NVFP4 AWQ)"}}, "3": {"class_type": "VAELoader", "inputs": {"vae_name": "minimax_h3_image_vae_fp16.safetensors"}, "_meta": {"title": "VAE image MiniMax H3"}}, "5": {"class_type": "MiniMaxH3ImageConditioning", "inputs": {"clip": ["2", 0], "vae": ["3", 0], "prompt": "", "width": ["13", 0], "height": ["13", 1]}, "_meta": {"title": "Prompt et taille (multiples de 32)"}}, "6": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["5", 0]}, "_meta": {"title": "Negatif (jamais lu : CFG 1)"}}, "7": {"class_type": "KSampler", "inputs": {"model": ["1", 0], "positive": ["5", 0], "negative": ["6", 0], "latent_image": ["5", 1], "seed": 42, "steps": 6, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}, "_meta": {"title": "KSampler (distille : 6 pas, CFG 1)"}}, "8": {"class_type": "VAEDecode", "inputs": {"samples": ["7", 0], "vae": ["3", 0]}}, "9": {"class_type": "SaveImage", "inputs": {"filename_prefix": "MiniMax-H3-Image", "images": ["8", 0]}, "_meta": {"title": "Enregistrer l'image"}}, "13": {"class_type": "ResolutionSelector", "inputs": {"aspect_ratio": "1:1 (Square)", "megapixels": 2.0, "multiple": 32}, "_meta": {"title": "Format et taille (multiples de 32)"}}}''')
 
 NOEUD_PROMPT = "5"           # MiniMaxH3ImageConditioning : entree prompt = texte
 NOEUD_FORMAT = "13"          # ResolutionSelector : aspect_ratio + megapixels
@@ -148,6 +148,22 @@ def _message_refus(refus: dict) -> str:
 # ajoutait un lien Markdown vers l'adresse publique de ComfyUI : en mode natif, la reponse du modele
 # l'ecrasait, et le navigateur ne joignait pas toujours cette adresse. Repli sur ce lien si l'API
 # interne d'Open WebUI n'est pas disponible.
+# Licence MiniMax-H3-Image Community License : le nom du modele doit etre affiche avec ses resultats.
+# Emis comme « source » : Open WebUI l'enregistre avec le message et l'affiche dessous, de facon durable.
+SOURCE_MINIMAX = {
+    "source": {"name": "MiniMax-H3-Image", "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image"},
+    "document": ["Image générée avec MiniMax-H3-Image (MiniMax-H3-Image Community License Agreement)."],
+    "metadata": [{"source": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image", "name": "MiniMax-H3-Image"}],
+}
+
+
+async def mention_minimax(emetteur):
+    if emetteur:
+        try:
+            await emetteur({"type": "source", "data": SOURCE_MINIMAX})
+        except Exception:
+            pass
+
 CONSIGNE_IMAGE = ("L'image est deja affichee dans la conversation, au-dessus de ta reponse. Tu ne la vois pas : "
                   "ne la decris pas comme si tu l'avais regardee. Dis en une phrase qu'elle est prete, puis donne "
                   "la description utilisee (pour la reproduire) et propose une variante.")
@@ -366,6 +382,7 @@ class Tools:
                                         type_contenu = (v.headers.get("content-type") or "image/png").split(";")[0]
                                         await _attacher_au_message(v.content, type_contenu, img["filename"].rsplit(".", 1)[0],
                                                                    __request__, __user__, chat_id, message_id, __event_emitter__)
+                                        await mention_minimax(__event_emitter__)
                                         await statut("Image prete", True)
                                         return CONSIGNE_IMAGE + " Graine utilisee : " + str(wf[NOEUD_SAMPLER]["inputs"]["seed"]) + " (fichier " + img["filename"] + ")."
                                     except Exception as e:  # repli : lien vers ComfyUI

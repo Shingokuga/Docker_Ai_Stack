@@ -10,10 +10,13 @@ sa valeur. Ce script remet les bonnes valeurs par l'API d'administration. Idempo
 Reglages (surchargeables dans .env) :
 - ENABLE_SIGNUP=false, DEFAULT_USER_ROLE=pending : comptes par invitation ;
 - PENDING_USER_OVERLAY_TITLE / _CONTENT : message en francais vu par un compte en attente ;
-- WEBUI_URL = WEBUI_URL_PUBLIC : adresse utilisee dans les liens de partage et les notifications.
+- WEBUI_URL = WEBUI_URL_PUBLIC : adresse utilisee dans les liens de partage et les notifications ;
+- permissions des non-admins (par defaut ET dans chaque groupe, car Open WebUI retient la plus permissive) :
+  chat.system_prompt et chat.params coupes : seul l'admin modifie le prompt systeme et les reglages des agents.
 Le CORS (CORS_ALLOW_ORIGIN) est une variable d'environnement non persistante : docker-compose.yml.
 """
 import importlib.util
+import json
 import os
 import sys
 
@@ -26,9 +29,49 @@ sys.argv = sys_argv
 
 SIMULER = "--simuler" in sys.argv
 
+# Permissions imposees aux non-admins, quel que soit le groupe.
+PERMISSIONS = {"chat": {"system_prompt": False, "params": False}}
+
 TITRE = "Compte en attente de validation"
 MESSAGE = ("Votre compte a bien été créé. Il sera activé par l'administrateur ; vous recevrez une confirmation. "
            "Pour toute question, contactez votre interlocuteur habituel.")
+
+
+def a_corriger(perms):
+    return {(sec, k): v for sec, cles in PERMISSIONS.items() for k, v in cles.items()
+            if ((perms or {}).get(sec) or {}).get(k, True) != v}
+
+
+def appliquer(perms):
+    perms = json.loads(json.dumps(perms or {}))
+    for sec, cles in PERMISSIONS.items():
+        perms.setdefault(sec, {}).update(cles)
+    return perms
+
+
+def permissions(api):
+    """Coupe les permissions de PERMISSIONS dans les permissions par defaut et dans chaque groupe."""
+    erreurs = 0
+    st, defaut = api.call("GET", "/api/v1/users/default/permissions")
+    cibles = [("permissions par defaut", defaut, lambda p: api.call("POST", "/api/v1/users/default/permissions", p))]
+    st, groupes = api.call("GET", "/api/v1/groups/")
+    for g in groupes if isinstance(groupes, list) else []:
+        form = {"name": g["name"], "description": g.get("description") or "", "data": g.get("data"),
+                "parent_group_id": g.get("parent_group_id")}
+        cibles.append(("groupe « %s »" % g["name"], g.get("permissions"),
+                       lambda p, gid=g["id"], f=form: api.call("POST", "/api/v1/groups/id/%s/update" % gid, dict(f, permissions=p))))
+    for nom, perms, ecrire in cibles:
+        diff = a_corriger(perms)
+        if not diff:
+            continue
+        print("%-30s %s -> False" % (nom, ", ".join(sec + "." + k for sec, k in diff)))
+        if SIMULER:
+            continue
+        st, rep = ecrire(appliquer(perms))
+        if st != 200:
+            print("ECHEC %s : %s %s" % (nom, st, str(rep)[:200]), file=sys.stderr)
+            erreurs = 1
+    return erreurs
 
 
 def main():
@@ -53,12 +96,13 @@ def main():
         print("Lecture de la configuration impossible : %s %s" % (st, conf), file=sys.stderr)
         return 1
 
+    erreurs = permissions(api)
     changes = {k: v for k, v in voulu.items() if conf.get(k) != v}
     for k, v in changes.items():
         print("%-30s %r -> %r" % (k, conf.get(k), v))
     if not changes:
-        print("OK : deja conforme")
-        return 0
+        print("OK : reglages generaux deja conformes")
+        return erreurs
     if SIMULER:
         print("(simulation : rien n'est modifie)")
         return 0
@@ -73,7 +117,7 @@ def main():
         print("ECHEC : non applique : " + ", ".join(restes), file=sys.stderr)
         return 1
     print("OK : %d reglage(s) applique(s)" % len(changes))
-    return 0
+    return erreurs
 
 
 if __name__ == "__main__":

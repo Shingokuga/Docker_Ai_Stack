@@ -111,7 +111,7 @@
  "9": {
   "class_type": "SaveImage",
   "inputs": {
-   "filename_prefix": "MiniMax_H3_image",
+   "filename_prefix": "MiniMax-H3-Image",
    "images": [
     "8",
     0
