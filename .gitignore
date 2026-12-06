@@ -19,3 +19,4 @@ caddy/certificat/marque-pages.html
 *.bak
 *.bak.*
 *.bak-*
+caddy/clients/*.caddy
