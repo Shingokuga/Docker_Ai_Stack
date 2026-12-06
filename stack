@@ -1698,6 +1698,10 @@ case "${1:-}" in
         # cle LiteLLM dediee a cette instance (limites, consommation par cle ; 3 au plus) ; --liste, --simuler
         exec python3 scripts/cle-instance.py "${@:2}"
         ;;
+    test-charge)
+        # N requetes simultanees sur le chat + VRAM, puissance, temperature ; ex. ./stack test-charge 5 10
+        exec python3 scripts/test-charge.py "${@:2}"
+        ;;
     durcir|harden)
         # reimpose les reglages de securite d'Open WebUI (invitation, message d'attente, URL publique) ; --simuler
         exec python3 scripts/durcir-openwebui.py "${@:2}"
