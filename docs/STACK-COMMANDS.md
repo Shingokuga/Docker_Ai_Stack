@@ -154,6 +154,19 @@ place d une release, pas de rebuild a date identique (hash different).
 ./stack update              # sauvegarde versions.env, pull, recreation, test, rollback
 ```
 
+## ./stack durcir
+
+```bash
+./stack durcir --simuler   # affiche les reglages d'Open WebUI qui ne sont pas conformes
+./stack durcir             # les applique (idempotent)
+```
+
+Les variables d'Open WebUI ne comptent qu'au premier demarrage ; ensuite la base garde sa valeur. Ce script
+reimpose par l'API : inscription fermee (`ENABLE_SIGNUP=false`), comptes en attente par defaut
+(`DEFAULT_USER_ROLE=pending`), message en francais des comptes en attente, `WEBUI_URL = WEBUI_URL_PUBLIC`
+(liens de partage et notifications). A lancer sur chaque nouvelle instance client.
+Le CORS (`CORS_ALLOW_ORIGIN`) est fixe dans `docker-compose.yml` : URL publique + URL LAN, jamais `*`.
+
 ## ./stack sauvegarde
 
 ```bash

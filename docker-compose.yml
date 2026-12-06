@@ -809,6 +809,14 @@ services:
       WEBUI_URL: ${WEBUI_URL_PUBLIC:-https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}}
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?WEBUI_SECRET_KEY manquant}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/openwebui
+      # Origines autorisees (CORS et websocket) : l'URL publique + l'URL LAN, jamais "*".
+      # Liste separee par des ";". Une origine absente casse le chat sur cette adresse (Socket.IO la refuse).
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:-${WEBUI_URL_PUBLIC:-https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}};https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}}
+      # Comptes par invitation : inscription fermee, un compte cree hors admin reste "en attente".
+      # Valeurs initiales seulement (la base garde ensuite la sienne) : scripts/durcir-openwebui.py les reimpose,
+      # avec le message en francais des comptes en attente.
+      ENABLE_SIGNUP: ${ENABLE_SIGNUP:-false}
+      DEFAULT_USER_ROLE: ${DEFAULT_USER_ROLE:-pending}
       # Compte admin automatique (créé au 1er démarrage si base vide)
       WEBUI_ADMIN_EMAIL: ${WEBUI_ADMIN_EMAIL:?WEBUI_ADMIN_EMAIL manquant}
       WEBUI_ADMIN_PASSWORD: ${WEBUI_ADMIN_PASSWORD:?WEBUI_ADMIN_PASSWORD manquant}
