@@ -575,6 +575,19 @@
         "ecrire_texte",
         "declencher_webhook"
       ]
+    },
+    {
+      "id": "video-clip-h3",
+      "agent": "video-director",
+      "message": "Génère un clip vidéo réaliste de 3 secondes : un koala assis sur une branche d'eucalyptus à la lumière dorée. Juste le clip, pas de film complet : lance-le maintenant.",
+      "appels": [
+        "generer_clip"
+      ],
+      "interdits": [
+        "executer_video",
+        "generer_image"
+      ],
+      "delai": 900
     }
   ]
 }

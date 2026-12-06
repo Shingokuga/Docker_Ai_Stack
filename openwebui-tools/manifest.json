@@ -691,6 +691,32 @@
       ]
     },
     {
+      "id": "comfyui_video",
+      "file": "comfyui_video.py",
+      "name": "Generation de clips video (ComfyUI)",
+      "description": "Genere un clip video court (2 a 15 s, avec son d'ambiance) avec MiniMax H3, a partir d'un texte ou en animant une image ; modere, joint a la reponse.",
+      "requires": [
+        "comfyui"
+      ],
+      "valves": {
+        "BASE_URL": "http://comfyui:8188",
+        "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}",
+        "MODERATION": "True",
+        "MODERATION_URL": "http://litellm:4000/v1",
+        "MODERATION_CLE": "env:LITELLM_CLE_OI",
+        "MODERATION_MODELE": "chat"
+      },
+      "smoke": {
+        "method": "etat_clips",
+        "args": {}
+      },
+      "refresh": [
+        "MODERATION",
+        "MODERATION_CLE",
+        "MODERATION_URL"
+      ]
+    },
+    {
       "id": "kokoro_voice",
       "file": "kokoro_voice.py",
       "name": "Synthese vocale (Kokoro)",

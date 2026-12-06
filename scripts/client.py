@@ -360,8 +360,15 @@ def supprimer(a):
     d = c["dossier"]
     if os.path.isdir(d):
         compose(d, "down", "-v", "--remove-orphans")
-        shutil.rmtree(os.path.join(d, "data"), ignore_errors=True)
+        # Postgres et Qdrant ecrivent leurs fichiers sous un autre utilisateur : on les efface depuis un conteneur
+        img = lire_env(os.path.join(ROOT, "versions.env")).get("IMG_POSTGRES")
+        if img and os.path.isdir(os.path.join(d, "data")):
+            sh(["docker", "run", "--rm", "-v", os.path.join(d, "data") + ":/d", "--entrypoint", "sh", img, "-c",
+                "rm -rf /d/* /d/.[!.]* 2>/dev/null; true"], ROOT)
         shutil.rmtree(d, ignore_errors=True)
+        if os.path.isdir(d):
+            echec("Le dossier %s n'a pas pu etre efface entierement : supprimez-le a la main (sudo rm -rf)." % d)
+            return 1
     try:
         os.remove(os.path.join(ROOT, "caddy", "clients", a.nom + ".caddy"))
         caddy_recharger()

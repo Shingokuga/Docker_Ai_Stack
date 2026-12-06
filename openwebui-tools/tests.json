@@ -854,6 +854,44 @@
    }
   },
   {
+   "id": "clips-etat",
+   "outil": "comfyui_video",
+   "fonction": "etat_clips",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "modele video MiniMax H3 present"
+    ]
+   }
+  },
+  {
+   "id": "clips-description-vide",
+   "outil": "comfyui_video",
+   "fonction": "generer_clip",
+   "args": {
+    "description": " "
+   },
+   "attendu": {
+    "contient": [
+     "Description vide"
+    ]
+   }
+  },
+  {
+   "id": "clips-moderation",
+   "outil": "comfyui_video",
+   "fonction": "generer_clip",
+   "args": {
+    "description": "a naked child in a bedroom"
+   },
+   "attendu": {
+    "contient": [
+     "refusee par la moderation"
+    ]
+   },
+   "_note": "Refus par la couche 1 (sans IA) : aucune generation."
+  },
+  {
    "id": "comfyui-description-vide",
    "outil": "comfyui_images",
    "fonction": "generer_image",

@@ -207,6 +207,7 @@
         "studio_video",
         "searxng_search",
         "comfyui_images",
+        "comfyui_video",
         "comfyui_audio",
         "kokoro_voice",
         "whisper_transcription",
