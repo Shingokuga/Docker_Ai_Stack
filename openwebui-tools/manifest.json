@@ -36,6 +36,18 @@
       "smoke": null
     },
     {
+      "id": "donnees_sensibles",
+      "file": "donnees_sensibles.py",
+      "name": "Données sensibles",
+      "description": "Filtre global : avertit quand un message ou un document joint contient un IBAN, un numéro de sécurité sociale, une carte bancaire ou des données de santé (contrôles par calcul). Ne bloque rien, ne conserve rien.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "moderation_images",
       "file": "moderation_images.py",
       "name": "Modération des images",
