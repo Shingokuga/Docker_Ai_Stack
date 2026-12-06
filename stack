@@ -1711,6 +1711,10 @@ case "${1:-}" in
         # deux comptes jetables : chacun ne voit pas les donnees de l'autre (API et outils) ; supprimes a la fin
         exec python3 scripts/test-isolation.py "${@:2}"
         ;;
+    canal-admin)
+        # canal prive « admin » d'Open WebUI pour les alertes de la stack ; --test
+        exec python3 scripts/canal-admin.py "${@:2}"
+        ;;
     client|clients)
         # instances des clients : creer, liste, maj (par vagues), retour, limites, supprimer
         exec python3 scripts/client.py "${@:2}"

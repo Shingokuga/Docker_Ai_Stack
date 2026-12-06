@@ -82,6 +82,8 @@ def main():
         "PENDING_USER_OVERLAY_TITLE": env.get("PENDING_USER_OVERLAY_TITLE", TITRE),
         "PENDING_USER_OVERLAY_CONTENT": env.get("PENDING_USER_OVERLAY_CONTENT", MESSAGE),
     }
+    # Canaux (salons partages ; seuls les admins creent un canal standard) : actives par defaut, ENABLE_CHANNELS=false pour couper
+    voulu["ENABLE_CHANNELS"] = env.get("ENABLE_CHANNELS", "true").lower() == "true"
     if env.get("WEBUI_URL_PUBLIC"):
         voulu["WEBUI_URL"] = env["WEBUI_URL_PUBLIC"]
 

@@ -137,6 +137,16 @@ def envoyer(env, alertes):
             ok = True
         except Exception as e:
             corps["n8n"] = "non envoye : %s" % e
+    # canal « admin » d'Open WebUI (./stack canal-admin) : en plus de Telegram, jamais a la place
+    chemin = env.get("CANAL_ADMIN_WEBHOOK")
+    oi = cwt.container_ip("open-webui") if chemin else None
+    if oi:
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                "http://%s:8080%s" % (oi, chemin), method="POST", data=json.dumps({"content": corps["texte"]}).encode(),
+                headers={"Content-Type": "application/json"}), timeout=20).read()
+        except Exception as e:
+            corps["canal"] = "non envoye : %s" % e
     with open(JOURNAL, "a", encoding="utf-8") as f:
         f.write(json.dumps(corps, ensure_ascii=False) + "\n")
     print(("envoye a n8n" if ok else "n8n indisponible, journal local") + " :\n" + texte)
