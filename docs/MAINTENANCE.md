@@ -169,3 +169,7 @@ docker image prune -f
 ```
 
 Attention : `docker image prune` supprime les images inutilisées de tout l'hôte, pas seulement de cette stack.
+
+## Données personnelles (RGPD)
+
+Export et effacement complet d'un compte, inventaire des données, points à décider : [RGPD.md](RGPD.md).

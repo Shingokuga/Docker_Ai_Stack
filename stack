@@ -1722,6 +1722,14 @@ case "${1:-}" in
         # secrets de .env faibles ou restes a la valeur d'exemple, droits de .env (aucune valeur affichee)
         exec python3 scripts/controle-secrets.py "${@:2}"
         ;;
+    supprimer-compte)
+        # efface un compte ET toutes ses donnees (fichiers, memoires, vecteurs, notes, Fileshed, video) ; --confirmer
+        exec python3 scripts/supprimer-compte.py "${@:2}"
+        ;;
+    exporter-compte)
+        # export zip de toutes les donnees d'un compte (droit d'acces RGPD), dans SAUVEGARDES_DIR/exports
+        exec python3 scripts/exporter-compte.py "${@:2}"
+        ;;
     durcir|harden)
         # reimpose les reglages de securite d'Open WebUI (invitation, message d'attente, URL publique) ; --simuler
         exec python3 scripts/durcir-openwebui.py "${@:2}"
