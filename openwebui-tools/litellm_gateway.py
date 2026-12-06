@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         BASE_URL: str = Field(default="http://litellm:4000", description="URL interne de LiteLLM")
-        MASTER_KEY: str = Field(default="", description="Cle maitre LiteLLM (LITELLM_MASTER_KEY)")
+        MASTER_KEY: str = Field(default="", description="Cle maitre LiteLLM (LITELLM_MASTER_KEY)", json_schema_extra={"input": {"type": "password"}})
         MODELE_RERANK: str = Field(default="bge-reranker-v2-m3", description="Nom du modele de reranking")
         MODELE_EMBEDDING: str = Field(default="bge-m3", description="Nom du modele d'embeddings")
         TIMEOUT: float = Field(default=30.0, description="Delai maximal d'une requete (secondes)")

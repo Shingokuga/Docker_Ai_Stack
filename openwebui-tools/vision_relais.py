@@ -90,7 +90,7 @@ class Filter:
         MODELES: str = Field(default="spark,orchestrateur-spark",
                              description="Modeles SANS vision concernes, separes par des virgules (id Open WebUI)")
         VISION_URL: str = Field(default="http://litellm:4000/v1", description="API compatible OpenAI (LiteLLM)")
-        VISION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)")
+        VISION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)", json_schema_extra={"input": {"type": "password"}})
         VISION_MODELE: str = Field(default="vision", description="Modele de vision (LFM3-VL-2B, service llama-vision)")
         TIMEOUT: float = Field(default=180.0, description="Delai maximal d'une description (secondes)")
 

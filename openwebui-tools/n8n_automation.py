@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         BASE_URL: str = Field(default="http://n8n:5678", description="URL interne de n8n")
-        API_KEY: str = Field(default="", description="Cle API n8n (en-tete X-N8N-API-KEY)")
+        API_KEY: str = Field(default="", description="Cle API n8n (en-tete X-N8N-API-KEY)", json_schema_extra={"input": {"type": "password"}})
         TIMEOUT: float = Field(default=30.0, description="Delai maximal d'une requete (secondes)")
 
     def __init__(self):

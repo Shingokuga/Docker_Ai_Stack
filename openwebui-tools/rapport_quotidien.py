@@ -21,9 +21,9 @@ class Pipe:
     class Valves(BaseModel):
         LANGFUSE_URL: str = Field(default="http://langfuse-web:3000", description="URL interne de Langfuse")
         PUBLIC_KEY: str = Field(default="", description="Cle publique du projet Langfuse")
-        SECRET_KEY: str = Field(default="", description="Cle secrete du projet Langfuse")
+        SECRET_KEY: str = Field(default="", description="Cle secrete du projet Langfuse", json_schema_extra={"input": {"type": "password"}})
         LITELLM_URL: str = Field(default="http://litellm:4000", description="URL interne de LiteLLM")
-        MASTER_KEY: str = Field(default="", description="Cle maitre LiteLLM (lecture des journaux de consommation)")
+        MASTER_KEY: str = Field(default="", description="Cle maitre LiteLLM (lecture des journaux de consommation)", json_schema_extra={"input": {"type": "password"}})
         TIMEOUT: float = Field(default=30.0, description="Delai maximal d'une requete (secondes)")
 
     def __init__(self):

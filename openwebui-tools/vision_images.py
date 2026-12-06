@@ -235,7 +235,7 @@ async def _demandes_par_image(chat) -> dict:
 class Tools:
     class Valves(BaseModel):
         VISION_URL: str = Field(default="http://litellm:4000/v1", description="API compatible OpenAI (LiteLLM)")
-        VISION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)")
+        VISION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)", json_schema_extra={"input": {"type": "password"}})
         VISION_MODELE: str = Field(default="vision", description="Modele de vision (LFM3-VL-2B, service llama-vision)")
         SANS_VISION: str = Field(default="spark,orchestrateur-spark",
                                  description="Modeles sans vision (id Open WebUI, separes par des virgules), en plus de ceux declares sans la capacite Vision")

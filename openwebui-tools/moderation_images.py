@@ -134,7 +134,7 @@ class Filter:
     class Valves(BaseModel):
         priority: int = Field(default=-10, description="Passe avant les autres filtres")
         MODERATION_URL: str = Field(default="http://litellm:4000/v1", description="API compatible OpenAI du moderateur (LiteLLM)")
-        MODERATION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)")
+        MODERATION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)", json_schema_extra={"input": {"type": "password"}})
         MODERATION_MODELE: str = Field(default="chat", description="Modele qui juge les demandes")
 
     def __init__(self):

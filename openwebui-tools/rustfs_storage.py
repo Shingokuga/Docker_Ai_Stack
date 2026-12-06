@@ -52,7 +52,7 @@ class Tools:
     class Valves(BaseModel):
         ENDPOINT: str = Field(default="http://s3:9000", description="URL interne de l'API S3 (RustFS)")
         ACCESS_KEY: str = Field(default="", description="Identifiant S3 (S3_ROOT_USER)")
-        SECRET_KEY: str = Field(default="", description="Mot de passe S3 (S3_ROOT_PASSWORD)")
+        SECRET_KEY: str = Field(default="", description="Mot de passe S3 (S3_ROOT_PASSWORD)", json_schema_extra={"input": {"type": "password"}})
         REGION: str = Field(default="us-east-1", description="Region S3")
         MAX_LECTURE: int = Field(default=20000, description="Taille maximale lue d'un objet texte (octets)")
         TIMEOUT: float = Field(default=30.0, description="Delai maximal d'une requete (secondes)")

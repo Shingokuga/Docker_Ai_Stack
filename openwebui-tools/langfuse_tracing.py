@@ -17,7 +17,7 @@ class Tools:
     class Valves(BaseModel):
         BASE_URL: str = Field(default="http://langfuse-web:3000", description="URL interne de Langfuse")
         PUBLIC_KEY: str = Field(default="", description="Cle publique du projet (pk-lf-...)")
-        SECRET_KEY: str = Field(default="", description="Cle secrete du projet (sk-lf-...)")
+        SECRET_KEY: str = Field(default="", description="Cle secrete du projet (sk-lf-...)", json_schema_extra={"input": {"type": "password"}})
         TIMEOUT: float = Field(default=25.0, description="Delai maximal d'une requete (secondes)")
 
     def __init__(self):

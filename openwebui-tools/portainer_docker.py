@@ -29,7 +29,7 @@ def _demux(donnees: bytes) -> str:
 class Tools:
     class Valves(BaseModel):
         BASE_URL: str = Field(default="http://portainer:9000", description="URL interne de Portainer")
-        API_KEY: str = Field(default="", description="Jeton d'acces Portainer (en-tete X-API-Key)")
+        API_KEY: str = Field(default="", description="Jeton d'acces Portainer (en-tete X-API-Key)", json_schema_extra={"input": {"type": "password"}})
         ENDPOINT_ID: int = Field(default=0, description="Id de l'environnement Docker (0 = le premier trouve)")
         TIMEOUT: float = Field(default=30.0, description="Delai maximal d'une requete (secondes)")
 

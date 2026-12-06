@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 class Tools:
     class Valves(BaseModel):
         BASE_URL: str = Field(default="http://qdrant:6333", description="URL interne de Qdrant")
-        API_KEY: str = Field(default="", description="Cle API Qdrant (QDRANT_API_KEY)")
+        API_KEY: str = Field(default="", description="Cle API Qdrant (QDRANT_API_KEY)", json_schema_extra={"input": {"type": "password"}})
         EMBED_URL: str = Field(default="http://litellm:4000", description="URL de la passerelle LiteLLM pour les embeddings")
-        EMBED_KEY: str = Field(default="", description="Cle LiteLLM (LITELLM_MASTER_KEY)")
+        EMBED_KEY: str = Field(default="", description="Cle LiteLLM (LITELLM_MASTER_KEY)", json_schema_extra={"input": {"type": "password"}})
         EMBED_MODEL: str = Field(default="bge-m3", description="Modele d'embeddings : doit etre celui qui a indexe la collection")
         TIMEOUT: float = Field(default=25.0, description="Delai maximal d'une requete (secondes)")
 

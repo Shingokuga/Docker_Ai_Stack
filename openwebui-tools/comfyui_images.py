@@ -302,7 +302,7 @@ class Tools:
         ATTENTE_MAX: int = Field(default=300, description="Temps maximal d'attente d'une image (secondes)")
         MODERATION: bool = Field(default=True, description="Moderation des demandes avant generation (obligatoire en usage commercial)")
         MODERATION_URL: str = Field(default="http://litellm:4000/v1", description="API compatible OpenAI du moderateur (LiteLLM)")
-        MODERATION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)")
+        MODERATION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)", json_schema_extra={"input": {"type": "password"}})
         MODERATION_MODELE: str = Field(default="chat", description="Modele qui juge les demandes")
         ETAPES: int = Field(default=6, description="Nombre d'etapes de generation (MiniMax H3 Image est distille pour 6 : ne pas changer)")
         MEGAPIXELS: float = Field(default=2.0, description="Taille de l'image en megapixels (2 = ~1448x1448 ; le modele est natif vers 4 a 16 Mpx, au-dela de 4 la generation devient lente)")

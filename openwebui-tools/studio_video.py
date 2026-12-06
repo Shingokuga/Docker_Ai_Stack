@@ -122,7 +122,7 @@ async def _images_conversation(chat_id) -> list:
 class Tools:
     class Valves(BaseModel):
         STUDIO_URL: str = Field(default="http://studio-video:8000", description="URL interne du service studio-video")
-        STUDIO_CLE: str = Field(default="", description="Cle du studio (STUDIO_VIDEO_CLE du .env)")
+        STUDIO_CLE: str = Field(default="", description="Cle du studio (STUDIO_VIDEO_CLE du .env)", json_schema_extra={"input": {"type": "password"}})
         DELAI_RENDU: int = Field(default=1900, description="Temps maximal d'un rendu ou d'un controle (secondes)")
 
     def __init__(self):

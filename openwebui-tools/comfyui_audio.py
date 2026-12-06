@@ -405,7 +405,7 @@ class Tools:
         ATTENTE_MAX: int = Field(default=900, description="Temps maximal d'attente d'un son (secondes) : chargement des modeles, planificateur, 8 etapes")
         MODERATION: bool = Field(default=True, description="Moderation des demandes avant generation (obligatoire en usage commercial)")
         MODERATION_URL: str = Field(default="http://litellm:4000/v1", description="API compatible OpenAI du moderateur (LiteLLM)")
-        MODERATION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)")
+        MODERATION_CLE: str = Field(default="", description="Cle de l'API (LITELLM_MASTER_KEY)", json_schema_extra={"input": {"type": "password"}})
         MODERATION_MODELE: str = Field(default="chat", description="Modele qui juge les demandes")
         ETAPES: int = Field(default=8, description="Nombre d'etapes de diffusion (8 = modeles turbo/LCM, ne pas augmenter)")
         DUREE_MAX_MUSIQUE: int = Field(default=600, description="Duree maximale d'un morceau (secondes)")
