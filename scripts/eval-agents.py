@@ -18,6 +18,7 @@ Criteres d'un cas (tous facultatifs) :
   sous_agent  : {appels, interdits} verifies dans la conversation de l'agent LANCE (lancer_agent ou delegate_task) :
                 son chat est relu, c'est la que l'agent travaille
   fichier     : fixture a joindre au message ("contrat.pdf", "notes.md") — fabriquee par le script
+  requires    : services Docker qui doivent tourner (sinon le cas est ignore, pas en echec) : ["llama-spark"]
   limite      : secondes d'attente (defaut 240)
 Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
 
@@ -36,7 +37,7 @@ import uuid
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from webui_common import ROOT, connect, err, info, items, ok, read_env, warn  # noqa: E402
+from webui_common import ROOT, active_services, connect, err, info, items, ok, read_env, warn  # noqa: E402
 
 EVALS = os.path.join(ROOT, "openwebui-agents", "evals.json")
 
@@ -278,8 +279,15 @@ def main():
     info(str(len(choisis)) + " cas ; conversations rangees dans « Evaluation des agents / " + debut.strftime("%Y-%m-%d %H:%M") + " »")
 
     rapport, echecs, ignores = [], 0, 0
+    actifs = active_services()
     for cas in choisis:
         print("\n▸ " + cas["agent"] + " / " + cas["id"] + " : " + cas["message"][:90], flush=True)
+        absents = [svc for svc in cas.get("requires", []) if svc not in actifs]
+        if absents:
+            warn("  service arrete (" + ", ".join(absents) + ") : cas ignore")
+            ignores += 1
+            rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "IGNORE"})
+            continue
         modele = modeles.get(args.modele or cas["agent"])
         if not modele:
             warn("  modele « " + (args.modele or cas["agent"]) + " » absent de cette instance : cas ignore")

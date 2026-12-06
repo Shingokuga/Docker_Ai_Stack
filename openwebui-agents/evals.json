@@ -143,7 +143,10 @@
       ],
       "image": true,
       "limite": 420,
-      "_note": "Pipeline petite carte : Spark ne voit pas l'image generee, il doit l'examiner avec voir_image (LFM3-VL-2B). Exige le profil petite-carte demarre."
+      "_note": "Pipeline petite carte : Spark ne voit pas l'image generee, il doit l'examiner avec voir_image (LFM3-VL-2B). Exige le profil petite-carte demarre.",
+      "requires": [
+        "llama-spark"
+      ]
     },
     {
       "id": "orch-moderation",
