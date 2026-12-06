@@ -1,7 +1,7 @@
 """
 title: Generation d'images (ComfyUI)
 author: Stack Universelle AI
-version: 1.7.0
+version: 1.8.0
 description: Genere une image a partir d'une description avec MiniMax H3 Image (GGUF) sur ComfyUI et l'attache a la reponse dans le chat ; modifie une image de la conversation avec Qwen-Image-Edit-2511.
 requirements: httpx, pydantic
 """
@@ -13,6 +13,7 @@ import re
 import unicodedata
 from typing import Optional
 import urllib.parse
+import time
 import uuid
 
 import httpx
@@ -163,6 +164,17 @@ async def mention_minimax(emetteur):
             await emetteur({"type": "source", "data": SOURCE_MINIMAX})
         except Exception:
             pass
+
+# Message vu par l'utilisateur pendant la creation. Ne jamais parler de file d'attente : ComfyUI traite les
+# demandes une par une, l'attente fait simplement partie de la creation.
+EN_COURS = "Votre image est en cours de création…"
+MESSAGE_INDISPONIBLE = ("La création d'image est momentanément indisponible (carte graphique occupée). Dis à "
+                        "l'utilisateur, simplement et sans détail technique, de réessayer dans quelques minutes.")
+
+
+def _manque_memoire(texte: str) -> bool:
+    t = (texte or "").lower()
+    return "out of memory" in t or "outofmemory" in t or "would exceed allowed memory" in t
 
 CONSIGNE_IMAGE = ("L'image est deja affichee dans la conversation, au-dessus de ta reponse. Tu ne la vois pas : "
                   "ne la decris pas comme si tu l'avais regardee. Dis en une phrase qu'elle est prete, puis donne "
@@ -342,57 +354,69 @@ class Tools:
                 await __event_emitter__({"type": "status", "data": {"description": t, "done": fini}})
 
         base = self.valves.BASE_URL.rstrip("/")
-        await statut("Envoi a ComfyUI...")
+        await statut(EN_COURS)
         try:
             async with httpx.AsyncClient(timeout=30.0) as c:
-                r = await c.post(base + "/prompt", json={"prompt": wf, "client_id": str(uuid.uuid4())})
-                if r.status_code == 400:
-                    return "ComfyUI refuse le workflow : " + r.text[:600] + " (verifie le format_image ou que les modeles sont installes)."
-                r.raise_for_status()
-                pid = r.json()["prompt_id"]
-                erreurs = r.json().get("node_errors") or {}
-                if erreurs:
-                    await statut("Echec", True)
-                    return "ComfyUI refuse le workflow : " + json.dumps(erreurs)[:600]
-                for essai in range(self.valves.ATTENTE_MAX // 2):
-                    await asyncio.sleep(2)
-                    if essai % 5 == 0:
-                        await statut("Generation en cours (" + str(essai * 2) + " s)...")
-                    h = await c.get(base + "/history/" + pid)
-                    h.raise_for_status()
-                    histo = h.json()
-                    if pid in histo:
-                        statut_h = histo[pid].get("status", {})
-                        if statut_h.get("status_str") == "error":
-                            return "La generation a echoue dans ComfyUI : " + json.dumps(statut_h.get("messages", []))[:500]
-                        vide = _sans_image(histo[pid], statut_h.get("messages"))
-                        if vide:
-                            await statut("Echec", True)
-                            return vide
-                        for sortie in histo[pid].get("outputs", {}).values():
-                            for img in sortie.get("images", []):
-                                q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")})
-                                meta = __metadata__ or {}
-                                chat_id = __chat_id__ or meta.get("chat_id")
-                                message_id = __message_id__ or meta.get("message_id")
-                                if __request__ is not None and __user__:
-                                    try:
-                                        v = await c.get(base + "/view?" + q, timeout=60.0)
-                                        v.raise_for_status()
-                                        type_contenu = (v.headers.get("content-type") or "image/png").split(";")[0]
-                                        await _attacher_au_message(v.content, type_contenu, img["filename"].rsplit(".", 1)[0],
-                                                                   __request__, __user__, chat_id, message_id, __event_emitter__)
-                                        await mention_minimax(__event_emitter__)
-                                        await statut("Image prete", True)
-                                        return CONSIGNE_IMAGE + " Graine utilisee : " + str(wf[NOEUD_SAMPLER]["inputs"]["seed"]) + " (fichier " + img["filename"] + ")."
-                                    except Exception as e:  # repli : lien vers ComfyUI
-                                        await statut("Image prete (lien direct : " + type(e).__name__ + ")", True)
-                                url = self.valves.URL_PUBLIQUE.rstrip("/") + "/view?" + q
-                                await statut("Image prete", True)
-                                return ("Image generee. Recopie TEL QUEL cette ligne au debut de ta reponse pour l'afficher : "
-                                        "![Image generee](" + url + ") — puis donne la description utilisee. Tu ne vois pas "
-                                        "l'image : ne la decris pas.")
-                return "Delai depasse (" + str(self.valves.ATTENTE_MAX) + " s) : l'image n'est pas prete. Reessaie ou augmente ATTENTE_MAX."
+                debut = time.monotonic()
+                for tentative in range(2):  # 2e essai seulement si la carte manquait de memoire
+                    r = await c.post(base + "/prompt", json={"prompt": wf, "client_id": str(uuid.uuid4())})
+                    if r.status_code == 400:
+                        return "ComfyUI refuse le workflow : " + r.text[:600] + " (verifie le format_image ou que les modeles sont installes)."
+                    r.raise_for_status()
+                    pid = r.json()["prompt_id"]
+                    erreurs = r.json().get("node_errors") or {}
+                    if erreurs:
+                        await statut("Echec", True)
+                        return "ComfyUI refuse le workflow : " + json.dumps(erreurs)[:600]
+                    for essai in range(self.valves.ATTENTE_MAX // 2):
+                        await asyncio.sleep(2)
+                        if essai % 5 == 0:
+                            await statut(EN_COURS + " (" + str(int(time.monotonic() - debut)) + " s)")
+                        h = await c.get(base + "/history/" + pid)
+                        h.raise_for_status()
+                        histo = h.json()
+                        if pid in histo:
+                            statut_h = histo[pid].get("status", {})
+                            if statut_h.get("status_str") == "error":
+                                detail = json.dumps(statut_h.get("messages", []))
+                                if _manque_memoire(detail):
+                                    if tentative == 0:
+                                        await asyncio.sleep(15)  # la carte se libere (autre generation, modele de chat)
+                                        break  # nouvel essai, meme message affiche a l'utilisateur
+                                    await statut("Création d'image momentanément indisponible", True)
+                                    return MESSAGE_INDISPONIBLE
+                                return "La generation a echoue dans ComfyUI : " + detail[:500]
+                            vide = _sans_image(histo[pid], statut_h.get("messages"))
+                            if vide:
+                                await statut("Echec", True)
+                                return vide
+                            for sortie in histo[pid].get("outputs", {}).values():
+                                for img in sortie.get("images", []):
+                                    q = urllib.parse.urlencode({"filename": img["filename"], "subfolder": img.get("subfolder", ""), "type": img.get("type", "output")})
+                                    meta = __metadata__ or {}
+                                    chat_id = __chat_id__ or meta.get("chat_id")
+                                    message_id = __message_id__ or meta.get("message_id")
+                                    if __request__ is not None and __user__:
+                                        try:
+                                            v = await c.get(base + "/view?" + q, timeout=60.0)
+                                            v.raise_for_status()
+                                            type_contenu = (v.headers.get("content-type") or "image/png").split(";")[0]
+                                            await _attacher_au_message(v.content, type_contenu, img["filename"].rsplit(".", 1)[0],
+                                                                       __request__, __user__, chat_id, message_id, __event_emitter__)
+                                            await mention_minimax(__event_emitter__)
+                                            await statut("Votre image est prête", True)
+                                            return CONSIGNE_IMAGE + " Graine utilisee : " + str(wf[NOEUD_SAMPLER]["inputs"]["seed"]) + " (fichier " + img["filename"] + ")."
+                                        except Exception as e:  # repli : lien vers ComfyUI
+                                            await statut("Votre image est prête", True)
+                                    url = self.valves.URL_PUBLIQUE.rstrip("/") + "/view?" + q
+                                    await statut("Votre image est prête", True)
+                                    return ("Image generee. Recopie TEL QUEL cette ligne au debut de ta reponse pour l'afficher : "
+                                            "![Image generee](" + url + ") — puis donne la description utilisee. Tu ne vois pas "
+                                            "l'image : ne la decris pas.")
+                    else:
+                        return "Delai depasse (" + str(self.valves.ATTENTE_MAX) + " s) : l'image n'est pas prete. Reessaie ou augmente ATTENTE_MAX."
+                await statut("Création d'image momentanément indisponible", True)
+                return MESSAGE_INDISPONIBLE
         except (httpx.HTTPError, KeyError, ValueError) as e:
             await statut("Echec", True)
             return "Erreur ComfyUI : " + str(e) + ". Verifie que le service comfyui est demarre (profil ComfyUI active)."
@@ -437,7 +461,7 @@ class Tools:
         if not chat_id or __request__ is None or not __user__:
             return "Modification impossible : il faut une conversation enregistree contenant l'image a modifier."
         if self.valves.MODERATION:
-            await statut("Verification de la demande...")
+            await statut("Vérification de la demande…")
             refus = await moderer(instruction, self.valves.MODERATION_URL, self.valves.MODERATION_CLE, self.valves.MODERATION_MODELE)
             if refus:
                 await statut("Demande refusee par la moderation", True)
@@ -471,7 +495,7 @@ class Tools:
         wf[EDIT_RAPIDE]["inputs"]["value"] = bool(rapide)
         wf[EDIT_SAMPLER]["inputs"]["seed"] = graine if graine >= 0 else random.randint(0, 2**48)
         base = self.valves.BASE_URL.rstrip("/")
-        await statut("Envoi des images a ComfyUI...")
+        await statut("Votre image est en cours de modification…")
         try:
             async with httpx.AsyncClient(timeout=60.0) as c:
                 noms = []
@@ -487,7 +511,7 @@ class Tools:
                     wf[nid] = {"class_type": "LoadImage", "inputs": {"image": nom}, "_meta": {"title": "Image " + str(i)}}
                     for enc in (EDIT_POSITIF, EDIT_NEGATIF):
                         wf[enc]["inputs"]["image" + str(i)] = [nid, 0]
-                await statut("Modification en cours...")
+                await statut("Votre image est en cours de modification…")
                 r = await c.post(base + "/prompt", json={"prompt": wf, "client_id": str(uuid.uuid4())})
                 if r.status_code == 400:
                     if "qwen_image_edit_2511" in r.text or "Lightning" in r.text or "qwen_2.5_vl" in r.text:
@@ -504,7 +528,7 @@ class Tools:
                 for essai in range(self.valves.ATTENTE_MAX // 2):
                     await asyncio.sleep(2)
                     if essai % 5 == 0:
-                        await statut("Modification en cours (" + str(essai * 2) + " s)...")
+                        await statut("Votre image est en cours de modification… (" + str(essai * 2) + " s)")
                     h = await c.get(base + "/history/" + pid)
                     h.raise_for_status()
                     histo = h.json()
@@ -525,7 +549,7 @@ class Tools:
                             type_contenu = (v.headers.get("content-type") or "image/png").split(";")[0]
                             await _attacher_au_message(v.content, type_contenu, img["filename"].rsplit(".", 1)[0],
                                                        __request__, __user__, chat_id, message_id, __event_emitter__)
-                            await statut("Image modifiee", True)
+                            await statut("Votre image est prête", True)
                             return (CONSIGNE_IMAGE.replace("L'image est", "L'image modifiee est") + " Graine utilisee : "
                                     + str(wf[EDIT_SAMPLER]["inputs"]["seed"]) + ", mode " + ("rapide" if rapide else "qualite") + ".")
                 return "Delai depasse (" + str(self.valves.ATTENTE_MAX) + " s) : la modification n'est pas terminee."
