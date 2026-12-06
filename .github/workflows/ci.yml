@@ -82,6 +82,10 @@ jobs:
       - name: Test du prompt des agents (bases de connaissances)
         run: python3 scripts/test-agents-prompt.py
 
+      # INSTANCE_ROLE=client : ni outil d'administration, ni secret du proprietaire dans les valves.
+      - name: Test instance client (aucun secret du proprietaire)
+        run: python3 scripts/test-instance-client.py
+
       # Chaque fonction exposee par un outil, filtre ou action Open WebUI doit avoir un cas dans
       # openwebui-tools/tests.json (ou une exclusion motivee) ; chaque cas doit viser une fonction et des
       # arguments qui existent. L'execution reelle se fait avec ./stack test-fonctions.

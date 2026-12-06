@@ -41,12 +41,28 @@ def read_env():
             if ligne and not ligne.startswith("#") and "=" in ligne:
                 k, v = ligne.split("=", 1)
                 env[k] = v
-    # Cle LiteLLM utilisee par Open WebUI et ses outils : celle de l'instance (./stack cle-instance), sinon la maitre.
-    env["LITELLM_CLE_OI"] = env.get("LITELLM_INSTANCE_KEY") or env.get("LITELLM_MASTER_KEY", "")
+    # INSTANCE_ROLE : proprietaire (defaut, ton instance) ou client (instance d'un client, dont un compte peut etre
+    # admin et donc lire les valves). Voir instance_client() et SECRETS_PROPRIETAIRE.
+    env["INSTANCE_ROLE"] = (env.get("INSTANCE_ROLE") or "proprietaire").strip().lower()
+    # Cle LiteLLM utilisee par Open WebUI et ses outils : celle de l'instance (./stack cle-instance), sinon la maitre
+    # (jamais la maitre sur une instance client).
+    env["LITELLM_CLE_OI"] = env.get("LITELLM_INSTANCE_KEY") or (
+        "" if env["INSTANCE_ROLE"] == "client" else env.get("LITELLM_MASTER_KEY", ""))
     env["INSTANCE_NOM"] = env.get("INSTANCE_NOM") or "principale"
     # adresse publique d'Open WebUI (liens de partage dans les signalements)
     env["URL_PUBLIQUE_OI"] = env.get("WEBUI_URL_PUBLIC") or "https://chat-ai.%s%s" % (env.get("BASE_DOMAIN") or "local", env.get("HTTPS_PORT_SUFFIX", ""))
     return env
+
+
+# Secrets du proprietaire de la stack : jamais ecrits dans une valve d'une instance client (un admin de l'instance
+# lit les valves en clair, meme masquees a l'ecran).
+SECRETS_PROPRIETAIRE = {"LITELLM_MASTER_KEY", "QDRANT_API_KEY", "N8N_API_KEY", "PORTAINER_API_KEY", "S3_ROOT_USER",
+                        "S3_ROOT_PASSWORD", "LANGFUSE_INIT_PROJECT", "LANGFUSE_INIT_PROJECT_SECRET_KEY",
+                        "LANGFUSE_INIT_PROJECT_PUBLIC_KEY", "POSTGRES_PASSWORD", "WEBUI_SECRET_KEY"}
+
+
+def instance_client(env):
+    return env.get("INSTANCE_ROLE") == "client"
 
 
 def compose(*args):
@@ -233,6 +249,11 @@ def main():
     with open(os.path.join(TOOLS_DIR, "manifest.json"), encoding="utf-8") as f:
         manifest = json.load(f)
 
+    if instance_client(env) and not env.get("LITELLM_INSTANCE_KEY"):
+        err("INSTANCE_ROLE=client sans LITELLM_INSTANCE_KEY : la cle maitre LiteLLM finirait chez le client. "
+            "Lance d'abord ./stack cle-instance.")
+        return 1
+
     active = active_services()
     if "open-webui" not in active:
         err("Open WebUI n'est pas demarre : outils non crees. Relance ./stack outils plus tard.")
@@ -272,6 +293,15 @@ def main():
         if ONLY and t["id"] not in ONLY:
             continue
         manquants = [s for s in t["requires"] if s not in active]
+        if instance_client(env) and t.get("acces") == "admin":
+            # outils d'administration (Docker, LiteLLM, S3, Langfuse...) : jamais sur une instance client
+            if t["id"] in ids_existants:
+                code, _ = api.call("DELETE", endpoint_for(t) + "/id/" + t["id"] + "/delete")
+                ignores.append((t["name"], "instance client : outil d'administration supprime" if code == 200
+                                else "instance client : suppression refusee (" + str(code) + ")"))
+            else:
+                ignores.append((t["name"], "instance client : outil d'administration non installe"))
+            continue
         drapeau = t.get("si_env")
         if drapeau and str(env.get(drapeau, "true")).strip().lower() == "false":
             if t["id"] in ids_existants:
@@ -312,12 +342,21 @@ def main():
         code, actuelles = api.call("GET", ep + "/id/" + t["id"] + "/valves")
         actuelles = actuelles if (code == 200 and isinstance(actuelles, dict)) else {}
         nouvelles, vides = dict(actuelles), []
+        if instance_client(env):
+            # une valve qui contiendrait deja un secret du proprietaire (instance convertie) est videe
+            secrets = {env[k] for k in SECRETS_PROPRIETAIRE if env.get(k)}
+            nouvelles = {k: ("" if v in secrets else v) for k, v in nouvelles.items()}
         for cle, brut in t.get("valves", {}).items():
             # Mapper vers .env : WEBUI_<TOOL_ID>_<VALVE>
             env_key = f"WEBUI_{t['id'].upper()}_{cle.upper()}"
             valeur = env.get(env_key, "")
             if not valeur:
                 valeur = resolve(brut, env, active, manifest)
+            if instance_client(env) and isinstance(brut, str) and (
+                    (brut.startswith("env:") and brut[4:] in SECRETS_PROPRIETAIRE)
+                    or any("{" + k + "}" in brut for k in SECRETS_PROPRIETAIRE)):
+                problemes.append((t["name"], "valve " + cle + " : secret du proprietaire, non ecrit (instance client)"))
+                continue
             # Si la valeur est vide, on ne l'ajoute pas (l'outil utilisera son default)
             if not valeur:
                 continue
