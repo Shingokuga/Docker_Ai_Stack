@@ -1598,6 +1598,7 @@ cmd_openwebui() {
     python3 scripts/create-webui-tools.py || { echo "    ⚠️  outils en echec"; rc=1; }
     echo "3/4 — Agents"
     python3 scripts/create-webui-agents.py || { echo "    ⚠️  agents en echec"; rc=1; }
+    python3 scripts/create-webui-prompts.py || { echo "    ⚠️  prompts en echec"; rc=1; }
     if [ "$tester" -eq 1 ]; then
         echo "4/4 — Test de la configuration des agents"
         python3 scripts/test-webui-agents.py || rc=1
@@ -1686,6 +1687,10 @@ case "${1:-}" in
     agents)
         # bases de connaissances (Qdrant) + skills + modele ; ex. ./stack agents video-director --no-knowledge
         exec python3 scripts/create-webui-agents.py "${@:2}"
+        ;;
+    prompts)
+        # prompts partages (taper / dans le chat) : openwebui-prompts/prompts.json
+        exec python3 scripts/create-webui-prompts.py "${@:2}"
         ;;
     test-agents)
         exec python3 scripts/test-webui-agents.py "${@:2}"

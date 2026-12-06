@@ -1,0 +1,45 @@
+{
+  "_doc": "Prompts proposés à tous (tapez / dans le chat). Synchronisés par ./stack prompts ; le dépôt fait foi. Variables : {{nom}}.",
+  "prompts": [
+    {
+      "command": "compte-rendu",
+      "name": "Compte rendu de réunion",
+      "content": "Rédige un compte rendu clair de cette réunion.\n\nDate et participants : {{participants}}\nNotes ou transcription :\n{{notes}}\n\nStructure : résumé en 3 lignes, décisions prises, actions (qui, quoi, pour quand), points ouverts.",
+      "tags": [
+        "réunion"
+      ]
+    },
+    {
+      "command": "mail-relance",
+      "name": "Mail de relance",
+      "content": "Rédige un mail de relance courtois et direct.\n\nDestinataire : {{destinataire}}\nContexte (ce qui a été envoyé ou promis, et quand) : {{contexte}}\nTon souhaité : {{ton | select:options=[\"cordial\",\"formel\",\"ferme\"]}}\n\nDonne un objet et un corps de 5 lignes maximum, avec une demande précise.",
+      "tags": [
+        "mail"
+      ]
+    },
+    {
+      "command": "devis",
+      "name": "Devis",
+      "content": "Prépare un devis.\n\nClient : {{client}}\nPrestations (une par ligne, avec quantité si possible) : {{prestations}}\nDélai : {{delai}}\nConditions de paiement : {{paiement}}\n\nPrésente un tableau HT / TVA / TTC, la validité de l'offre et les conditions. N'invente aucun prix : signale ce qui manque.",
+      "tags": [
+        "vente"
+      ]
+    },
+    {
+      "command": "post-linkedin",
+      "name": "Post LinkedIn",
+      "content": "Écris un post LinkedIn.\n\nSujet : {{sujet}}\nCible : {{cible}}\nMessage à faire passer : {{message}}\n\nAccroche en première ligne, 120 à 180 mots, un exemple concret, une question finale. Pas de jargon, au plus 3 hashtags.",
+      "tags": [
+        "marketing"
+      ]
+    },
+    {
+      "command": "brief-image",
+      "name": "Brief d'image",
+      "content": "Prépare un brief pour générer une image.\n\nUsage (site, réseau social, affiche…) : {{usage}}\nSujet : {{sujet}}\nStyle ou ambiance : {{style}}\n\nPropose le brief complet, puis génère l'image avec le meilleur format.",
+      "tags": [
+        "image"
+      ]
+    }
+  ]
+}
