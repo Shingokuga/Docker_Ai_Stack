@@ -152,6 +152,23 @@ Les clauses de n8n, d'Open WebUI, de Redis, de la GPL, de l'AGPL, d'Obscura et d
 > "Content outside of the above mentioned files or restrictions is available under the "Sustainable Use License" as defined below." — source: https://raw.githubusercontent.com/n8n-io/n8n/n8n@2.45.6/LICENSE.md
 > "These terms do not imply any licenses other than those expressly granted in these terms." — source: https://raw.githubusercontent.com/n8n-io/n8n/n8n@2.45.6/LICENSE.md
 
+#### FAQ officielle de n8n (lue le 2026-12-06)
+
+La FAQ de la licence (<https://docs.n8n.io/n8n-community-license/community-license/license-faq.md>) répond au cas de l'intégrateur que le texte ne tranche pas. Critère : **qui peut créer ou modifier les workflows**, pas le nombre de clients ni le chiffre d'affaires.
+
+> "Consulting and automation services are explicitly permitted under the Sustainable Use License. The key condition is that n8n remains your internal tool, where clients receive outputs, not access."
+
+> "Can I install and manage n8n on a client's own server? Yes, provided that you are not *also* hosting for them."
+
+Application à la stack :
+
+| Cas | Verdict de la FAQ | Condition dans la stack |
+|---|---|---|
+| Stack installée **chez le client** (son serveur), workflows faits et maintenus par nous, facturés en prestation | autorisé | ne pas *aussi* héberger n8n pour ce client |
+| Instance hébergée **sur notre machine** pour un client | autorisé si le client ne reçoit que les résultats | le client n'a **aucun compte n8n** ; l'outil `n8n_automation` est réservé aux admins (`acces: admin`) ; l'interface `automatisation.<domaine>` reste protégée par le compte propriétaire n8n, jamais donné au client |
+| Le client crée ou modifie lui-même des workflows n8n | **interdit** sans licence commerciale | ne jamais lui ouvrir l'éditeur n8n |
+| Stack vendue comme produit avec n8n chez le client | zone grise selon la FAQ (exemple « document processing tool ») : « Confirm your architecture with license@n8n.io before launch » | **écrire à license@n8n.io** avant le premier client payant (programme partenaire multi-instances en préparation chez n8n) |
+
 ### Q2 Open WebUI
 
 - Licence lue au tag `v0.13.5` (fichier identique a v0.12.5 : sha256 5f1bd74c48bf13ab), fichier `LICENSE` : Open WebUI License (`gh api` : NOASSERTION) ; clauses 1 à 3 : redistribution du code source et en binaire, non-utilisation des noms du titulaire et des contributeurs pour promouvoir les produits dérivés sans permission écrite préalable ; clause 4 : marque.
