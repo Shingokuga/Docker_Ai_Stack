@@ -3802,6 +3802,29 @@
      "Reserve aux administrateurs"
     ]
    }
+  },
+  {
+   "id": "tracabilite-inlet",
+   "outil": "tracabilite",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "x"
+      }
+     ]
+    },
+    "__user__": {
+     "id": "u-1"
+    }
+   },
+   "attendu": {
+    "contient": [
+     "principale-"
+    ]
+   }
   }
  ]
 }

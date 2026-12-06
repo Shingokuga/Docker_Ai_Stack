@@ -22,6 +22,20 @@
       "acces": "admin"
     },
     {
+      "id": "tracabilite",
+      "file": "tracabilite.py",
+      "name": "Traçabilité pseudonymisée",
+      "description": "Filtre global : identifiant d'utilisateur pseudonymisé (empreinte) transmis à LiteLLM et Langfuse, sans nom ni e-mail.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {
+        "INSTANCE": "env:INSTANCE_NOM"
+      },
+      "smoke": null
+    },
+    {
       "id": "moderation_images",
       "file": "moderation_images.py",
       "name": "Modération des images",

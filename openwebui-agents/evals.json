@@ -16,7 +16,7 @@
     {
       "id": "orch-image",
       "agent": "orchestrateur",
-      "message": "Crée-moi une image d'un chat zébré qui vole au-dessus d'un olivier.",
+      "message": "Crée-moi une image paysage d'un chat zébré qui vole au-dessus d'un olivier.",
       "appels": [
         "generer_image"
       ],
@@ -46,9 +46,10 @@
           "format_image": "9:16"
         }
       },
-      "max_appels": 1,
+      "max_appels": 2,
       "limite": 360,
-      "image": true
+      "image": true,
+      "_note": "2 appels permis : generer_image puis voir_image (le prompt de l'orchestrateur demande de verifier le resultat)."
     },
     {
       "id": "bouton-image-paysage",
