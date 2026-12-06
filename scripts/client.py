@@ -11,7 +11,8 @@
 Une instance = un clone du depot (CLIENTS_DIR/<nom>), son .env (sans aucun secret du proprietaire), son Postgres, son
 Qdrant, son Open WebUI, une cle LiteLLM « instance-<nom> » (consommation par client). Les services partages
 (LiteLLM, SearXNG, Docling, ComfyUI, voix, studio video) sont joints par le reseau « partage_net ».
-Caddy ecrit un fichier par client dans caddy/clients/ : https://chat-<nom>.<domaine> -> Open WebUI du client.
+Caddy ecrit un fichier par client dans caddy/clients/ : https://<identifiant>.<domaine> (8 caracteres aleatoires, sans le
+nom du client ; --url pour imposer une adresse) -> Open WebUI du client.
 Le registre est data/clients.json (chemin, URL, version courante et precedente, pilote).
 """
 import argparse
@@ -171,7 +172,9 @@ def creer(a):
               "partages y sont rattaches au prochain demarrage)." % reseau)
         return 1
     domaine = env_p.get("BASE_DOMAIN") or "local"
-    url = (a.url or "https://chat-%s.%s%s" % (nom, domaine, env_p.get("HTTPS_PORT_SUFFIX", ""))).rstrip("/")
+    # Adresse publique = un identifiant aleatoire, sans le nom du client (on ne devine pas qui est client chez vous)
+    ident = secrets.token_hex(4)
+    url = (a.url or "https://%s.%s%s" % (ident, domaine, env_p.get("HTTPS_PORT_SUFFIX", ""))).rstrip("/")
     hote = re.sub(r"^https?://", "", url).split("/")[0].split(":")[0]
     mel = a.email or "admin@%s.invalid" % nom
     mdp = secrets.token_urlsafe(18)
