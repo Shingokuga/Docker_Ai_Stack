@@ -153,7 +153,7 @@ def _message_refus(refus: dict) -> str:
 # Emis comme « source » : Open WebUI l'enregistre avec le message et l'affiche dessous, de facon durable.
 SOURCE_MINIMAX = {
     "source": {"name": "MiniMax-H3-Image", "url": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image"},
-    "document": ["Image générée avec MiniMax-H3-Image (MiniMax-H3-Image Community License Agreement)."],
+    "document": ["Image générée par intelligence artificielle avec MiniMax-H3-Image (MiniMax-H3-Image Community License Agreement)."],
     "metadata": [{"source": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image", "name": "MiniMax-H3-Image"}],
 }
 
@@ -277,6 +277,43 @@ def _choisir(images, n: int):
     return images[idx] if 0 <= idx < len(images) else None
 
 
+# --- Marquage des contenus generes (AI Act, article 50 ; licence MiniMax) -------------------------------------------
+# Un PNG recoit un bloc XMP lisible par une machine : DigitalSourceType = trainedAlgorithmicMedia (vocabulaire IPTC),
+# la norme que lisent Google, Adobe et les reseaux sociaux. Le bloc est ajoute AVANT le dernier fragment (IEND),
+# sans toucher aux pixels. Un autre format (JPEG, WebP) est laisse tel quel. La mention visible est la source
+# « MiniMax-H3-Image » sous l'image. Un outil qui supprime les metadonnees (capture d'ecran, certains reseaux) efface
+# le marquage : c'est une limite connue de la methode, pas un defaut de l'outil.
+import struct
+import zlib
+
+XMP_IA = (
+    '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+    '<rdf:Description rdf:about="" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" '
+    'xmlns:xmp="http://ns.adobe.com/xap/1.0/" '
+    'Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia" '
+    'xmp:CreatorTool="MiniMax-H3-Image (genere par IA)"/></rdf:RDF></x:xmpmeta><?xpacket end="w"?>'
+)
+
+
+def marquer_ia(octets: bytes) -> bytes:
+    """Ajoute le marquage IA a un PNG ; renvoie les octets inchanges si ce n'est pas un PNG (ou deja marque)."""
+    signature = b"\x89PNG\r\n\x1a\n"
+    if not octets.startswith(signature) or b"trainedAlgorithmicMedia" in octets[:200000]:
+        return octets
+    fin = octets.rfind(b"IEND")
+    if fin < 8:
+        return octets
+    debut_iend = fin - 4  # la longueur (4 octets) precede le nom du fragment
+
+    def fragment(nom: bytes, donnees: bytes) -> bytes:
+        return struct.pack(">I", len(donnees)) + nom + donnees + struct.pack(">I", zlib.crc32(nom + donnees) & 0xFFFFFFFF)
+
+    itxt = b"XML:com.adobe.xmp\x00\x00\x00\x00\x00" + XMP_IA.encode("utf-8")
+    texte = b"AIGenerated\x00true"
+    return octets[:debut_iend] + fragment(b"iTXt", itxt) + fragment(b"tEXt", texte) + octets[debut_iend:]
+
+
 async def _attacher_au_message(octets, type_contenu, nom, request, user, chat_id, message_id, emetteur):
     """Enregistre l'image dans Open WebUI et l'attache au message. Renvoie True si c'est fait."""
     from open_webui.models.chats import Chats
@@ -284,6 +321,7 @@ async def _attacher_au_message(octets, type_contenu, nom, request, user, chat_id
     from open_webui.routers.images import upload_image
 
     utilisateur = UserModel(**{k: v for k, v in (user or {}).items() if k != "valves"})
+    octets = marquer_ia(octets)
     _, image = await upload_image(request, octets, type_contenu, {}, utilisateur, name=nom)
     fichiers = [{"type": "image", **image}]
     if chat_id and message_id and not str(chat_id).startswith("local:"):
