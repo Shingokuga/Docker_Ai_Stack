@@ -154,6 +154,16 @@ place d une release, pas de rebuild a date identique (hash different).
 ./stack update              # sauvegarde versions.env, pull, recreation, test, rollback
 ```
 
+## ./stack sauvegarde
+
+```bash
+./stack sauvegarde              # sauvegarde a chaud : Postgres, Qdrant, fichiers ; rotation
+./stack sauvegarde --verifier   # restaure la derniere sauvegarde dans des conteneurs jetables et compte
+./stack sauvegarde --cron       # tache quotidienne (SAUVEGARDE_HEURE)
+```
+
+Details, contenu et procedure de restauration : [MAINTENANCE.md](MAINTENANCE.md).
+
 ## ./stack versions
 
 ### But

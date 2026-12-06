@@ -2,9 +2,43 @@
 
 ## Sauvegarde
 
-### État actuel
+### Sauvegarde quotidienne : `./stack sauvegarde`
 
-Aucun mécanisme de sauvegarde n'est fourni. Les données sont stockées dans des bind mounts dans le répertoire `data/`.
+Sauvegarde **à chaud**, sans arrêter de service. Durée mesurée : environ 1 minute pour 2 Go.
+
+```bash
+./stack sauvegarde              # sauvegarde + rotation
+./stack sauvegarde --verifier   # test de restauration de la dernière sauvegarde
+./stack sauvegarde --cron       # installe la tâche quotidienne (SAUVEGARDE_HEURE, 03:30 par défaut)
+```
+
+Destination : `$SAUVEGARDES_DIR/quotidiennes/AAAA-MM-JJ_HHMM` (par défaut `~/sauvegardes-ustack`, hors du dépôt, mode 700). Pour passer sur un NAS, il suffit de changer `SAUVEGARDES_DIR` dans `.env`.
+
+| Fichier | Contenu | Méthode |
+|---|---|---|
+| `postgres.sql.gz` | bases `openwebui`, `n8n`, `litellm`, `langfuse` | `pg_dumpall` (cohérent à l'instant T) |
+| `qdrant/<collection>.snapshot` | vecteurs des fichiers, connaissances, mémoires | snapshot par l'API Qdrant |
+| `fichiers.tar.gz` | `open-webui` (sans `cache`), `studio-video/projets`, `comfyui/output`, `comfyui/input`, `n8n`, `n8n_shared` | archive lue par un conteneur root jetable |
+| `langfuse.tar.gz` | `s3` (traces Langfuse) | seulement si `SAUVEGARDE_LANGFUSE=true` |
+| `.env`, `versions.env`, `depot.txt` | secrets, versions des images, commit git | copie (`.env` en 600) |
+
+Non inclus : les modèles (`data/models`, `data/comfyui/models`, retéléchargeables avec `download-models.sh`), Redis (files d'attente) et ClickHouse (statistiques Langfuse). ClickHouse et le S3 sont copiés par `scripts/sauvegarde-pre-maj.sh`, qui arrête les services.
+
+**Rotation** : les `SAUVEGARDE_GARDER` plus récentes (7 par défaut), plus celles du dimanche des 4 dernières semaines. Une sauvegarde en échec est marquée par un fichier `ECHEC` et supprimée à la passe suivante.
+
+**Test de restauration** (`--verifier`) : relit les archives, restaure le dump dans un Postgres jetable (compte les comptes et conversations Open WebUI, les tables de chaque base), restaure chaque snapshot dans un Qdrant jetable et compte les points. Code de sortie 1 en cas d'échec. Le lancer après chaque changement de version de Postgres ou de Qdrant.
+
+### Restaurer
+
+Arrêter d'abord les services qui écrivent : `docker compose --env-file versions.env --env-file .env stop open-webui n8n n8n-worker litellm langfuse-web langfuse-worker`.
+
+1. **Postgres** (sur une base vide : nouvelle installation, ou `data/postgres` déplacé) :
+   `zcat SAUV/postgres.sql.gz | docker compose --env-file versions.env --env-file .env exec -T postgres psql -U postgres`
+2. **Qdrant**, pour chaque collection :
+   `curl -X POST "http://127.0.0.1:6333/collections/<collection>/snapshots/upload?priority=snapshot" -H "api-key: $QDRANT_API_KEY" -F "snapshot=@SAUV/qdrant/<collection>.snapshot"`
+3. **Fichiers** (en root, car les dossiers appartiennent aux uid des conteneurs) :
+   `docker run --rm --user 0 --entrypoint tar -v "$PWD/data:/data" -v SAUV:/sauv:ro <IMG_POSTGRES> xzf /sauv/fichiers.tar.gz -C /data`
+4. `./stack up`, puis vérifier une conversation, un fichier et une image.
 
 ### Dossiers à sauvegarder
 
@@ -27,7 +61,7 @@ Les données critiques sont dans les dossiers suivants (relatifs à `DATA_DIR`, 
 | `data/clickhouse` | ClickHouse | Traces Langfuse |
 | `data/s3` | RustFS (S3) | Stockage objets |
 
-`data/postgres` est en mode 700, propriétaire utilisateur interne du conteneur. Une sauvegarde par copie de fichiers exige root et la stack arrêtée. Copier les fichiers d'une base en marche n'est pas cohérent. À prévoir : sauvegarde de Postgres par `pg_dump` ou `pg_dumpall` (non fourni, non testé).
+`data/postgres` est en mode 700, propriétaire utilisateur interne du conteneur. Une sauvegarde par copie de fichiers exige root et la stack arrêtée. Copier les fichiers d'une base en marche n'est pas cohérent. C'est pourquoi `./stack sauvegarde` passe par `pg_dumpall`.
 
 ## Monitoring et alertes
 
