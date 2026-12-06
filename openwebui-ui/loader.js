@@ -15,7 +15,7 @@
 // montre que si son filtre existe pour le modele choisi (service actif). Sans ce script, les memes
 // filtres restent dans \u00ab + \u00bb > Integrations.
 //
-// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.2.0
+// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.3.0
 (function () {
 	'use strict';
 	if (window.__ustackBoutons) return;
@@ -73,13 +73,17 @@
 		'#ustack-menu button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:8px;background:none;border:0;color:inherit;cursor:pointer}' +
 		'#ustack-menu button:hover{background:rgba(120,120,120,.14)}' +
 		'@media (max-width:640px){.ustack-btn .ustack-txt{display:none}.ustack-btn{padding:0 7px}}' +
+		'#ustack-boutons.ustack-compact .ustack-btn:not(.ustack-on) .ustack-txt{display:none}' +
+		'#ustack-boutons.ustack-compact .ustack-btn:not(.ustack-on){padding:0 7px}' +
+		'#ustack-boutons.ustack-compact .ustack-btn:not(.ustack-on) .ustack-txt{display:none}' +
+		'#ustack-boutons.ustack-compact .ustack-btn:not(.ustack-on){padding:0 7px}' +
 		'.ustack-json{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}' +
 		'.ustack-json-pre{margin:0;white-space:pre-wrap;word-break:break-word;max-height:420px;overflow:auto;font-size:11.5px}' +
 		'.ustack-carte{border:1px solid rgba(120,120,120,.25);border-radius:10px;padding:6px 10px}' +
 		'.ustack-carte>summary{cursor:pointer;font-weight:600;font-size:12px}' +
 		'.ustack-carte-texte{white-space:pre-wrap;word-break:break-word;margin-top:6px;max-height:420px;overflow:auto;font-size:11.5px;line-height:1.45}' +
 		'.ustack-carte-meta{font-size:11px;opacity:.7;margin-top:4px}' +
-		'.ustack-brut{align-self:flex-start;font-size:10.5px;opacity:.6;background:none;border:0;padding:0;cursor:pointer;color:inherit;text-decoration:underline}';
+		'.ustack-brut{white-space:nowrap;align-self:flex-start;font-size:10.5px;opacity:.6;background:none;border:0;padding:0;cursor:pointer;color:inherit;text-decoration:underline}';
 	document.head.appendChild(style);
 
 	// ------------------------------------------------------------ modele choisi et filtres disponibles
@@ -151,7 +155,18 @@
 			var el = document.querySelector('[data-ustack="' + b.cle + '"]');
 			if (el) peindre(b, el);
 		});
+		compacter();
 	}
+	// Si la rangee deborde (fenetre etroite, modele au nom long), les boutons eteints passent en icone seule
+	// (nom au survol) ; les boutons allumes gardent leur libelle.
+	function compacter() {
+		var rangee = document.getElementById('ustack-boutons');
+		if (!rangee || !rangee.parentNode) return;
+		var zone = rangee.parentNode;
+		rangee.classList.remove('ustack-compact');
+		if (zone.scrollWidth > zone.clientWidth + 1) rangee.classList.add('ustack-compact');
+	}
+	window.addEventListener('resize', function () { setTimeout(compacter, 50); });
 	function fermerMenu() {
 		var m = document.getElementById('ustack-menu');
 		if (m) m.parentNode.removeChild(m);
@@ -352,6 +367,7 @@
 			var lisible = val.style.display === 'none';
 			val.style.display = lisible ? '' : 'none';
 			rendu.style.display = lisible ? 'none' : '';
+			conteneur.style.flex = lisible ? '0 0 auto' : '';
 			brut.textContent = lisible ? 'lisible' : 'brut';
 		});
 		conteneur.appendChild(brut);

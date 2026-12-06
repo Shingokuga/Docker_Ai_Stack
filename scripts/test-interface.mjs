@@ -63,6 +63,9 @@ try {
 	const manquants = attendus.filter((k) => !visibles.includes(k));
 	resultat(manquants.length === 0, 'boutons visibles', visibles.join(', ') + (manquants.length ? ' ; manquent : ' + manquants.join(', ') : ''));
 
+	const deborde = await ev(`(function () { var z = document.getElementById('ustack-boutons').parentNode; return z.scrollWidth > z.clientWidth + 1 ? z.scrollWidth + ' > ' + z.clientWidth : ''; })()`);
+	resultat(!deborde, 'rangee entierement visible (fenetre de 1400 px)', deborde ? 'deborde : ' + deborde + ' px' : '');
+
 	// Menu Image : 4 formats, choix Paysage
 	await ev(`document.querySelector('[data-ustack="image"]').click(), 1`);
 	await attendre(300);
