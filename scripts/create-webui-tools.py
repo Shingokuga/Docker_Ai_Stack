@@ -65,6 +65,20 @@ def instance_client(env):
     return env.get("INSTANCE_ROLE") == "client"
 
 
+def retirer_cle_maitre(api, ep, t, env):
+    """Valves d'un outil installe mais ignore : une valve sur la cle maitre passe a la cle d'instance (ou est videe
+    sur une instance client)."""
+    maitre = env.get("LITELLM_MASTER_KEY")
+    if not maitre:
+        return
+    code, actuelles = api.call("GET", ep + "/id/" + t["id"] + "/valves")
+    if code != 200 or not isinstance(actuelles, dict):
+        return
+    nouvelles = {k: (env.get("LITELLM_CLE_OI", "") if v == maitre else v) for k, v in actuelles.items()}
+    if nouvelles != actuelles:
+        api.call("POST", ep + "/id/" + t["id"] + "/valves/update", nouvelles)
+
+
 def compose(*args):
     return subprocess.run(
         ["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", *args],
@@ -312,6 +326,9 @@ def main():
             continue
         if manquants:
             ignores.append((t["name"], "service inactif : " + ", ".join(manquants)))
+            if t["id"] in ids_existants:
+                # outil deja installe mais service arrete : on retire quand meme la cle maitre de ses valves
+                retirer_cle_maitre(api, endpoint_for(t), t, env)
             continue
         with open(os.path.join(TOOLS_DIR, t["file"]), encoding="utf-8") as f:
             source = f.read()
