@@ -9,7 +9,7 @@
   rejetterait (429) au lieu de faire attendre. La limite est GLOBALE, dans SGLang (VLLM_MAX_NUM_SEQS,
   --max-running-requests) : au-dela, les requetes attendent leur tour, toutes instances confondues.
   La consommation (jetons, requetes) est comptee par cle dans la base LiteLLM, sans plafond pour l'instant.
-- Limite : LITELLM_MAX_INSTANCES (10) cles d'instance au plus.
+- Nombre de cles d'instance : illimite (une par client, creation automatisable) ; LITELLM_MAX_INSTANCES > 0 pose un plafond.
 - .env : LITELLM_INSTANCE_KEY=<cle> (ajoutee ou remplacee).
 - Open WebUI (base) : la connexion au modele et les embeddings du RAG passent de la cle maitre a la cle
   d'instance. Les valves des outils suivent au prochain ./stack outils (lance a la fin).
@@ -65,12 +65,12 @@ def main():
         for k in cles:
             print("%-28s limite/cle=%s  depense=%s  creee=%s" % (k["key_alias"], k.get("max_parallel_requests"),
                                                                 k.get("spend"), str(k.get("created_at"))[:10]))
-        print("%d/%s cle(s) d'instance" % (len(cles), env.get("LITELLM_MAX_INSTANCES", "10")))
+        print("%d cle(s) d'instance (plafond : %s)" % (len(cles), env.get("LITELLM_MAX_INSTANCES") or "aucun"))
         return 0
 
     nom = re.sub(r"[^a-z0-9-]+", "-", (ARGS[0] if ARGS else env.get("INSTANCE_NOM") or "principale").lower()).strip("-")
     alias = "instance-" + nom
-    maxi = int(env.get("LITELLM_MAX_INSTANCES") or 10)
+    maxi = int(env.get("LITELLM_MAX_INSTANCES") or 0)  # 0 = illimite
     parallele = int(env.get("LITELLM_PARALLELE") or 0)  # 0 = pas de limite par cle
     actuelle = env.get("LITELLM_INSTANCE_KEY", "")
     existante = next((k for k in cles if k["key_alias"] == alias), None)
@@ -86,7 +86,7 @@ def main():
                 st, r = ll.call("POST", "/key/update", {"key": cle, "max_parallel_requests": voulu})
                 print("Limite par cle : %s (%s)" % (voulu or "aucune", "OK" if st == 200 else "ECHEC %s %s" % (st, r)))
     if cle is None:
-        if not existante and len(cles) >= maxi:
+        if not existante and maxi > 0 and len(cles) >= maxi:
             print("Refus : deja %d cles d'instance (%s), maximum LITELLM_MAX_INSTANCES=%d."
                   % (len(cles), ", ".join(k["key_alias"] for k in cles), maxi), file=sys.stderr)
             return 1
