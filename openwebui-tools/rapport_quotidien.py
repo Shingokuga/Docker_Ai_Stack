@@ -1,0 +1,140 @@
+"""
+title: Rapport quotidien
+author: Stack Universelle AI
+version: 1.0.0
+description: Modele « Rapport quotidien » (fonction pipe, sans LLM) : rapport chiffre des dernieres 24 h par modele (Langfuse) et par instance (LiteLLM). Administrateurs seulement ; utilise par l'automatisation du dossier « Administration ».
+requirements: httpx, pydantic
+"""
+
+import datetime
+import json
+
+import httpx
+from pydantic import BaseModel, Field
+
+
+def _n(x) -> str:
+    return "{:,}".format(int(x or 0)).replace(",", " ")
+
+
+class Pipe:
+    class Valves(BaseModel):
+        LANGFUSE_URL: str = Field(default="http://langfuse-web:3000", description="URL interne de Langfuse")
+        PUBLIC_KEY: str = Field(default="", description="Cle publique du projet Langfuse")
+        SECRET_KEY: str = Field(default="", description="Cle secrete du projet Langfuse")
+        LITELLM_URL: str = Field(default="http://litellm:4000", description="URL interne de LiteLLM")
+        MASTER_KEY: str = Field(default="", description="Cle maitre LiteLLM (lecture des journaux de consommation)")
+        TIMEOUT: float = Field(default=30.0, description="Delai maximal d'une requete (secondes)")
+
+    def __init__(self):
+        self.valves = self.Valves()
+
+    async def pipe(self, body: dict, __user__: dict = None) -> str:
+        """Le message peut donner une periode : « 48 h », « 7 jours ». Defaut : 24 h."""
+        if (__user__ or {}).get("role") != "admin":
+            return "Reserve aux administrateurs."
+        texte = ""
+        for m in reversed(body.get("messages") or []):
+            if m.get("role") == "user":
+                texte = m.get("content") if isinstance(m.get("content"), str) else ""
+                break
+        import re
+        heures = 24
+        j = re.search(r"(\d+)\s*(?:jours?|j)\b", texte or "")
+        h = re.search(r"(\d+)\s*h", texte or "")
+        if j:
+            heures = int(j.group(1)) * 24
+        elif h:
+            heures = int(h.group(1))
+        return await self.rapport_du_jour(heures)
+
+    async def _langfuse(self, c, requete: dict) -> list:
+        r = await c.get(self.valves.LANGFUSE_URL.rstrip("/") + "/api/public/v2/metrics",
+                        params={"query": json.dumps(requete)}, auth=(self.valves.PUBLIC_KEY, self.valves.SECRET_KEY))
+        r.raise_for_status()
+        return r.json().get("data", [])
+
+    async def _journaux_litellm(self, c, debut, fin) -> list:
+        lignes, page = [], 1
+        while page <= 100:
+            r = await c.get(self.valves.LITELLM_URL.rstrip("/") + "/spend/logs/v2",
+                            headers={"Authorization": "Bearer " + self.valves.MASTER_KEY},
+                            params={"start_date": debut.strftime("%Y-%m-%d %H:%M:%S"),
+                                    "end_date": fin.strftime("%Y-%m-%d %H:%M:%S"), "page": page, "page_size": 100})
+            r.raise_for_status()
+            d = r.json()
+            lignes += d.get("data", [])
+            if page >= (d.get("total_pages") or 1):
+                break
+            page += 1
+        return lignes
+
+    async def rapport_du_jour(self, heures: int = 24) -> str:
+        """
+        Rapport d'exploitation chiffre des dernieres heures (24 par defaut), en Markdown, a recopier tel quel.
+
+        :param heures: Periode couverte, en heures (1 a 168).
+        :return: Le rapport en Markdown.
+        """
+        heures = max(1, min(int(heures), 168))
+        fin = datetime.datetime.now(datetime.timezone.utc)
+        debut = fin - datetime.timedelta(hours=heures)
+        local = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
+        sortie = ["## Rapport d'exploitation — %s (dernières %d h)" % (local, heures), ""]
+        async with httpx.AsyncClient(timeout=self.valves.TIMEOUT) as c:
+            # 1. Langfuse : par modele
+            if self.valves.PUBLIC_KEY and self.valves.SECRET_KEY:
+                periode = {"fromTimestamp": debut.strftime("%Y-%m-%dT%H:%M:%SZ"), "toTimestamp": fin.strftime("%Y-%m-%dT%H:%M:%SZ"), "filters": []}
+                try:
+                    modeles = await self._langfuse(c, dict(periode, view="observations", dimensions=[{"field": "providedModelName"}], metrics=[
+                        {"measure": "count", "aggregation": "count"}, {"measure": "inputTokens", "aggregation": "sum"},
+                        {"measure": "outputTokens", "aggregation": "sum"}, {"measure": "latency", "aggregation": "avg"},
+                        {"measure": "latency", "aggregation": "p95"}]))
+                    niveaux = await self._langfuse(c, dict(periode, view="observations", dimensions=[{"field": "level"}],
+                                                           metrics=[{"measure": "count", "aggregation": "count"}]))
+                    erreurs = sum(x.get("count_count", 0) for x in niveaux if x.get("level") == "ERROR")
+                    total = sum(x.get("count_count", 0) for x in niveaux)
+                    sortie += ["### Par modèle (Langfuse)", "",
+                               "| Modèle | Appels | Jetons entrée | Jetons sortie | Latence moy. | Latence p95 |",
+                               "|---|---:|---:|---:|---:|---:|"]
+                    for x in sorted(modeles, key=lambda x: -x.get("count_count", 0)):
+                        nom = str(x.get("providedModelName") or "")
+                        if not nom or not x.get("count_count") or nom.startswith("__") or nom == "model":
+                            continue
+                        sortie.append("| %s | %s | %s | %s | %.1f s | %.1f s |" % (
+                            nom.replace("openai/", ""), _n(x.get("count_count")), _n(x.get("sum_inputTokens")),
+                            _n(x.get("sum_outputTokens")), (x.get("avg_latency") or 0) / 1000, (x.get("p95_latency") or 0) / 1000))
+                    taux = 100 * erreurs / total if total else 0
+                    sortie += ["", "**Erreurs** : %s sur %s appels (%.1f %%)%s" % (_n(erreurs), _n(total), taux,
+                               " ⚠️" if taux >= 5 else ""), ""]
+                except (httpx.HTTPError, ValueError) as e:
+                    sortie += ["Langfuse indisponible : " + str(e)[:200], ""]
+            else:
+                sortie += ["Langfuse : PUBLIC_KEY / SECRET_KEY non renseignées.", ""]
+            # 2. LiteLLM : par instance (cle)
+            if self.valves.MASTER_KEY:
+                try:
+                    journaux = await self._journaux_litellm(c, debut, fin)
+                    par = {}
+                    for j in journaux:
+                        alias = (j.get("metadata") or {}).get("user_api_key_alias") or "cle maitre / scripts"
+                        p = par.setdefault(alias, {"req": 0, "jetons": 0, "echecs": 0, "duree": []})
+                        p["req"] += 1
+                        p["jetons"] += j.get("total_tokens") or 0
+                        p["echecs"] += 0 if j.get("status") in (None, "success") else 1
+                        if j.get("request_duration_ms"):
+                            p["duree"].append(j["request_duration_ms"] / 1000)
+                    sortie += ["### Par instance (clés LiteLLM)", "", "| Instance | Requêtes | Jetons | Échecs | Durée moy. |",
+                               "|---|---:|---:|---:|---:|"]
+                    for alias, p in sorted(par.items(), key=lambda x: -x[1]["jetons"]):
+                        sortie.append("| %s | %s | %s | %s | %.1f s |" % (alias, _n(p["req"]), _n(p["jetons"]), _n(p["echecs"]),
+                                                                       sum(p["duree"]) / len(p["duree"]) if p["duree"] else 0))
+                    if not par:
+                        sortie.append("| (aucune requête) | 0 | 0 | 0 | – |")
+                    sortie.append("")
+                except (httpx.HTTPError, ValueError) as e:
+                    sortie += ["LiteLLM indisponible : " + str(e)[:200], ""]
+            else:
+                sortie += ["LiteLLM : MASTER_KEY non renseignée.", ""]
+        sortie.append("_Généré automatiquement (fonction rapport_quotidien, sans IA)._")
+        return "\n".join(sortie)

@@ -370,6 +370,25 @@
       "acces": "admin"
     },
     {
+      "id": "rapport_quotidien",
+      "file": "rapport_quotidien.py",
+      "name": "Rapport quotidien",
+      "description": "Modele « Rapport quotidien » (pipe sans LLM) : rapport d'exploitation 24 h, administrateurs seulement.",
+      "requires": [
+        "langfuse-web",
+        "litellm"
+      ],
+      "valves": {
+        "LANGFUSE_URL": "http://langfuse-web:3000",
+        "PUBLIC_KEY": "env:LANGFUSE_INIT_PROJECT_PUBLIC_KEY",
+        "SECRET_KEY": "env:LANGFUSE_INIT_PROJECT_SECRET_KEY",
+        "LITELLM_URL": "http://litellm:4000",
+        "MASTER_KEY": "env:LITELLM_MASTER_KEY"
+      },
+      "acces": "admin",
+      "type": "pipe"
+    },
+    {
       "id": "n8n_automation",
       "file": "n8n_automation.py",
       "name": "Automatisations (n8n)",

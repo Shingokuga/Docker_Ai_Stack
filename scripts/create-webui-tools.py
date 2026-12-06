@@ -250,7 +250,7 @@ def main():
     # /api/v1/tools/ pour les tools
     def endpoint_for(t):
         typ = t.get("type", "tool")
-        if typ in ("filter", "action"):
+        if typ in ("filter", "action", "pipe"):
             return "/api/v1/functions"
         else:
             return "/api/v1/tools"
@@ -334,13 +334,15 @@ def main():
     # Fonctions (filtres et actions) : Open WebUI les cree INACTIVES. Une fonction inactive n'existe
     # pour aucun modele. On les active et on les rend globales (filtre applique a tous les modeles,
     # boutons d'action sous chaque reponse). Les routes /toggle inversent l'etat : on lit d'abord.
-    fonctions = [t["id"] for t in manifest["tools"] if t.get("type") in ("filter", "action") and t["id"] in ids_actifs]
+    fonctions = [t["id"] for t in manifest["tools"] if t.get("type") in ("filter", "action", "pipe") and t["id"] in ids_actifs]
+    pipes = {t["id"] for t in manifest["tools"] if t.get("type") == "pipe"}
     if fonctions:
         code, liste = api.call("GET", "/api/v1/functions/")
         etat = {f["id"]: f for f in (liste if isinstance(liste, list) else (liste or {}).get("items", []))}
         for fid in fonctions:
             f = etat.get(fid) or {}
-            for champ, route in (("is_active", "/toggle"), ("is_global", "/toggle/global")):
+            # un pipe est un modele : actif, jamais « global » (ce reglage concerne filtres et actions)
+            for champ, route in ((("is_active", "/toggle"),) if fid in pipes else (("is_active", "/toggle"), ("is_global", "/toggle/global"))):
                 if f.get(champ):
                     continue
                 code, rep = api.call("POST", "/api/v1/functions/id/" + fid + route)
