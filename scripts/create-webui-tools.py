@@ -43,6 +43,9 @@ def read_env():
                 env[k] = v
     # Cle LiteLLM utilisee par Open WebUI et ses outils : celle de l'instance (./stack cle-instance), sinon la maitre.
     env["LITELLM_CLE_OI"] = env.get("LITELLM_INSTANCE_KEY") or env.get("LITELLM_MASTER_KEY", "")
+    env["INSTANCE_NOM"] = env.get("INSTANCE_NOM") or "principale"
+    # adresse publique d'Open WebUI (liens de partage dans les signalements)
+    env["URL_PUBLIQUE_OI"] = env.get("WEBUI_URL_PUBLIC") or "https://chat-ai.%s%s" % (env.get("BASE_DOMAIN") or "local", env.get("HTTPS_PORT_SUFFIX", ""))
     return env
 
 

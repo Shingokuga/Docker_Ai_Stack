@@ -894,6 +894,26 @@
       "_note": "Comme smart_mind_map : mode html + page integree (embeds). Le mode image reecrit le message depuis le navigateur et echoue en 0.13.5."
     },
     {
+      "id": "signaler_probleme",
+      "file": "signaler_probleme.py",
+      "name": "Signaler un problème",
+      "description": "Bouton sous chaque réponse : description du problème et, si l'utilisateur l'accepte, lien de partage de la conversation, envoyés à l'administrateur (n8n -> Telegram, journal data/open-webui/signalements.jsonl).",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "action",
+      "valves": {
+        "WEBHOOK_URL": "http://n8n:5678/webhook/ustack-alertes",
+        "INSTANCE": "env:INSTANCE_NOM",
+        "URL_PUBLIQUE": "env:URL_PUBLIQUE_OI"
+      },
+      "refresh": [
+        "INSTANCE",
+        "URL_PUBLIQUE"
+      ],
+      "smoke": null
+    },
+    {
       "id": "export_to_pdf",
       "file": "export_to_pdf.py",
       "name": "Export PDF",

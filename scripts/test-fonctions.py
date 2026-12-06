@@ -73,7 +73,7 @@ TOOLS_DIR = os.path.join(ROOT, "openwebui-tools")
 MANIFEST = os.path.join(TOOLS_DIR, "manifest.json")
 TESTS = os.path.join(TOOLS_DIR, "tests.json")
 EVALS = os.path.join(ROOT, "openwebui-agents", "evals.json")
-CLASSES = {"tool": "Tools", "filter": "Filter", "action": "Action"}
+CLASSES = {"tool": "Tools", "filter": "Filter", "action": "Action", "pipe": "Pipe"}
 LIGNE = "@@RES@@ "
 
 # --------------------------------------------------------------------------- execution DANS le conteneur Open WebUI
@@ -219,7 +219,7 @@ def charger_tests():
 def fonctions_exposees(outil):
     """{nom: {"args": [...], "kwargs": bool}} — ce qu'Open WebUI expose a l'IA, sans lancer le code.
 
-    Tools : toutes les methodes publiques ; Filter : inlet / outlet ; Action : action.
+    Tools : toutes les methodes publiques ; Filter : inlet / outlet ; Action : action ; Pipe : pipe.
     Les autres methodes publiques d'un filtre ou d'une action ("exposee": False) peuvent etre testees mais ne sont pas exigees."""
     classe = CLASSES[outil.get("type", "tool")]
     chemin = os.path.join(TOOLS_DIR, outil["file"])
@@ -232,7 +232,8 @@ def fonctions_exposees(outil):
                 if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) or f.name.startswith("_"):
                     continue
                 exposee = not ((classe == "Filter" and f.name not in ("inlet", "outlet", "stream"))
-                               or (classe == "Action" and f.name != "action"))
+                               or (classe == "Action" and f.name != "action")
+                               or (classe == "Pipe" and f.name not in ("pipe", "pipes")))
                 a = [x.arg for x in f.args.posonlyargs + f.args.args + f.args.kwonlyargs if x.arg != "self"]
                 sortie[f.name] = {"args": a, "kwargs": f.args.kwarg is not None, "exposee": exposee}
     return sortie

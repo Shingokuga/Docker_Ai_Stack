@@ -3656,6 +3656,201 @@
      "tache vide"
     ]
    }
+  },
+  {
+   "id": "bouton_image_carre-inlet",
+   "outil": "bouton_image_carre",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "comfyui_images",
+     "messages.0.content": "generer_image",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "1:1",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_image_paysage-inlet",
+   "outil": "bouton_image_paysage",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "comfyui_images",
+     "messages.0.content": "generer_image",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "16:9",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_image_portrait-inlet",
+   "outil": "bouton_image_portrait",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "comfyui_images",
+     "messages.0.content": "generer_image",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "9:16",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_musique-inlet",
+   "outil": "bouton_musique",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "comfyui_audio",
+     "messages.0.content": "generer_musique",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "Musique",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "bouton_effet-inlet",
+   "outil": "bouton_effet",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "system",
+       "content": "base"
+      },
+      {
+       "role": "user",
+       "content": "demande"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "tool_ids.0": "comfyui_audio",
+     "messages.0.content": "generer_effet",
+     "messages.1.content": "demande"
+    },
+    "contient": [
+     "Effet sonore",
+     "Tu DOIS appeler la fonction"
+    ]
+   }
+  },
+  {
+   "id": "signaler-annule",
+   "outil": "signaler_probleme",
+   "fonction": "action",
+   "args": {
+    "body": {
+     "id": "msg-x",
+     "chat_id": "test-x",
+     "model": "orchestrateur",
+     "messages": []
+    }
+   },
+   "attendu": {
+    "appels": [
+     "Signaler un probl"
+    ]
+   },
+   "_note": "L'utilisateur ferme la fenetre (reponse vide) : rien n'est envoye ni partage. L'envoi complet est teste dans le navigateur."
+  },
+  {
+   "id": "rapport-quotidien",
+   "outil": "rapport_quotidien",
+   "fonction": "pipe",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "24 h"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "type": "str",
+    "min_longueur": 200,
+    "contient": [
+     "|"
+    ],
+    "absent": [
+     "Traceback",
+     "Reserve aux administrateurs"
+    ]
+   }
   }
  ]
 }
