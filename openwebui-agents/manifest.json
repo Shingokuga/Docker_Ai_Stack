@@ -132,6 +132,61 @@
   ],
   "agents": [
     {
+      "id": "directeur-artistique",
+      "name": "Directeur Artistique",
+      "dir": "directeur-artistique",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "owner",
+        "clients"
+      ],
+      "description": "Crée les images d'un projet avec une identité visuelle cohérente : prompts d'image soignés, séries d'images, livraison de l'image et de son prompt.",
+      "prompt": "prompt.md",
+      "skills": "all",
+      "knowledge": [
+        "da-image"
+      ],
+      "tools": [
+        "comfyui_images",
+        "searxng_search",
+        "rustfs_storage",
+        "documents_office",
+        "vision_images",
+        "server:mcp:obscura",
+        "docling_documents"
+      ],
+      "tags": [
+        "Image",
+        "Création"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Pack visuel",
+            "réseaux sociaux"
+          ],
+          "content": "Je veux 4 visuels pour annoncer la sortie de mon produit sur LinkedIn. Propose-moi d'abord le brief et les prompts, puis génère les images."
+        },
+        {
+          "title": [
+            "Prompt d'image",
+            "produit sur fond blanc"
+          ],
+          "content": "Écris un prompt d'image détaillé pour une photo de produit (réverbère en studio, fond neutre, angle trois-quarts) et génère-la."
+        },
+        {
+          "title": [
+            "Charte graphique",
+            "couleurs et ton"
+          ],
+          "content": "J'ai une charte avec 3 couleurs, 2 typographies et un ton sobre. Propose-moi une série de visuels cohérents avec elle et signale les écarts."
+        }
+      ]
+    },
+    {
       "id": "video-director",
       "name": "Video Director",
       "dir": "video-director",
@@ -191,61 +246,9 @@
       "sets": [
         "owner",
         "clients"
-      ]
-    },
-    {
-      "id": "directeur-artistique",
-      "name": "Directeur Artistique",
-      "dir": "directeur-artistique",
-      "base_model": "chat",
-      "requires": [
-        "open-webui"
       ],
-      "sets": [
-        "owner",
-        "clients"
-      ],
-      "description": "Crée les images d'un projet avec une identité visuelle cohérente : prompts d'image soignés, séries d'images, livraison de l'image et de son prompt.",
-      "prompt": "prompt.md",
-      "skills": "all",
-      "knowledge": [
-        "da-image"
-      ],
-      "tools": [
-        "comfyui_images",
-        "searxng_search",
-        "rustfs_storage",
-        "documents_office",
-        "vision_images",
-        "server:mcp:obscura",
-        "docling_documents"
-      ],
-      "tags": [
-        "Image",
-        "Création"
-      ],
-      "suggestions": [
-        {
-          "title": [
-            "Pack visuel",
-            "réseaux sociaux"
-          ],
-          "content": "Je veux 4 visuels pour annoncer la sortie de mon produit sur LinkedIn. Propose-moi d'abord le brief et les prompts, puis génère les images."
-        },
-        {
-          "title": [
-            "Prompt d'image",
-            "produit sur fond blanc"
-          ],
-          "content": "Écris un prompt d'image détaillé pour une photo de produit (réverbère en studio, fond neutre, angle trois-quarts) et génère-la."
-        },
-        {
-          "title": [
-            "Charte graphique",
-            "couleurs et ton"
-          ],
-          "content": "J'ai une charte avec 3 couleurs, 2 typographies et un ton sobre. Propose-moi une série de visuels cohérents avec elle et signale les écarts."
-        }
+      "skill_refs": [
+        "minimax-h3-image-prompting"
       ]
     },
     {
