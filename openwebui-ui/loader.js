@@ -8,14 +8,14 @@
 //
 // Boutons, juste apres le \u00ab + \u00bb : Image (format libre, carre, paysage, portrait), Modifier l'image,
 // Document (Word / PDF / Excel / PowerPoint), Recherche web, Interpreteur de code, Son (musique, effet).
-// Raccourcis : Alt+Maj+lettre (I, M, D, W, C, S), indiques au survol. Entrees des outils en JSON : rendu lisible. Un bouton allume IMPOSE son outil pour le message envoye, puis
+// Raccourcis : Alt+Maj+lettre (I, M, D, W, C, S), indiques au survol. Entrees des outils en JSON : rendu lisible. Erreurs en francais clair. Un bouton allume IMPOSE son outil pour le message envoye, puis
 // s'eteint. Mecanisme : a l'envoi (POST /api/chat/completions), l'identifiant du filtre activable du
 // bouton (openwebui-tools/bouton_outil.py, installe sous bouton_image, bouton_word...) est ajoute a
 // \u00ab filter_ids \u00bb ; c'est le serveur qui ajoute l'outil et donne la consigne au modele. Un bouton n'est
 // montre que si son filtre existe pour le modele choisi (service actif). Sans ce script, les memes
 // filtres restent dans \u00ab + \u00bb > Integrations.
 //
-// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.3.0
+// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.4.0
 (function () {
 	'use strict';
 	if (window.__ustackBoutons) return;
@@ -83,6 +83,10 @@
 		'.ustack-carte>summary{cursor:pointer;font-weight:600;font-size:12px}' +
 		'.ustack-carte-texte{white-space:pre-wrap;word-break:break-word;margin-top:6px;max-height:420px;overflow:auto;font-size:11.5px;line-height:1.45}' +
 		'.ustack-carte-meta{font-size:11px;opacity:.7;margin-top:4px}' +
+		'.ustack-erreur{display:flex;flex-direction:column;gap:4px;font-size:13.5px;line-height:1.45;color:inherit}' +
+		'.ustack-erreur-titre{font-weight:600}' +
+		'.ustack-erreur details{font-size:11.5px;opacity:.75}.ustack-erreur summary{cursor:pointer}' +
+		'.ustack-erreur pre{white-space:pre-wrap;word-break:break-word;margin:4px 0 0;font-size:11px}' +
 		'.ustack-brut{white-space:nowrap;align-self:flex-start;font-size:10.5px;opacity:.6;background:none;border:0;padding:0;cursor:pointer;color:inherit;text-decoration:underline}';
 	document.head.appendChild(style);
 
@@ -125,9 +129,15 @@
 		return tous;
 	}
 	// un bouton est montre si au moins un de ses filtres existe pour le modele choisi
+	var rechargePrevue = false;
 	function disponible(b) {
 		if (!modelesCharges) return true;
 		var f = filtresChoisis();
+		// liste des modeles sans aucun filtre (serveur qui recharge ses fonctions) : on montre tout et on redemande
+		if (!Object.keys(f).length) {
+			if (!rechargePrevue) { rechargePrevue = true; setTimeout(function () { rechargePrevue = false; chargerModeles(); }, 5000); }
+			return true;
+		}
 		for (var k in b.filtres) { if (f[b.filtres[k]]) return true; }
 		return false;
 	}
@@ -269,7 +279,7 @@
 	new MutationObserver(function () {
 		if (prevu) return;
 		prevu = true;
-		setTimeout(function () { prevu = false; installer(); peindreTout(); try { rendreEntrees(); } catch (e) { /* rien */ } }, 120);
+		setTimeout(function () { prevu = false; installer(); peindreTout(); try { rendreEntrees(); } catch (e) { /* rien */ } try { chargerRole(); rendreErreurs(false); } catch (e) { /* rien */ } }, 120);
 	}).observe(document.documentElement, { childList: true, subtree: true });
 
 	// Changement de modele : sessionStorage.selectedModels change sans evenement : on surveille.
@@ -413,6 +423,74 @@
 	}
 
 	window.__ustackRendreEntrees = rendreEntrees; // pour ./stack test-interface
+	window.__ustackEtat = function () { return { modelesCharges: modelesCharges, choisi: modeleChoisi(), filtres: Object.keys(filtresChoisis()) }; };
+
+	// ------------------------------------------------------------ erreurs lisibles
+	// Le bloc d'erreur d'une reponse (#response-content-container > div commencant par une icone, texte en
+	// Markdown) affiche le message brut de LiteLLM ou d'Open WebUI, en anglais et avec les noms internes des
+	// modeles. On le remplace par une phrase claire ; le texte d'origine reste visible pour l'administrateur
+	// seulement (« Details techniques »).
+	var ERREURS = [
+		[/context.?length|maximum context|too many tokens|prompt is too long|context window/i, 'Cette conversation est devenue trop longue pour l’assistant.',
+			'Ouvrez une nouvelle conversation : vos notes et vos mémoires sont conservées.'],
+		[/\b429\b|rate.?limit|too many requests|budget|quota/i, 'Beaucoup de demandes en même temps.',
+			'Patientez quelques secondes puis réessayez avec le bouton ↻ sous ce message.'],
+		[/time.?out|timed out|deadline/i, 'La réponse a pris trop de temps.',
+			'Réessayez avec le bouton ↻ ; pour une tâche très longue, découpez-la en plusieurs demandes.'],
+		[/out of memory|\bOOM\b|CUDA/i, 'Le serveur manque momentanément de mémoire.',
+			'Réessayez dans une minute avec le bouton ↻.'],
+		[/cancel/i, 'Tâche annulée.', ''],
+		[/connection|connexion|unavailable|indisponible|\b50[234]\b|InternalServerError|ServiceUnavailable|APIConnection|not found|model group|fallback/i,
+			'L’assistant est momentanément indisponible (redémarrage ou maintenance).',
+			'Réessayez dans une minute avec le bouton ↻. Si cela continue, utilisez « Signaler un problème » sous ce message.']
+	];
+	var DEFAUT_ERREUR = ['Une erreur est survenue.', 'Réessayez avec le bouton ↻. Si cela continue, utilisez « Signaler un problème » sous ce message.'];
+	var estAdmin = null;
+	function chargerRole() {
+		if (estAdmin !== null || !jeton()) return;
+		estAdmin = false;
+		fetchOrigine.call(window, '/api/v1/auths/', { headers: { Authorization: 'Bearer ' + jeton() } })
+			.then(function (r) { return r.ok ? r.json() : null; })
+			.then(function (u) { estAdmin = !!(u && u.role === 'admin'); vus = {}; rendreErreurs(true); })
+			.catch(function () { estAdmin = null; });
+	}
+	var vus = {};
+	function rendreErreurs(force) {
+		var blocs = document.querySelectorAll('#response-content-container > div');
+		for (var i = 0; i < blocs.length; i++) {
+			var bloc = blocs[i];
+			var ico = bloc.firstElementChild;
+			var prose = bloc.querySelector(':scope > .markdown-prose');
+			if (!ico || ico.tagName.toLowerCase() !== 'svg' || !prose) continue;
+			var paras = Array.prototype.map.call(prose.children, function (c) { return c.textContent.trim(); }).filter(function (x) { return x; });
+			var brut = (paras.length ? paras.join('\n\n') : prose.textContent).trim();
+			if (!brut) continue;
+			var deja = bloc.querySelector(':scope > .ustack-erreur');
+			if (deja && !force && deja.getAttribute('data-brut') === brut) continue;
+			if (deja) deja.parentNode.removeChild(deja);
+			var choix = DEFAUT_ERREUR;
+			for (var k = 0; k < ERREURS.length; k++) if (ERREURS[k][0].test(brut)) { choix = [ERREURS[k][1], ERREURS[k][2]]; break; }
+			var div = document.createElement('div');
+			div.className = 'ustack-erreur';
+			div.setAttribute('data-brut', brut);
+			var t = document.createElement('div');
+			t.className = 'ustack-erreur-titre';
+			t.textContent = choix[0];
+			div.appendChild(t);
+			if (choix[1]) { var c = document.createElement('div'); c.textContent = choix[1]; div.appendChild(c); }
+			if (estAdmin) {
+				var d = document.createElement('details');
+				var sm = document.createElement('summary');
+				sm.textContent = 'Détails techniques (visible par les administrateurs)';
+				var pre = document.createElement('pre');
+				pre.textContent = brut;
+				d.appendChild(sm); d.appendChild(pre); div.appendChild(d);
+			}
+			prose.style.display = 'none';
+			bloc.appendChild(div);
+		}
+	}
+	window.__ustackRendreErreurs = rendreErreurs; // pour ./stack test-interface
 
 	// ------------------------------------------------------------ envoi du message
 	var fetchOrigine = window.fetch;

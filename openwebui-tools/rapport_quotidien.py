@@ -1,7 +1,7 @@
 """
 title: Rapport quotidien
 author: Stack Universelle AI
-version: 1.0.0
+version: 1.1.0
 description: Modele « Rapport quotidien » (fonction pipe, sans LLM) : rapport chiffre des dernieres 24 h par modele (Langfuse) et par instance (LiteLLM). Administrateurs seulement ; utilise par l'automatisation du dossier « Administration ».
 requirements: httpx, pydantic
 """
@@ -68,6 +68,32 @@ class Pipe:
                 break
             page += 1
         return lignes
+
+    def _signalements(self, debut) -> list:
+        """Lignes Markdown des signalements depuis « debut » (journal ecrit par signaler_probleme)."""
+        import json, os
+        chemin = "/app/backend/data/signalements.jsonl"
+        recents = []
+        if os.path.exists(chemin):
+            limite = debut.astimezone().strftime("%Y-%m-%d %H:%M:%S")
+            with open(chemin, encoding="utf-8") as f:
+                for ligne in f:
+                    try:
+                        s = json.loads(ligne)
+                    except ValueError:
+                        continue
+                    if s.get("date", "") >= limite:
+                        recents.append(s)
+        sortie = ["### Signalements des utilisateurs (%d)" % len(recents), ""]
+        if not recents:
+            return sortie + ["Aucun.", ""]
+        sortie += ["| Date | Agent | Description | Erreur | Conversation |", "|---|---|---|---|---|"]
+        for s in recents[-30:]:
+            cellule = lambda t: str(t or "").replace("|", "/").replace("\n", " ")[:160] or "–"
+            lien = "[ouvrir](%s)" % s["lien"] if s.get("lien") else "non jointe"
+            sortie.append("| %s | %s | %s | %s | %s |" % (s.get("date", "")[5:16], cellule(s.get("agent")), cellule(s.get("description")),
+                                                       cellule(s.get("erreur")), lien))
+        return sortie + [""]
 
     async def rapport_du_jour(self, heures: int = 24) -> str:
         """
@@ -136,5 +162,7 @@ class Pipe:
                     sortie += ["LiteLLM indisponible : " + str(e)[:200], ""]
             else:
                 sortie += ["LiteLLM : MASTER_KEY non renseignée.", ""]
+        # 3. Signalements des utilisateurs (action « Signaler un probleme ») : vus ici meme si Telegram n'est pas branche
+        sortie += self._signalements(debut)
         sortie.append("_Généré automatiquement (fonction rapport_quotidien, sans IA)._")
         return "\n".join(sortie)

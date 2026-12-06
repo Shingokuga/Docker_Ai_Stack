@@ -115,6 +115,23 @@ try {
 		return r;
 	})()`);
 	resultat(rendu.cartes === 3 && rendu.cache === 'none' && rendu.texte === 'ligne 1\nligne 2', 'entrees et sorties d\'outils lisibles', JSON.stringify(rendu));
+
+	// Erreurs : un bloc d'erreur factice avec la structure d'Open WebUI 0.13.5 (icone + Markdown)
+	const err = await ev(`(function () {
+		var c = document.createElement('div'); c.id = 'response-content-container';
+		c.innerHTML = '<div><svg></svg><div class="markdown-prose"><p></p><p></p></div></div>';
+		var p = c.querySelectorAll('p');
+		p[0].textContent = 'litellm.InternalServerError: OpenAIException - Connection error.';
+		p[1].textContent = "LiteLLM: model group 'chat' failed. Fallback to inkling also failed.";
+		document.body.appendChild(c);
+		window.__ustackRendreErreurs(true);
+		var e = c.querySelector('.ustack-erreur');
+		var r = { titre: e ? e.querySelector('.ustack-erreur-titre').textContent : '', cache: c.querySelector('.markdown-prose').style.display,
+			details: !!(e && e.querySelector('details')) };
+		c.parentNode.removeChild(c);
+		return r;
+	})()`);
+	resultat(/indisponible/.test(err.titre) && err.cache === 'none' && err.details, 'erreurs en francais clair (details pour l\'admin)', JSON.stringify(err));
 } catch (e) {
 	resultat(false, 'execution du test', e.message);
 	code = 1;
