@@ -301,7 +301,7 @@ def mettre_a_jour_un(nom, c):
 
 def maj(a):
     reg = registre()
-    noms = list(reg) if a.tous else a.noms
+    noms = list(reg) if a.tous else (a.noms or ([a.pilote] if a.pilote else []))
     inconnus = [n for n in noms if n not in reg]
     if inconnus or not noms:
         echec("Indiquez des clients existants ou --tous (inconnus : %s)." % ", ".join(inconnus or ["aucun nom"]))
