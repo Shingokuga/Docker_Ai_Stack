@@ -59,6 +59,16 @@ def active_services():
 def container_ip(service):
     cid = compose("ps", "-q", service).stdout.split()
     if not cid:
+        # Instance client : le service partage tourne dans le projet du proprietaire (PROPRIETAIRE_DIR, .env du client)
+        try:
+            with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
+                proprio = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#")).get("PROPRIETAIRE_DIR")
+        except OSError:
+            proprio = None
+        if proprio and os.path.isdir(proprio):
+            cid = subprocess.run(["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", "ps", "-q", service],
+                                 cwd=proprio, capture_output=True, text=True).stdout.split()
+    if not cid:
         return None
     r = subprocess.run(
         ["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", cid[0]],
@@ -160,7 +170,7 @@ def probe_embeddings(env, delai=25):
     ip = container_ip("litellm")
     if not ip:
         return False
-    cle = env.get("LITELLM_MASTER_KEY", "")
+    cle = env.get("LITELLM_INSTANCE_KEY") or env.get("LITELLM_MASTER_KEY", "")
     corps = json.dumps({"model": env.get("RAG_EMBEDDING_MODEL", "bge-m3"), "input": "test"}).encode()
     req = urllib.request.Request(
         "http://" + ip + ":4000/v1/embeddings", data=corps, method="POST",
