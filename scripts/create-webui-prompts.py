@@ -5,7 +5,8 @@
 
 Chaque prompt est tape dans le chat avec « / » (ex. /devis) et ouvre un formulaire a remplir ({{champ}}).
 Partages en lecture avec tous les utilisateurs. Idempotent : cree, met a jour si le texte a change ; le depot fait foi.
-Ne supprime rien (les prompts crees a la main restent).
+Supprime seulement les commandes listees dans « retires » (les prompts crees a la main restent).
+Source : scripts/prompts-source.py genere prompts.json.
 """
 import json
 import os
@@ -17,7 +18,8 @@ from webui_common import GRANT_ALL_READ, ROOT, connect, err, info, items, ok, wa
 
 def main():
     with open(os.path.join(ROOT, "openwebui-prompts", "prompts.json"), encoding="utf-8") as f:
-        voulus = json.load(f)["prompts"]
+        donnees = json.load(f)
+    voulus = donnees["prompts"]
     api, _ = connect()
     code, rep = api.call("GET", "/api/v1/prompts/")
     existants = {p["command"].lstrip("/"): p for p in items(rep)} if code == 200 else {}
@@ -42,6 +44,11 @@ def main():
         if action != "inchange" and pid:
             api.call("POST", "/api/v1/prompts/id/%s/access/update" % pid, {"access_grants": GRANT_ALL_READ})
         info("/%s : %s" % (p["command"], action))
+    for commande in donnees.get("retires", []):
+        cur = existants.get(commande)
+        if cur:
+            code, _ = api.call("DELETE", "/api/v1/prompts/id/%s/delete" % cur["id"])
+            info("/%s : supprime (retire du depot)" % commande) if code == 200 else err("/%s : suppression en echec" % commande)
     (warn if echecs else ok)("%d prompt(s) synchronise(s)%s" % (len(voulus) - echecs, ", %d en echec" % echecs if echecs else ""))
     return 1 if echecs else 0
 

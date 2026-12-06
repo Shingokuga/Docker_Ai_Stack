@@ -1,10 +1,14 @@
 {
-  "_doc": "Prompts proposés à tous (tapez / dans le chat). Synchronisés par ./stack prompts ; le dépôt fait foi. Variables : {{nom}}.",
+  "_doc": "GENERE par scripts/prompts-source.py (modifier la-bas). Prompts proposes a tous : taper / dans le chat. Synchronises par ./stack prompts ; le depot fait foi.",
+  "retires": [
+    "kickoff-projet",
+    "analyse-cashflow"
+  ],
   "prompts": [
     {
       "command": "compte-rendu",
       "name": "Compte rendu de réunion",
-      "content": "Rédige un compte rendu clair de cette réunion.\n\nDate et participants : {{participants}}\nNotes ou transcription :\n{{notes}}\n\nStructure : résumé en 3 lignes, décisions prises, actions (qui, quoi, pour quand), points ouverts.",
+      "content": "Rédige un compte rendu clair de cette réunion.\n\nDate et participants : {{Participants | text:placeholder=\"ex. 12/11, Léa (direction), Marc (commercial)\"}}\nNotes ou transcription :\n{{Notes | textarea:placeholder=\"Collez vos notes ou la transcription\"}}\n\nStructure : résumé en 3 lignes, décisions prises, actions (qui, quoi, pour quand), points ouverts. N'attribue à personne une décision ou une action qui n'apparaît pas dans les notes.",
       "tags": [
         "réunion"
       ]
@@ -12,7 +16,7 @@
     {
       "command": "mail-relance",
       "name": "Mail de relance",
-      "content": "Rédige un mail de relance courtois et direct.\n\nDestinataire : {{destinataire}}\nContexte (ce qui a été envoyé ou promis, et quand) : {{contexte}}\nTon souhaité : {{ton | select:options=[\"cordial\",\"formel\",\"ferme\"]}}\n\nDonne un objet et un corps de 5 lignes maximum, avec une demande précise.",
+      "content": "Rédige un mail de relance courtois et direct.\n\nDestinataire : {{Destinataire | text:placeholder=\"ex. M. Durand, acheteur chez Bati+\"}}\nContexte : {{Contexte | textarea:placeholder=\"Ce qui a été envoyé ou promis, et quand\"}}\nTon : {{Ton | select:options=[\"cordial\",\"formel\",\"ferme\"]}}\n\nDonne un objet et un corps de 5 lignes maximum, avec une demande précise.",
       "tags": [
         "mail"
       ]
@@ -20,7 +24,7 @@
     {
       "command": "devis",
       "name": "Devis",
-      "content": "Prépare un devis.\n\nClient : {{client}}\nPrestations (une par ligne, avec quantité si possible) : {{prestations}}\nDélai : {{delai}}\nConditions de paiement : {{paiement}}\n\nPrésente un tableau HT / TVA / TTC, la validité de l'offre et les conditions. N'invente aucun prix : signale ce qui manque.",
+      "content": "Prépare un devis.\n\nClient : {{Client | text:placeholder=\"ex. SARL Martin, 12 rue des Lilas, Lyon\"}}\nPrestations : {{Prestations | textarea:placeholder=\"Une par ligne, avec quantité et prix unitaire HT si connus\"}}\nDélai : {{Délai | text:placeholder=\"ex. 3 semaines après acceptation\"}}\nPaiement : {{Paiement | text:placeholder=\"ex. 30 % à la commande, solde à 30 jours\"}}\n\nPrésente un tableau HT / TVA / TTC, la durée de validité de l'offre et les conditions de paiement. N'invente aucun prix : signale ce qui manque entre crochets [à compléter].",
       "tags": [
         "vente"
       ]
@@ -28,7 +32,7 @@
     {
       "command": "post-linkedin",
       "name": "Post LinkedIn",
-      "content": "Écris un post LinkedIn.\n\nSujet : {{sujet}}\nCible : {{cible}}\nMessage à faire passer : {{message}}\n\nAccroche en première ligne, 120 à 180 mots, un exemple concret, une question finale. Pas de jargon, au plus 3 hashtags.",
+      "content": "Écris un post LinkedIn.\n\nSujet : {{Sujet | text:placeholder=\"ex. notre nouvel atelier de formation\"}}\nCible : {{Cible | text:placeholder=\"ex. dirigeants de TPE du bâtiment\"}}\nMessage : {{Message | textarea:placeholder=\"Ce que le lecteur doit retenir\"}}\n\nAccroche en première ligne, 120 à 180 mots, un exemple concret, une question finale. Pas de jargon, 3 hashtags au plus. N'invente ni chiffre ni témoignage.",
       "tags": [
         "marketing"
       ]
@@ -36,7 +40,7 @@
     {
       "command": "brief-image",
       "name": "Brief d'image",
-      "content": "Prépare un brief pour générer une image.\n\nUsage (site, réseau social, affiche…) : {{usage}}\nSujet : {{sujet}}\nStyle ou ambiance : {{style}}\n\nPropose le brief complet, puis génère l'image avec le meilleur format.",
+      "content": "Prépare un brief pour générer une image.\n\nUsage : {{Usage | text:placeholder=\"ex. bannière de site, post Instagram, affiche A3\"}}\nSujet : {{Sujet | text:placeholder=\"ex. une boulangerie au lever du jour\"}}\nStyle : {{Style | text:placeholder=\"ex. photo naturelle, couleurs chaudes\"}}\n\nPropose le brief complet, puis génère l'image au format le plus adapté à l'usage.",
       "tags": [
         "image"
       ]
@@ -44,7 +48,7 @@
     {
       "command": "relance-facture",
       "name": "Relance de facture impayée",
-      "content": "Rédige une séquence de relance en 3 e-mails pour une facture impayée.\n\nClient : {{client}}\nMontant et échéance : {{montant_echeance}}\nJours de retard : {{retard_jours}}\nRelances déjà envoyées : {{relances_faites}}\n\nE-mail 1 : rappel amical. E-mail 2 : suivi ferme avec sentiment d'urgence. E-mail 3 : dernier avis avant contentieux. Ton professionnel dont la fermeté augmente à chaque étape. Donne pour chaque e-mail l'objet et le corps.",
+      "content": "Rédige une séquence de 3 e-mails de relance pour une facture impayée.\n\nClient : {{Client | text:placeholder=\"ex. SARL Martin\"}}\nFacture : {{Facture | text:placeholder=\"ex. n° 2026-114, 1 800 € TTC, échue le 15/11\"}}\nRelances : {{Relances-déjà-faites | text:placeholder=\"ex. une relance par téléphone le 22/11\"}}\n\nE-mail 1 : rappel aimable (simple oubli possible). E-mail 2 : relance ferme avec une date limite. E-mail 3 : mise en demeure de payer avant contentieux, qui rappelle les pénalités de retard et l'indemnité forfaitaire pour frais de recouvrement prévues par les conditions générales ou la facture. Ton professionnel, de plus en plus ferme. Pour chaque e-mail : objet et corps.",
       "tags": [
         "mail",
         "finance"
@@ -52,8 +56,8 @@
     },
     {
       "command": "relance-post-devis",
-      "name": "Relance après envoi de devis",
-      "content": "Rédige une séquence de relance après l'envoi d'une proposition commerciale.\n\nProspect : {{prospect}}\nObjet de la proposition : {{objet_proposition}}\nDélai écoulé sans réponse : {{delai}}\n\nPropose 3 relances espacées d'environ une semaine : chacune apporte une valeur nouvelle (exemple de client, notion utile, réponse à une objection fréquente) sans paraître désespérée. La dernière amène un message de clôture qui incite à répondre. Donne l'objet et le corps de chaque e-mail.",
+      "name": "Relance après un devis",
+      "content": "Rédige une séquence de relance après l'envoi d'une proposition commerciale.\n\nProspect : {{Prospect | text:placeholder=\"ex. Mme Petit, gérante de L’Atelier Bois\"}}\nProposition : {{Proposition | text:placeholder=\"ex. refonte du site, 4 500 € HT, envoyée le 02/11\"}}\nSilence-depuis : {{Silence-depuis | text:placeholder=\"ex. 10 jours\"}}\n\nPropose 3 relances espacées d'environ une semaine. Chacune apporte quelque chose de nouveau (un exemple de réalisation, une réponse à une objection fréquente, une précision utile) sans paraître insistante. La dernière est un message de clôture (« sans retour de votre part, je classe le dossier »). Pour chaque e-mail : objet et corps. N'invente ni client ni chiffre.",
       "tags": [
         "mail",
         "vente"
@@ -61,8 +65,8 @@
     },
     {
       "command": "sequence-prospection",
-      "name": "Séquence de prospection multicanal",
-      "content": "Élabore une séquence de prospection multicanal.\n\nPoste visé : {{cible_poste}}\nType d'entreprise : {{type_entreprise}}\nNotre offre : {{solution}}\nNombre de points de contact : {{nombre_points}}\n\nVarie les canaux (e-mail, message LinkedIn, appel) et apporte une valeur à chaque contact, sans caractère agressif. Place un délai entre chaque point. Présente la séquence sous forme de tableau : canal, numéro, délai conseillé, résumé du message.",
+      "name": "Séquence de prospection",
+      "content": "Élabore une séquence de prospection sur plusieurs canaux.\n\nCible : {{Poste-visé | text:placeholder=\"ex. directeur administratif et financier\"}}\nEntreprises : {{Entreprises | text:placeholder=\"ex. PME industrielles de 20 à 200 salariés\"}}\nOffre : {{Offre | textarea:placeholder=\"Ce que vous proposez et le problème que vous réglez\"}}\nContacts : {{Nombre-de-contacts | text:placeholder=\"ex. 5\"}}\n\nVarie les canaux (e-mail, message LinkedIn, appel), apporte quelque chose à chaque contact, sans agressivité, avec un délai entre deux contacts. Chaque e-mail permet simplement de ne plus être contacté (RGPD : prospection B2B). Présente un tableau : étape, canal, délai, message.",
       "tags": [
         "vente",
         "mail"
@@ -70,16 +74,24 @@
     },
     {
       "command": "email-pro",
-      "name": "E-mail professionnel structuré",
-      "content": "Rédige un e-mail professionnel.\n\nDestinataire : {{destinataire}}\nContexte : {{contexte}}\nObjectif : {{objectif}}\nTon : {{ton}}\n\nStructure attendue : objet court et explicite, ouverture personnalisée, corps (contexte, proposition, valeur ajoutée), appel à l'action précis, clôture adaptée au ton. Maximum 200 mots. Évite les formulations génériques : chaque phrase doit faire avancer la conversation.",
+      "name": "E-mail professionnel",
+      "content": "Rédige un e-mail professionnel.\n\nDestinataire : {{Destinataire | text:placeholder=\"ex. un fournisseur, un client, un partenaire\"}}\nContexte : {{Contexte | textarea:placeholder=\"La situation en quelques lignes\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. obtenir un rendez-vous, faire accepter un report\"}}\nTon : {{Ton | select:options=[\"cordial\",\"formel\",\"direct\"]}}\n\nStructure : objet court et explicite, ouverture personnalisée, corps (contexte, proposition, intérêt pour le destinataire), demande précise, formule de fin adaptée au ton. 200 mots au plus, sans formule creuse.",
       "tags": [
         "mail"
       ]
     },
     {
+      "command": "reco-client",
+      "name": "Recommandation stratégique",
+      "content": "Rédige une recommandation stratégique pour un client.\n\nClient : {{Client | text:placeholder=\"ex. réseau de 3 salons de coiffure\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. remplir les créneaux du mardi\"}}\nDiagnostic : {{Diagnostic | textarea:placeholder=\"Forces, faiblesses, ce qui a déjà été essayé\"}}\nConcurrents : {{Concurrents | text:placeholder=\"ex. deux chaînes voisines\"}}\n\nStructure en 5 parties : synthèse, diagnostic, stratégie proposée avec indicateurs, plan d'action (phases, jalons, moyens), budget et retour attendu. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter]. Termine par la prochaine étape à valider.",
+      "tags": [
+        "vente"
+      ]
+    },
+    {
       "command": "analyse-contrat",
-      "name": "Analyse critique d'un contrat",
-      "content": "Analyse ce contrat du point de vue de notre entreprise.\n\nType de contrat : {{type_contrat}}\nNotre rôle dans la relation : {{notre_role}}\nTexte ou extrait du contrat : {{contrat}}\n\nIdentifie les clauses déséquilibrées ou abusives, les clauses manquantes importantes, les ambiguïtés sources de litiges, les points de négociation prioritaires et les clauses acceptables en l'état. Réponds sous forme de tableau : clause, problème, action recommandée. Précise qu'il s'agit d'une aide à la lecture, pas d'un conseil juridique.",
+      "name": "Analyse d'un contrat",
+      "content": "Analyse ce contrat du point de vue de notre entreprise.\n\nType de contrat : {{Type-de-contrat | text:placeholder=\"ex. contrat de sous-traitance\"}}\nNotre rôle : {{Notre-rôle | text:placeholder=\"ex. prestataire\"}}\nContrat :\n{{Contrat | textarea:placeholder=\"Collez le texte ou joignez le fichier\"}}\n\nRelève les clauses déséquilibrées, les clauses importantes absentes, les ambiguïtés qui peuvent mener à un litige, les points à négocier en priorité et ce qui est acceptable en l'état. Réponds par un tableau : clause, problème, action proposée. Rappelle à la fin qu'il s'agit d'une aide à la lecture, pas d'un avis juridique : un avocat doit valider avant signature.",
       "tags": [
         "juridique"
       ]
@@ -87,7 +99,7 @@
     {
       "command": "contrat-prestation",
       "name": "Contrat de prestation de services",
-      "content": "Rédige un projet de contrat de prestation de services pour un indépendant.\n\nNature de la prestation : {{prestation}}\nDurée de la mission : {{duree}}\nMontant et modalités de paiement : {{conditions_paiement}}\nParties concernées : {{parties}}\n\nLe contrat doit inclure : préambule, objet, obligations de chaque partie, conditions financières, propriété intellectuelle, confidentialité, données personnelles (RGPD), responsabilité, résiliation, droit applicable et litiges. Marque entre crochets les éléments à compléter et ajoute une brève explication après les clauses sensibles. Rends un document structuré, en précisant qu'il s'agit d'un modèle à faire valider par un avocat.",
+      "content": "Rédige un projet de contrat de prestation de services.\n\nPrestation : {{Prestation | textarea:placeholder=\"Ce qui est fourni, livrables, lieu\"}}\nDurée : {{Durée | text:placeholder=\"ex. 3 mois à partir du 1er janvier\"}}\nPrix-et-paiement : {{Prix-et-paiement | text:placeholder=\"ex. 6 000 € HT, facturation mensuelle à 30 jours\"}}\nParties : {{Parties | text:placeholder=\"ex. SAS Exemple (client) et Jean Dupont, EI (prestataire)\"}}\n\nLe contrat comprend : objet, obligations de chaque partie, conditions financières (avec pénalités de retard et indemnité forfaitaire de recouvrement), propriété intellectuelle, confidentialité, données personnelles (RGPD), responsabilité, résiliation, droit applicable et litiges. Le prestataire reste libre de l'organisation de son travail : évite toute clause qui créerait un lien de subordination (risque de requalification en contrat de travail). Éléments à compléter entre crochets, courte explication après les clauses sensibles. Indique en tête que c'est un modèle à faire valider par un avocat.",
       "tags": [
         "juridique"
       ]
@@ -95,47 +107,47 @@
     {
       "command": "registre-rgpd",
       "name": "Registre RGPD des traitements",
-      "content": "Crée un registre des traitements conforme à l'article 30 du RGPD.\n\nOrganisation : {{organisation}}\nSecteur d'activité : {{secteur}}\nTraitements connus : {{traitements}}\nDPO désigné : {{dpo}}\n\nPour chaque traitement, présente un tableau : nom, finalité, catégories de données, destinataires, durée de conservation, mesures de sécurité. Ne complète pas par des hypothèses les informations manquantes : liste-les à part comme points à vérifier. Réponds par le tableau puis la liste des questions à trancher.",
+      "content": "Prépare le registre des activités de traitement (article 30 du RGPD).\n\nOrganisation : {{Organisation | text:placeholder=\"ex. Cabinet Durand, 8 salariés\"}}\nActivité : {{Activité | text:placeholder=\"ex. expertise comptable\"}}\nTraitements : {{Traitements | textarea:placeholder=\"ex. paie, fichier clients, prospection, vidéosurveillance\"}}\nContact-RGPD : {{Contact-RGPD | text:placeholder=\"ex. DPO externe, ou le gérant\"}}\n\nPour chaque traitement, un tableau : finalité, base légale, catégories de personnes concernées, catégories de données, destinataires, transferts hors Union européenne, durée de conservation, mesures de sécurité. Ne comble pas les manques par des hypothèses : liste-les à part comme points à vérifier. Rappelle que la CNIL propose un modèle de registre.",
       "tags": [
         "juridique"
       ]
     },
     {
       "command": "offre-emploi",
-      "name": "Offre d'emploi attractive",
-      "content": "Rédige une offre d'emploi complète.\n\nPoste : {{poste}}\nEntreprise et secteur : {{entreprise}}\nType de contrat et localisation : {{contrat}}\nMissions principales : {{missions}}\n\nStructure : accroche sur l'entreprise, missions, profil recherché (compétences indispensables puis appréciables), avantages, process de candidature. Rédaction inclusive et non discriminante. N'invente aucun chiffre : si la rémunération n'est pas fournie, marque la section [à compléter]. Longueur : une page maximum.",
+      "name": "Offre d'emploi",
+      "content": "Rédige une offre d'emploi.\n\nPoste : {{Poste | text:placeholder=\"ex. assistant(e) administratif(ve)\"}}\nEntreprise : {{Entreprise | text:placeholder=\"ex. menuiserie de 15 salariés, Nantes\"}}\nContrat : {{Contrat | text:placeholder=\"ex. CDI, temps plein, rémunération 26-28 k€ brut\"}}\nMissions : {{Missions | textarea:placeholder=\"Les missions principales, une par ligne\"}}\n\nStructure : présentation de l'entreprise, missions, profil (indispensable puis apprécié), avantages, déroulé du recrutement. Rédaction non discriminante (le poste s'adresse à toutes et tous, aucun critère d'âge, d'origine, de situation familiale…). Si la rémunération manque, écris [à compléter]. Une page au plus.",
       "tags": [
         "rh"
       ]
     },
     {
       "command": "entretien-annuel",
-      "name": "Entretien annuel d'évaluation",
-      "content": "Prépare un entretien annuel d'évaluation.\n\nCollaborateur et poste : {{collaborateur}}\nBilan de la période écoulée : {{bilan_annee}}\nÉvénements marquants : {{evenements_cles}}\nSituation du collaborateur : {{situation}}\n\nFournis : checklist de préparation, déroulé de l'entretien (ouverture, bilan factuel, axes de progression, objectifs à venir, plan de développement), formulations à privilégier et à éviter pour le feedback difficile, et trame de synthèse post-entretien. Base le tout sur les faits fournis, pas sur des jugements.",
+      "name": "Entretien annuel",
+      "content": "Prépare un entretien annuel.\n\nCollaborateur : {{Collaborateur | text:placeholder=\"ex. Paul, technicien depuis 3 ans\"}}\nBilan : {{Bilan | textarea:placeholder=\"Faits marquants de l’année, objectifs atteints ou non\"}}\nSituation : {{Situation | text:placeholder=\"ex. souhaite évoluer vers chef d’équipe\"}}\n\nFournis : liste de préparation, déroulé (ouverture, bilan factuel, axes de progrès, objectifs, développement), formulations à privilégier et à éviter pour un retour difficile, trame du compte rendu. Appuie-toi sur les faits fournis, pas sur des jugements. Rappelle que l'entretien professionnel (tous les 2 ans, sur les perspectives et la formation) est obligatoire et distinct, et peut se tenir à la suite.",
       "tags": [
         "rh"
       ]
     },
     {
       "command": "onboarding-collab",
-      "name": "Pack d'intégration collaborateur",
-      "content": "Crée un pack d'intégration pour un nouveau collaborateur.\n\nPrénom et poste : {{collaborateur}}\nDate de début : {{date_debut}}\nÉquipe et manager : {{equipe}}\nDocuments à découvrir la première semaine : {{documents}}\n\nProduis : guide de bienvenue, planning de la première semaine, liste des comptes et outils à activer, vocabulaire interne, sujets de points réguliers avec le manager. Présente le tout comme un document structuré, prêt à être envoyé par e-mail au collaborateur.",
+      "name": "Accueil d'un nouveau collaborateur",
+      "content": "Crée un pack d'accueil pour un nouveau collaborateur.\n\nCollaborateur : {{Collaborateur | text:placeholder=\"ex. Sarah, comptable\"}}\nArrivée : {{Arrivée | text:placeholder=\"ex. lundi 6 janvier, 9 h\"}}\nÉquipe : {{Équipe | text:placeholder=\"ex. service administratif, manager : Luc\"}}\nDocuments : {{Documents | textarea:placeholder=\"Ce qu’il faut lire ou découvrir la première semaine\"}}\n\nProduis : mot de bienvenue, planning de la première semaine, comptes et outils à ouvrir, vocabulaire interne, points de suivi avec le manager. Rends un document prêt à envoyer par e-mail.",
       "tags": [
         "rh"
       ]
     },
     {
       "command": "calendrier-editorial",
-      "name": "Calendrier éditorial mensuel",
-      "content": "Crée un calendrier éditorial mensuel pour les réseaux sociaux.\n\nActivité et marché : {{activite}}\nRéseaux prioritaires : {{reseaux}}\nFréquence de publication : {{frequence}}\nThèmes à aborder : {{themes}}\n\nPour chaque semaine, propose des publications avec type de contenu (conseil, témoignage client, coulisses, actualité du secteur), idée en une phrase, format recommandé et moment de publication. Varie les angles pour ne pas répéter les mêmes types de posts. Présente le tout sous forme de tableau par semaine.",
+      "name": "Calendrier éditorial du mois",
+      "content": "Crée un calendrier éditorial mensuel pour les réseaux sociaux.\n\nActivité : {{Activité | text:placeholder=\"ex. fleuriste à Bordeaux\"}}\nRéseaux : {{Réseaux | text:placeholder=\"ex. Instagram et Facebook\"}}\nRythme : {{Rythme | text:placeholder=\"ex. 3 publications par semaine\"}}\nThèmes : {{Thèmes | textarea:placeholder=\"Événements du mois, produits à mettre en avant\"}}\n\nPour chaque semaine, propose des publications : type (conseil, témoignage, coulisses, actualité), idée en une phrase, format, jour conseillé. Varie les angles. Réponds par un tableau par semaine.",
       "tags": [
         "marketing"
       ]
     },
     {
       "command": "brief-campagne",
-      "name": "Brief créatif de campagne",
-      "content": "Rédige un brief créatif pour une campagne de contenu.\n\nThème : {{theme}}\nAudience visée : {{audience}}\nDurée et canaux : {{duree_canal}}\nObjectif principal : {{objectif}}\n\nLe brief doit contenir : objectif, message clé, angle créatif, contraintes de marque, liste des livrables par canal, indicateurs de succès, et un exemple de contenu pilote pour valider la direction. N'invente pas de budget : laisse la rubrique [à confirmer]. Rends un document structuré d'une à deux pages.",
+      "name": "Brief de campagne",
+      "content": "Rédige un brief créatif de campagne.\n\nThème : {{Thème | text:placeholder=\"ex. lancement de la gamme printemps\"}}\nPublic : {{Public | text:placeholder=\"ex. clientes 30-50 ans, région lyonnaise\"}}\nDurée-et-canaux : {{Durée-et-canaux | text:placeholder=\"ex. 4 semaines, Instagram et newsletter\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. 200 inscriptions à l’atelier\"}}\n\nLe brief contient : objectif, message clé, angle créatif, contraintes de marque, livrables par canal, indicateurs de réussite et un exemple de contenu pour valider la direction. Budget : [à confirmer]. Une à deux pages.",
       "tags": [
         "marketing",
         "projet"
@@ -143,8 +155,8 @@
     },
     {
       "command": "fiche-produit",
-      "name": "Fiche produit e-commerce",
-      "content": "Rédige une fiche produit pour le e-commerce.\n\nProduit : {{produit}}\nCaractéristiques et matières : {{caracteristiques}}\nCible : {{cible}}\nTon de la marque : {{ton}}\n\nStructure : titre, paragraphe d'accroche, bénéfices concrets en liste, situation d'usage, détails techniques, éléments de réassurance réellement fournis (garantie, livraison, retours). Optimise pour le référencement sans forcer le mot-clé. N'invente aucune certification ni aucun prix. Longueur : environ 300 mots.",
+      "name": "Fiche produit",
+      "content": "Rédige une fiche produit pour un site marchand.\n\nProduit : {{Produit | text:placeholder=\"ex. tablier en lin lavé\"}}\nCaractéristiques : {{Caractéristiques | textarea:placeholder=\"Matières, dimensions, entretien, garantie, livraison\"}}\nCible : {{Cible | text:placeholder=\"ex. passionnés de cuisine\"}}\nTon : {{Ton | text:placeholder=\"ex. chaleureux, simple\"}}\n\nStructure : titre, accroche, bénéfices concrets en liste, situation d'usage, détails techniques, réassurance (seulement ce qui est fourni : garantie, livraison, retours). Bon référencement sans répéter le mot-clé. N'invente ni label, ni certification, ni prix. Environ 300 mots.",
       "tags": [
         "marketing",
         "vente"
@@ -152,8 +164,8 @@
     },
     {
       "command": "programme-fidelite",
-      "name": "Programme de fidélité client",
-      "content": "Conçois un programme de fidélité pour l'entreprise.\n\nActivité et clientèle : {{activite}}\nPanier moyen et fréquence d'achat : {{panier}}\nBudget mensuel envisagé : {{budget}}\nTaux de rétention actuel : {{retention}}\n\nPropose : mécanique de base (points ou paliers), 3 niveaux avec seuils et avantages, catalogue de récompenses avec coût estimé, messages clés de lancement, et impact projeté. Si une donnée financière manque, expose l'hypothèse retenue et demande confirmation. Rends un document structuré en sections numérotées.",
+      "name": "Programme de fidélité",
+      "content": "Conçois un programme de fidélité.\n\nActivité : {{Activité | text:placeholder=\"ex. caviste, clientèle de quartier\"}}\nPanier : {{Panier | text:placeholder=\"ex. 35 € en moyenne, 2 achats par mois\"}}\nBudget : {{Budget | text:placeholder=\"ex. 300 € par mois\"}}\nFidélité-actuelle : {{Fidélité-actuelle | text:placeholder=\"ex. 40 % des clients reviennent dans les 3 mois\"}}\n\nPropose : mécanique (points ou paliers), 3 niveaux avec seuils et avantages, récompenses avec leur coût, messages de lancement, effet attendu. Si une donnée manque, annonce l'hypothèse retenue et demande de la confirmer. Sections numérotées.",
       "tags": [
         "marketing",
         "vente"
@@ -161,8 +173,8 @@
     },
     {
       "command": "faq-client",
-      "name": "FAQ pour réduire la charge du support",
-      "content": "Crée une FAQ pour l'entreprise.\n\nProduit ou service : {{produit}}\nQuestions fréquentes des clients : {{questions_frequentes}}\nUtilisateurs types : {{cible}}\nTon souhaité : {{ton}}\n\nOrganise la FAQ par catégories thématiques. Chaque question est formulée comme un client la poserait, puis la réponse tient en 3 à 5 phrases orientées solution. Ajoute une section « Avant de nous contacter » avec un arbre de décision simplifié, et propose un processus de mise à jour trimestrielle à partir des nouvelles questions reçues.",
+      "name": "FAQ clients",
+      "content": "Crée une FAQ pour réduire les demandes au support.\n\nProduit-ou-service : {{Produit-ou-service | text:placeholder=\"ex. logiciel de prise de rendez-vous\"}}\nQuestions : {{Questions | textarea:placeholder=\"Les questions que posent vraiment les clients\"}}\nClients : {{Clients | text:placeholder=\"ex. kinésithérapeutes, peu à l’aise avec l’informatique\"}}\nTon : {{Ton | text:placeholder=\"ex. simple et rassurant\"}}\n\nClasse la FAQ par thèmes. Chaque question est écrite comme un client la poserait ; chaque réponse tient en 3 à 5 phrases et règle le problème. Ajoute une rubrique « Avant de nous contacter » (vérifications simples). N'invente aucune fonctionnalité : ce qui n'est pas dans les informations fournies est [à vérifier].",
       "tags": [
         "marketing"
       ]
@@ -170,31 +182,31 @@
     {
       "command": "analyse-avis",
       "name": "Analyse des avis clients",
-      "content": "Analyse des avis clients collectés.\n\nProduit ou service : {{produit}}\nSource des avis : {{source}}\nAvis ou extraits : {{avis}}\n\nIdentifie les thèmes récurrents, les problèmes les plus critiques par fréquence et sentiment, et les évolutions demandées. Cite des verbatims représentatifs pour chaque thème. Réponds par un rapport structuré : synthèse générale, thèmes classés par volume et ton, recommandations d'action prioritaires.",
+      "content": "Analyse ces avis clients.\n\nProduit-ou-service : {{Produit-ou-service | text:placeholder=\"ex. notre restaurant\"}}\nSource : {{Source | text:placeholder=\"ex. Google, 60 derniers avis\"}}\nAvis :\n{{Avis | textarea:placeholder=\"Collez les avis ou joignez le fichier\"}}\n\nDégage les thèmes récurrents, les problèmes les plus graves (fréquence et ton), les attentes exprimées, avec des citations représentatives. Réponds par : synthèse, thèmes classés par nombre de mentions, actions prioritaires. Ne cite que des avis réellement fournis.",
       "tags": [
         "marketing"
       ]
     },
     {
-      "command": "analyse-cashflow",
+      "command": "analyse-tresorerie",
       "name": "Analyse de trésorerie",
-      "content": "Analyse la trésorerie de l'entreprise.\n\nEncaissements et dépenses mensuels : {{donnees}}\nPostes de dépenses principaux : {{depenses}}\nHypothèses d'évolution : {{hypotheses}}\n\nDonne : synthèse de la situation, burn rate mensuel, runway restant, tendances préoccupantes, postes à optimiser, et projection sur douze mois selon les hypothèses indiquées. Signale les dates seuil qui imposent une décision. Ne crée pas de chiffres absents des données fournies. Réponds par une analyse puis des recommandations classées par urgence.",
+      "content": "Analyse la trésorerie de l'entreprise.\n\nDonnées : {{Données | textarea:placeholder=\"Encaissements et dépenses par mois, ou joignez le fichier\"}}\nPrincipales-dépenses : {{Principales-dépenses | text:placeholder=\"ex. salaires, loyer, matières premières\"}}\nHypothèses : {{Hypothèses | textarea:placeholder=\"ex. +10 % de ventes au printemps, embauche en mars\"}}\n\nDonne : situation actuelle, dépense nette moyenne par mois, nombre de mois couverts par la trésorerie, tendances inquiétantes, dépenses à optimiser, projection sur 12 mois selon les hypothèses, et les dates où une décision s'impose. N'utilise que les chiffres fournis. Termine par des recommandations classées par urgence.",
       "tags": [
         "finance"
       ]
     },
     {
       "command": "ecarts-budget",
-      "name": "Analyse d'écarts budgétaires",
-      "content": "Analyse des écarts budgétaires constatés.\n\nDépartement ou entité : {{departement}}\nÉcarts relevés en valeur et en pourcentage : {{ecarts}}\nContexte connu : {{contexte}}\n\nPour chaque écart significatif : causes probables, distinction entre effet prix et effet volume, caractère structurel ou ponctuel, actions correctives avec effet attendu. N'invente aucune cause : présente des hypothèses à vérifier avec la comptabilité. Réponds par un document structuré, une section par écart, puis une synthèse.",
+      "name": "Écarts budgétaires",
+      "content": "Analyse les écarts entre le budget et le réalisé.\n\nPérimètre : {{Périmètre | text:placeholder=\"ex. atelier de production, 3e trimestre\"}}\nÉcarts : {{Écarts | textarea:placeholder=\"Poste, budget, réalisé, écart en € et en %\"}}\nContexte : {{Contexte | textarea:placeholder=\"Ce qui s’est passé sur la période\"}}\n\nPour chaque écart important : causes possibles, part due aux prix et part due aux volumes, caractère durable ou ponctuel, actions correctives. Les causes sont des hypothèses à vérifier avec la comptabilité, pas des certitudes. Une section par écart, puis une synthèse.",
       "tags": [
         "finance"
       ]
     },
     {
-      "command": "kickoff-projet",
-      "name": "Ordre du jour de lancement projet",
-      "content": "Crée un ordre du jour de réunion de lancement de projet.\n\nProjet : {{projet}}\nParticipants : {{participants}}\nDurée : {{duree}}\nObjectifs connus : {{objectifs}}\n\nL'ordre du jour doit couvrir : présentation des attentes, alignement sur les objectifs et le périmètre, aperçu du plan de travail, rôles de chacun, cadence de communication, indicateurs de succès, prochaines étapes. Pour chaque créneau, indique la durée, l'animateur et le résultat attendu. Réponds sous forme de tableau d'ordre du jour.",
+      "command": "lancement-projet",
+      "name": "Réunion de lancement de projet",
+      "content": "Prépare l'ordre du jour d'une réunion de lancement de projet.\n\nProjet : {{Projet | text:placeholder=\"ex. nouveau site e-commerce\"}}\nParticipants : {{Participants | text:placeholder=\"ex. direction, marketing, agence web\"}}\nDurée : {{Durée | text:placeholder=\"ex. 1 h 30\"}}\nObjectifs : {{Objectifs | textarea:placeholder=\"Ce que le projet doit atteindre\"}}\n\nL'ordre du jour couvre : attentes de chacun, objectifs et périmètre, grandes étapes, rôles, rythme des points d'avancement, indicateurs de réussite, prochaines étapes. Pour chaque séquence : durée, animateur, résultat attendu. Réponds par un tableau.",
       "tags": [
         "réunion",
         "projet"
@@ -202,16 +214,16 @@
     },
     {
       "command": "plan-projet",
-      "name": "Plan de projet par phases",
-      "content": "Construis un plan de projet.\n\nProjet : {{projet}}\nCible visée : {{cible}}\nÉchéance et contraintes : {{echeance}}\nÉquipe disponible : {{equipe}}\n\nDécoupe le projet en phases claires (validation, réalisation, lancement) ; pour chaque phase : objectif mesurable, livrables, responsable, indicateurs, dépendances. Ne fabrique pas de calendrier : appuie-toi uniquement sur les contraintes fournies et signale les dates à trancher. Réponds par un plan structuré par phase.",
+      "name": "Plan de projet",
+      "content": "Construis un plan de projet par phases.\n\nProjet : {{Projet | text:placeholder=\"ex. ouverture d’une deuxième boutique\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. ouverture avant le 1er juin\"}}\nContraintes : {{Contraintes | textarea:placeholder=\"Échéances, budget, obligations\"}}\nÉquipe : {{Équipe | text:placeholder=\"ex. 2 personnes à mi-temps\"}}\n\nDécoupe en phases (cadrage, réalisation, lancement). Pour chacune : objectif mesurable, livrables, responsable, indicateurs, dépendances. N'invente pas de dates : appuie-toi sur les contraintes fournies et liste les dates à décider. Réponds par phase.",
       "tags": [
         "projet"
       ]
     },
     {
       "command": "logo-minimaliste",
-      "name": "Logo minimaliste",
-      "content": "Propose des concepts de logo minimaliste et génère les images.\n\nMarque et activité : {{marque}}\nIdée à transmettre : {{message}}\nCouleur principale : {{couleur}}\nStyles à éviter : {{a_eviter}}\n\nGénère 4 propositions de symbole construit avec des formes géométriques pleines, lisibles en très petite taille, aplats de couleur, deux couleurs au maximum, sans dégradé ni ombre ni effet 3D. Pour chaque proposition, explique la métaphore visuelle et les usages où elle fonctionne. Chaque image sur fond uni.",
+      "name": "Pistes de logo",
+      "content": "Propose des pistes de logo minimaliste et génère-les.\n\nMarque : {{Marque | text:placeholder=\"ex. Atelier Lumen, luminaires sur mesure\"}}\nIdée : {{Idée | text:placeholder=\"ex. artisanat, lumière douce\"}}\nCouleur : {{Couleur | text:placeholder=\"ex. bleu nuit\"}}\nÀ-éviter : {{À-éviter | text:placeholder=\"ex. ampoule, style enfantin\"}}\n\nGénère 3 symboles faits de formes géométriques simples, lisibles en très petit, en aplats, 2 couleurs au plus, sans dégradé, ombre ni effet 3D, chacun sur fond uni. Pour chacun, explique l'idée et où il fonctionne. Rappelle que l'image générée est une piste : le logo final doit être redessiné en vectoriel et sa disponibilité vérifiée (marques déposées).",
       "tags": [
         "image"
       ]
@@ -219,26 +231,18 @@
     {
       "command": "declinaisons-logo",
       "name": "Déclinaisons d'un logo",
-      "content": "Décline le logo joint sans en changer le dessin.\n\nMarque : {{marque}}\nCouleurs officielles : {{couleurs}}\nUsages prévus : {{usages}}\n\nCrée : versions monochrome noire sur fond blanc et blanche sur fond noir, un favicon simplifié lisible à 32 pixels, un format horizontal (symbole à gauche, nom à droite) et un format carré. Chaque version sur une image séparée et sur fond uni. Conserve strictement le dessin original.",
+      "content": "Décline le logo joint sans changer son dessin.\n\nMarque : {{Marque | text:placeholder=\"ex. Atelier Lumen\"}}\nCouleurs : {{Couleurs | text:placeholder=\"ex. bleu nuit #1B2A41 et sable #E8D8C3\"}}\nUsages : {{Usages | text:placeholder=\"ex. site, réseaux sociaux, tampon\"}}\n\nCrée : une version noire sur fond blanc, une version blanche sur fond noir, une icône simplifiée lisible à 32 pixels, un format horizontal (symbole à gauche, nom à droite) et un format carré. Une image par version, sur fond uni. Garde strictement le dessin d'origine.",
       "tags": [
         "image"
       ]
     },
     {
       "command": "photo-produit",
-      "name": "Photo produit e-commerce",
-      "content": "Retouche la photo jointe pour une fiche e-commerce.\n\nProduit : {{produit}}\nMatière et finition : {{matiere}}\nFond et format souhaités : {{fond}}\n\nConserve exactement la couleur, la forme, les proportions, les étiquettes et le logo du produit. Remplace le fond, retire les éléments parasites et répartis une lumière homogène. Rends l'image traitée accompagnée d'un bref récapitulatif des retouches effectuées.",
+      "name": "Photo produit",
+      "content": "Retouche la photo jointe pour une fiche produit.\n\nProduit : {{Produit | text:placeholder=\"ex. théière en fonte\"}}\nMatière : {{Matière | text:placeholder=\"ex. fonte noire mate\"}}\nFond : {{Fond | text:placeholder=\"ex. blanc uni, format carré\"}}\n\nGarde exactement la couleur, la forme, les proportions, les étiquettes et le logo du produit, sans masquer ses défauts réels (la photo doit rester fidèle pour l'acheteur). Remplace le fond, retire les éléments parasites, uniformise la lumière. Rends l'image et la liste des retouches faites.",
       "tags": [
         "image",
         "marketing"
-      ]
-    },
-    {
-      "command": "reco-client",
-      "name": "Recommandation stratégique client",
-      "content": "Rédige une recommandation stratégique à destination d'un client.\n\nClient et secteur : {{client}}\nObjectif principal du client : {{objectif}}\nForces et faiblesses de l'existant : {{diagnostic}}\nConcurrents principaux : {{concurrents}}\n\nStructure en 5 parties : résumé exécutif, diagnostic, stratégie proposée avec indicateurs, plan d'action (phases, jalons, ressources), budget et retour attendu. Appuie-toi sur des exemples concrets. N'invente aucun chiffre : marque des placeholders à compléter. Ton professionnel et engageant, termine par un appel à l'action clair.",
-      "tags": [
-        "vente"
       ]
     }
   ]
