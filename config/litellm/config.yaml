@@ -83,6 +83,9 @@ litellm_settings:
   success_callback: ["langfuse"]
   failure_callback: ["langfuse"]
   drop_params: true
+  # RGPD : Langfuse ne recoit plus le CONTENU des echanges (prompts, reponses), seulement les chiffres
+  # (jetons, latence, erreurs, modele, cle). Pour deboguer une conversation : l'utilisateur la partage.
+  turn_off_message_logging: true
 
 # Repli, essaye dans l'ordre a chaque requete : « chat » (Qwen) -> Inkling -> Spark (profil petite-carte).
 # Quand le modele principal ne repond pas (Qwen arrete par ./stack llm inkling, ou absent), « chat » — et

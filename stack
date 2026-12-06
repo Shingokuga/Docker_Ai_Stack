@@ -1722,6 +1722,10 @@ case "${1:-}" in
         # secrets de .env faibles ou restes a la valeur d'exemple, droits de .env (aucune valeur affichee)
         exec python3 scripts/controle-secrets.py "${@:2}"
         ;;
+    purge)
+        # conservation : conversations inactives (180 j, hors epinglees) et images (30 j) ; --appliquer, --cron
+        exec python3 scripts/purge-donnees.py "${@:2}"
+        ;;
     supprimer-compte)
         # efface un compte ET toutes ses donnees (fichiers, memoires, vecteurs, notes, Fileshed, video) ; --confirmer
         exec python3 scripts/supprimer-compte.py "${@:2}"

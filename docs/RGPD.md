@@ -20,8 +20,8 @@ Une instance Open WebUI par client : les données d'un client ne sont jamais dan
 | Qdrant | vecteurs des fichiers, des bases de connaissances et des mémoires | oui |
 | `data/open-webui/user_files` (Fileshed) | espace de travail de l'utilisateur | oui |
 | `data/studio-video/projets/<id>` | projets vidéo | oui |
-| `data/comfyui/output` | images générées (sans lien vers le compte) | non : purge par date à prévoir |
-| Langfuse (ClickHouse, S3) | **contenu complet des échanges avec le modèle**, sans identité de l'utilisateur | non (voir « À décider ») |
+| `data/comfyui/output` | images générées (sans lien vers le compte) | non : purgées après 30 jours (`./stack purge`) |
+| Langfuse (ClickHouse, S3) | chiffres seulement (jetons, latence, erreurs) : le contenu des échanges n'y est plus envoyé (`turn_off_message_logging`) ; les traces antérieures au 6 décembre 2026 le contiennent encore | sans objet |
 | LiteLLM, journaux de consommation | jetons, durée, clé d'instance ; pas de contenu | sans objet |
 | Sauvegardes (`SAUVEGARDES_DIR`) | copie de tout ce qui précède | non : disparaît avec la rotation (28 jours au plus) |
 
@@ -47,13 +47,13 @@ Après un effacement, prévenir la personne que les sauvegardes en gardent une c
 - Sauvegardes quotidiennes chiffrées par les droits du système (dossier 700), restauration testée (`./stack sauvegarde --verifier`).
 - Surveillance et alertes (`./stack surveillance`).
 
-## À décider (exploitant)
+## Conservation (décidé)
 
-1. **Contenu des échanges dans Langfuse.** Aujourd'hui, chaque prompt et chaque réponse y sont copiés, sans lien vers le compte : impossible de les retrouver pour une personne donnée, donc de les effacer à sa demande. Deux options :
-   - `turn_off_message_logging: true` dans `litellm_settings` : Langfuse ne garde plus que les chiffres (jetons, latence, erreurs), plus aucun contenu. Recommandé pour les instances clients.
-   - garder le contenu (utile pour déboguer les agents) et fixer une durée de conservation courte des traces (7 à 30 jours).
-2. **Durée de conservation des conversations.** Open WebUI ne supprime rien de lui-même. À fixer avec chaque client (par exemple 12 mois après la dernière activité), puis automatiser la purge.
-3. **Images générées** (`data/comfyui/output`) : purge au-delà d'une durée à fixer.
+1. **Langfuse** : plus aucun contenu (`turn_off_message_logging: true` dans `config/litellm/config.yaml`). Pour déboguer une conversation, l'utilisateur la partage avec l'exploitant.
+2. **Conversations** : supprimées après **180 jours sans activité** (`CONSERVATION_CHATS_JOURS`), avec leur lien de partage et les fichiers qui n'étaient joints qu'à elles. Les conversations **épinglées**, les notes, les mémoires et les bases de connaissances sont gardées. Une conversation sert en général un mois ; ce qui doit durer est enregistré en note ou en mémoire.
+3. **Images générées** : supprimées après **30 jours** (`CONSERVATION_IMAGES_JOURS`).
+
+`./stack purge` simule, `./stack purge --appliquer` supprime, `./stack purge --cron` installe la purge quotidienne (04:30).
 
 ## Modèles
 
