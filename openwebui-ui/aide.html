@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide d’utilisation</title>
+<style>
+	:root { color-scheme: light dark; }
+	body { font: 16px/1.55 system-ui, sans-serif; max-width: 780px; margin: 0 auto; padding: 24px 18px 60px; }
+	h1 { font-size: 24px; } h2 { font-size: 18px; margin-top: 30px; }
+	a { color: inherit; } kbd { padding: 1px 6px; border: 1px solid #8886; border-radius: 5px; font-size: 13px; }
+	table { border-collapse: collapse; width: 100%; } td { padding: 6px 8px; border-bottom: 1px solid #8883; vertical-align: top; } td:first-child { white-space: nowrap; font-weight: 600; }
+	.note { padding: 10px 14px; border-radius: 10px; background: #8881; border: 1px solid #8883; }
+</style>
+</head>
+<body>
+<p><a href="/">&larr; Retour au chat</a></p>
+<h1>Guide d’utilisation</h1>
+<p>Écrivez simplement ce que vous voulez, comme à un collègue : l’assistant choisit tout seul les bons outils. Les boutons sous la zone de saisie servent à lui <em>imposer</em> un outil pour un message.</p>
+
+<h2>Les boutons sous la zone de saisie</h2>
+<table>
+	<tr><td>Image</td><td>Crée une image à partir de votre message (format libre, carré, paysage ou portrait). <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>I</kbd></td></tr>
+	<tr><td>Modifier l’image</td><td>Modifie la dernière image de la conversation selon votre message. <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd></td></tr>
+	<tr><td>Document</td><td>Livre la réponse dans un fichier Word, PDF, Excel ou PowerPoint. <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd></td></tr>
+	<tr><td>Recherche web</td><td>Cherche sur internet avant de répondre. <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>W</kbd></td></tr>
+	<tr><td>Code</td><td>Calculs, tableaux et graphiques avec Python. <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>C</kbd></td></tr>
+	<tr><td>Son</td><td>Crée une musique ou un effet sonore. <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>S</kbd></td></tr>
+</table>
+<p>Un bouton s’éteint tout seul après l’envoi : il ne vaut que pour un message.</p>
+
+<h2>Modèles de demandes : tapez <kbd>/</kbd></h2>
+<p>Dans la zone de saisie, tapez <kbd>/</kbd> : la liste des modèles prêts à l’emploi s’affiche (<em>/devis</em>, <em>/compte-rendu</em>, <em>/mail-relance</em>, <em>/relance-facture</em>…). Continuez à taper pour filtrer, choisissez, puis remplissez les cases : le texte complet est préparé pour vous.</p>
+
+<h2>Les agents</h2>
+<p>Le sélecteur en haut du chat propose des agents spécialisés (artistique, vidéo, compte rendu de réunion, commercial, marketing, juridique…). L’assistant par défaut peut aussi leur confier un travail : vous pouvez suivre l’agent dans sa propre conversation.</p>
+
+<h2>Vos fichiers et vos images</h2>
+<p>Joignez un document avec le trombone ou glissez-le dans la fenêtre. Le menu <strong>?</strong> (en bas à droite) donne accès à <a href="/static/mes-images.html">Mes images</a> : toutes les images que vous avez créées ou modifiées, sans avoir à chercher conversation par conversation.</p>
+
+<h2>Quelque chose ne va pas ?</h2>
+<p>Sous chaque réponse, le drapeau <strong>Signaler un problème</strong> prévient l’administrateur. Vous décrivez en une phrase ce qui s’est passé et vous choisissez de joindre ou non la conversation : sans votre accord, personne ne lit vos échanges. Si un message d’erreur apparaît, essayez d’abord le bouton ↻ (régénérer).</p>
+
+<h2>Vos données</h2>
+<div class="note">
+	<p>L’administrateur ne peut pas lire vos conversations. Elles ne lui sont visibles que si vous les partagez ou les joignez à un signalement.</p>
+	<p>Évitez d’envoyer des données sensibles (numéro de sécurité sociale, IBAN, données de santé) : un avertissement s’affiche si l’assistant en détecte.</p>
+	<p>Les conversations inactives depuis 6 mois sont supprimées (sauf celles que vous avez épinglées) ; les images le sont après 30 jours. Gardez ce dont vous avez besoin en téléchargeant vos fichiers.</p>
+	<p>Les images créées par l’assistant sont marquées comme générées par intelligence artificielle ; ne les présentez pas comme des photographies réelles.</p>
+</div>
+</body>
+</html>

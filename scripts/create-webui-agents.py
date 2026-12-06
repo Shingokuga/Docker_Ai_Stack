@@ -417,7 +417,13 @@ def definir_par_defaut(api, agent_id):
         err("Modele par defaut non regle : configuration illisible (" + str(code) + ")")
         return False
     ordre = [m for m in (conf.get("MODEL_ORDER_LIST") or []) if m != agent_id]
-    voulu = dict(conf, DEFAULT_MODELS=agent_id, MODEL_ORDER_LIST=([agent_id] + ordre) if ordre else None)
+    # Agents epingles par defaut dans la colonne de gauche (chaque utilisateur peut ensuite epingler/desepingler les siens) :
+    # AGENTS_EPINGLES (.env, identifiants separes par des virgules), defaut = l'agent par defaut + les agents metier.
+    epingles = (read_env().get("AGENTS_EPINGLES") or ",".join(
+        [agent_id, "directeur-artistique", "video-director", "compte-rendu-reunion", "commercial", "marketing",
+         "juridique"]))
+    voulu = dict(conf, DEFAULT_MODELS=agent_id, MODEL_ORDER_LIST=([agent_id] + ordre) if ordre else None,
+                 DEFAULT_PINNED_MODELS=epingles)
     if voulu != conf:
         code, rep = api.call("POST", "/api/v1/configs/models", voulu)
         if code != 200:

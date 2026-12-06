@@ -15,7 +15,7 @@
 // montre que si son filtre existe pour le modele choisi (service actif). Sans ce script, les memes
 // filtres restent dans \u00ab + \u00bb > Integrations.
 //
-// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.4.0
+// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.5.0
 (function () {
 	'use strict';
 	if (window.__ustackBoutons) return;
@@ -83,6 +83,15 @@
 		'.ustack-carte>summary{cursor:pointer;font-weight:600;font-size:12px}' +
 		'.ustack-carte-texte{white-space:pre-wrap;word-break:break-word;margin-top:6px;max-height:420px;overflow:auto;font-size:11.5px;line-height:1.45}' +
 		'.ustack-carte-meta{font-size:11px;opacity:.7;margin-top:4px}' +
+		'#ustack-aide{position:fixed;right:14px;bottom:14px;z-index:40;font:13px/1.35 system-ui,sans-serif}' +
+		'#ustack-aide-btn{width:34px;height:34px;border-radius:50%;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.92);color:#333;cursor:pointer;font-size:16px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}' +
+		'.dark #ustack-aide-btn{background:rgba(40,40,40,.95);color:#eee}' +
+		'#ustack-aide-menu{position:absolute;right:0;bottom:42px;min-width:210px;padding:6px;border-radius:12px;border:1px solid rgba(128,128,128,.3);background:#fff;color:#222;box-shadow:0 4px 18px rgba(0,0,0,.2)}' +
+		'.dark #ustack-aide-menu{background:#262626;color:#eee}' +
+		'#ustack-aide-menu a{display:block;padding:6px 10px;border-radius:8px;color:inherit;text-decoration:none}' +
+		'#ustack-aide-menu a:hover{background:rgba(128,128,128,.18)}' +
+		'#ustack-aide-menu .ustack-aide-titre{padding:6px 10px 2px;font-size:11px;opacity:.6;text-transform:uppercase;letter-spacing:.04em}' +
+		'@media (max-width:768px){#ustack-aide{display:none}}' +
 		'.ustack-erreur{display:flex;flex-direction:column;gap:4px;font-size:13.5px;line-height:1.45;color:inherit}' +
 		'.ustack-erreur-titre{font-weight:600}' +
 		'.ustack-erreur details{font-size:11.5px;opacity:.75}.ustack-erreur summary{cursor:pointer}' +
@@ -279,7 +288,7 @@
 	new MutationObserver(function () {
 		if (prevu) return;
 		prevu = true;
-		setTimeout(function () { prevu = false; installer(); peindreTout(); try { rendreEntrees(); } catch (e) { /* rien */ } try { chargerRole(); rendreErreurs(false); } catch (e) { /* rien */ } }, 120);
+		setTimeout(function () { prevu = false; installer(); peindreTout(); try { rendreEntrees(); } catch (e) { /* rien */ } try { chargerRole(); rendreErreurs(false); } catch (e) { /* rien */ } try { menuAide(); } catch (e) { /* rien */ } }, 120);
 	}).observe(document.documentElement, { childList: true, subtree: true });
 
 	// Changement de modele : sessionStorage.selectedModels change sans evenement : on surveille.
@@ -518,6 +527,68 @@
 		return fetchOrigine.call(window, ressource, options);
 	};
 
+
+	// ------------------------------------------------------------ menu « ? » : aide, mes images, liens administrateur
+	// Bouton flottant en bas a droite (independant de la structure de la page, donc robuste aux mises a jour).
+	// Les adresses des services sont deduites de celle d'Open WebUI : chat-ai.<domaine> -> automatisation.<domaine>...
+	function baseDomaine() {
+		var h = location.hostname;
+		return /^chat-ai\./.test(h) ? { base: h.replace(/^chat-ai\./, ''), port: location.port ? ':' + location.port : '' } : null;
+	}
+	function lienService(sousDomaine) {
+		var b = baseDomaine();
+		return b ? location.protocol + '//' + sousDomaine + '.' + b.base + b.port : null;
+	}
+	function menuAide() {
+		if (document.getElementById('ustack-aide') || !document.body) return;
+		var boite = document.createElement('div');
+		boite.id = 'ustack-aide';
+		var btn = document.createElement('button');
+		btn.id = 'ustack-aide-btn';
+		btn.type = 'button';
+		btn.textContent = '?';
+		btn.setAttribute('aria-label', 'Aide');
+		btn.title = 'Aide';
+		var menu = document.createElement('div');
+		menu.id = 'ustack-aide-menu';
+		menu.style.display = 'none';
+		function ajouter(texte, url) {
+			if (!url) return;
+			var a = document.createElement('a');
+			a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = texte;
+			menu.appendChild(a);
+		}
+		function titre(texte) {
+			var t = document.createElement('div');
+			t.className = 'ustack-aide-titre'; t.textContent = texte;
+			menu.appendChild(t);
+		}
+		function remplir() {
+			menu.innerHTML = '';
+			ajouter('Guide d\u2019utilisation', '/static/aide.html');
+			ajouter('Mes images', '/static/mes-images.html');
+			if (estAdmin) {
+				titre('Administration');
+				ajouter('Automatisations (n8n)', lienService('automatisation'));
+				ajouter('Suivi des appels (Langfuse)', lienService('suivi-ia'));
+				ajouter('Conteneurs (Portainer)', lienService('admin'));
+				ajouter('Passerelle des mod\u00e8les (LiteLLM)', lienService('api') && lienService('api') + '/ui');
+				ajouter('Images (ComfyUI)', lienService('images'));
+				ajouter('Stockage (S3)', lienService('stockage'));
+				ajouter('Fonctions et outils', '/admin/functions');
+			}
+		}
+		btn.addEventListener('click', function (e) {
+			e.stopPropagation();
+			if (menu.style.display === 'none') { chargerRole(); remplir(); menu.style.display = 'block'; } else menu.style.display = 'none';
+		});
+		document.addEventListener('click', function () { menu.style.display = 'none'; });
+		boite.appendChild(menu);
+		boite.appendChild(btn);
+		document.body.appendChild(boite);
+	}
+
+	try { menuAide(); } catch (e) { /* rien */ }
 	installer();
 	chargerModeles();
 	setTimeout(chargerModeles, 4000); // apres la connexion, le jeton n'existe parfois pas encore au chargement

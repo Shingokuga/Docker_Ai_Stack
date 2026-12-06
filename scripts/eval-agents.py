@@ -17,6 +17,7 @@ Criteres d'un cas (tous facultatifs) :
   image       : true = une image doit etre ATTACHEE a la reponse (message.files), pas seulement generee
   sous_agent  : {appels, interdits} verifies dans la conversation de l'agent LANCE (lancer_agent ou delegate_task) :
                 son chat est relu, c'est la que l'agent travaille
+  message     : « {id} » y est remplace par 6 caracteres au hasard (nom de projet unique : un projet resterait sinon d'un passage a l'autre)
   fichier     : fixture a joindre au message ("contrat.pdf", "notes.md") — fabriquee par le script
   requires    : services Docker qui doivent tourner (sinon le cas est ignore, pas en echec) : ["llama-spark"]
   limite      : secondes d'attente (defaut 240)
@@ -296,7 +297,7 @@ def main():
             continue
         try:
             fichiers = [televerser(api, cas["fichier"])] if cas.get("fichier") else []
-            chat_id, aid = envoyer(api, modele, cas["message"], fichiers, dossier_id, cas.get("filtres"))
+            chat_id, aid = envoyer(api, modele, cas["message"].replace("{id}", uuid.uuid4().hex[:6]), fichiers, dossier_id, cas.get("filtres"))
             msg, duree, fini = attendre(api, chat_id, aid, cas.get("limite", 240))
         except Exception as e:  # un cas qui plante n'arrete pas les autres
             err("  " + type(e).__name__ + " : " + str(e)[:200])

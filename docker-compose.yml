@@ -881,6 +881,8 @@ services:
       # Boutons d'outils sous la zone de saisie (openwebui-ui/loader.js) : monte a la SOURCE, qu'Open WebUI
       # recopie dans son dossier static a chaque demarrage (monter dans static serait efface).
       - ./openwebui-ui/loader.js:/app/build/static/loader.js:ro
+      - ./openwebui-ui/aide.html:/app/build/static/aide.html:ro
+      - ./openwebui-ui/mes-images.html:/app/build/static/mes-images.html:ro
     healthcheck:
       # curl présent dans l'image (HEALTHCHECK upstream identique)
       test: ["CMD", "curl", "--silent", "--fail", "http://localhost:8080/health"]

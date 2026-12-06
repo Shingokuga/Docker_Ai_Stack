@@ -132,6 +132,17 @@ try {
 		return r;
 	})()`);
 	resultat(/indisponible/.test(err.titre) && err.cache === 'none' && err.details, 'erreurs en francais clair (details pour l\'admin)', JSON.stringify(err));
+
+	// Menu « ? » : aide, mes images (et liens d'administration pour un administrateur)
+	const aide = await ev(`(function () {
+		var b = document.getElementById('ustack-aide-btn'); if (!b) return { present: false, liens: [] };
+		b.click();
+		var liens = [].map.call(document.querySelectorAll('#ustack-aide-menu a'), function (a) { return a.textContent; });
+		return { present: true, liens: liens };
+	})()`);
+	resultat(aide.present && aide.liens.includes('Guide d\u2019utilisation') && aide.liens.includes('Mes images'), 'menu « ? » : aide et mes images', JSON.stringify(aide));
+	const pages = await ev(`Promise.all(['/static/aide.html', '/static/mes-images.html'].map(function (u) { return fetch(u).then(function (r) { return r.status; }); }))`);
+	resultat(pages.every((c) => c === 200), 'pages aide.html et mes-images.html servies', pages.join(', '));
 } catch (e) {
 	resultat(false, 'execution du test', e.message);
 	code = 1;

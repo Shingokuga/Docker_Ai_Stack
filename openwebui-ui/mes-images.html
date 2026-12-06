@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes images</title>
+<style>
+	:root { color-scheme: light dark; }
+	body { font: 15px/1.4 system-ui, sans-serif; margin: 0; padding: 20px; max-width: 1200px; margin-inline: auto; }
+	header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+	h1 { font-size: 20px; margin: 0; flex: 1; }
+	input { padding: 8px 12px; border-radius: 8px; border: 1px solid #8886; background: transparent; color: inherit; min-width: 220px; }
+	a.retour { color: inherit; opacity: .7; }
+	#grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+	figure { margin: 0; border-radius: 10px; overflow: hidden; border: 1px solid #8884; position: relative; background: #8881; }
+	figure img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+	figcaption { padding: 6px 9px; font-size: 12px; display: flex; justify-content: space-between; gap: 6px; }
+	figcaption a { color: inherit; opacity: .75; }
+	#plus { margin: 18px auto; display: block; padding: 9px 18px; border-radius: 9px; border: 1px solid #8886; background: transparent; color: inherit; cursor: pointer; }
+	#vide { opacity: .7; padding: 30px 0; }
+</style>
+</head>
+<body>
+<header>
+	<a class="retour" href="/">&larr; Retour au chat</a>
+	<h1>Mes images</h1>
+	<input id="q" type="search" placeholder="Rechercher par nom de fichier…" autocomplete="off">
+</header>
+<div id="grille"></div>
+<div id="vide" hidden>Aucune image pour le moment. Celles que vous créez ou modifiez dans le chat apparaîtront ici.</div>
+<button id="plus" hidden>Afficher plus</button>
+<script>
+(function () {
+	'use strict';
+	var PAGE = 48, decalage = 0, fini = false, terme = '', charge = false;
+	var jeton = '';
+	try { jeton = localStorage.getItem('token') || ''; } catch (e) { /* rien */ }
+	var grille = document.getElementById('grille'), vide = document.getElementById('vide'), plus = document.getElementById('plus');
+
+	function carte(f) {
+		var fig = document.createElement('figure');
+		var lien = document.createElement('a');
+		var img = document.createElement('img');
+		img.loading = 'lazy';
+		img.alt = f.filename || 'image';
+		img.src = '/api/v1/files/' + f.id + '/content';
+		lien.href = '/api/v1/files/' + f.id + '/content'; lien.target = '_blank'; lien.rel = 'noopener';
+		lien.appendChild(img); fig.appendChild(lien);
+		var cap = document.createElement('figcaption');
+		var date = document.createElement('span');
+		date.textContent = f.created_at ? new Date(f.created_at * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+		cap.appendChild(date);
+		var chat = f.meta && f.meta.data && f.meta.data.chat_id;
+		if (chat) { var a = document.createElement('a'); a.href = '/c/' + chat; a.textContent = 'Conversation'; cap.appendChild(a); }
+		fig.appendChild(cap);
+		return fig;
+	}
+
+	// Les fichiers de l'utilisateur sont listes par page ; on garde les images et on continue jusqu'a en avoir assez.
+	function charger() {
+		if (charge || fini) return;
+		charge = true; plus.hidden = true;
+		var recus = 0;
+		function pas() {
+			fetch('/api/v1/files/user/search?content=false&limit=200&skip=' + decalage + '&filename=' + encodeURIComponent(terme ? '*' + terme + '*' : '*'),
+				{ headers: { Authorization: 'Bearer ' + jeton } })
+				.then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+				.then(function (liste) {
+					decalage += liste.length;
+					liste.forEach(function (f) {
+						if (f.meta && /^image\//.test(f.meta.content_type || '')) { grille.appendChild(carte(f)); recus++; }
+					});
+					if (liste.length < 200) fini = true;
+					if (recus < PAGE && !fini) return pas();
+					charge = false;
+					plus.hidden = fini;
+					vide.hidden = grille.children.length > 0;
+				})
+				.catch(function () { charge = false; vide.hidden = false; vide.textContent = 'Impossible de charger vos images. Reconnectez-vous puis réessayez.'; });
+		}
+		pas();
+	}
+
+	plus.addEventListener('click', charger);
+	var minuterie;
+	document.getElementById('q').addEventListener('input', function (e) {
+		clearTimeout(minuterie);
+		minuterie = setTimeout(function () { terme = e.target.value.trim(); grille.innerHTML = ''; decalage = 0; fini = false; charger(); }, 350);
+	});
+	charger();
+})();
+</script>
+</body>
+</html>
