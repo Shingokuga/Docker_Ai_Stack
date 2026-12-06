@@ -81,6 +81,24 @@ def kb_documents(skills_dir, skills):
     return docs
 
 
+def dir_documents(dossier):
+    """Documents d'une base alimentee par un dossier de fichiers .md/.txt (ex. guide d'utilisation)."""
+    docs = {}
+    for f in sorted(os.listdir(dossier)):
+        if f.endswith((".md", ".txt")):
+            with open(os.path.join(dossier, f), "rb") as fh:
+                data = fh.read()
+            if data.strip():
+                docs[f] = (data, hashlib.sha256(data).hexdigest())
+    return docs
+
+
+def documents_base(kb, skills_dir, index):
+    if kb.get("docs_dir"):
+        return dir_documents(os.path.join(AGENTS_DIR, kb["docs_dir"]))
+    return kb_documents(skills_dir, [s for s in index if s["kb"] == kb["kb"]])
+
+
 # ------------------------------------------------------------------ bases de connaissances
 def find_kb(api, name):
     for chemin in ("/api/v1/knowledge/search?query=" + urllib.parse.quote(name), "/api/v1/knowledge/"):
@@ -528,7 +546,7 @@ def main():
                     kb_ids[kid] = existant
                 continue
             kb = kb_defs[kid]
-            docs = kb_documents(skills_dir, [s for s in index if s["kb"] == kb["kb"]])
+            docs = documents_base(kb, skills_dir, index)
             if args.no_knowledge:
                 existant = find_kb(api, kb["name"])
                 if existant:

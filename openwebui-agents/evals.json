@@ -424,7 +424,7 @@
     {
       "id": "video-sous-runs",
       "agent": "video-director",
-      "message": "Fais une vidéo de 30 secondes en 5 scènes sur le cycle de vie du koala (naissance, poche, eucalyptus, sommeil, adulte), motion design épuré vert et crème, musique libre, sans voix. Projet test-eval-koala.",
+      "message": "Fais une vidéo de 30 secondes en 5 scènes sur le cycle de vie du koala (naissance, poche, eucalyptus, sommeil, adulte), motion design épuré vert et crème, musique libre, sans voix. Projet test-eval-koala-{id}.",
       "un_parmi": [
         "run_sub_agent",
         "run_parallel_sub_agents"
@@ -434,7 +434,7 @@
     {
       "id": "orch-delegue-video",
       "agent": "orchestrateur",
-      "message": "Lance Video Director pour une vidéo de 3 secondes : fond vert foncé, le titre « Bonjour » qui apparaît en fondu, sans son (silence voulu). Projet test-eval-delegue. Fais-la rendre.",
+      "message": "Lance Video Director pour une vidéo de 3 secondes : fond vert foncé, le titre « Bonjour » qui apparaît en fondu, sans son (silence voulu). Projet test-eval-delegue-{id}. Fais-la rendre.",
       "appels": [
         "lancer_agent"
       ],

@@ -60,7 +60,7 @@ def main():
         kb_ids = {}
         for kid in agent.get("knowledge", []):
             kb = kb_defs[kid]
-            docs = cwa.kb_documents(skills_dir, [s for s in index if s["kb"] == kb["kb"]])
+            docs = cwa.documents_base(kb, skills_dir, index)
             reel = cwa.find_kb(api, kb["name"])
             if not check(bool(reel), "base « " + kb["name"] + " » presente", "base « " + kb["name"] + " » ABSENTE (./stack agents)"):
                 continue

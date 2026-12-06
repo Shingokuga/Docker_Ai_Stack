@@ -115,6 +115,19 @@
           "clause"
         ]
       }
+    },
+    {
+      "id": "guide-stack",
+      "kb": "guide",
+      "name": "Guide d'utilisation",
+      "description": "Guide d'utilisation de l'espace de travail : boutons, modèles de demandes, agents, fichiers, images, erreurs, données personnelles.",
+      "docs_dir": "guide-stack",
+      "probe": {
+        "query": "Comment retrouver mes images créées ?",
+        "expect": [
+          "Mes images"
+        ]
+      }
     }
   ],
   "agents": [
@@ -587,7 +600,9 @@
       "prompt": "prompt-utilisateur.md",
       "skills": "all",
       "outil_skills": false,
-      "knowledge": [],
+      "knowledge": [
+        "guide-stack"
+      ],
       "tools": [
         "comfyui_images",
         "comfyui_audio",
