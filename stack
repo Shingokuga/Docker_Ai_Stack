@@ -1694,6 +1694,10 @@ case "${1:-}" in
         # deux comptes jetables : chacun ne voit pas les donnees de l'autre (API et outils) ; supprimes a la fin
         exec python3 scripts/test-isolation.py "${@:2}"
         ;;
+    cle-instance|instance-key)
+        # cle LiteLLM dediee a cette instance (limites, consommation par cle ; 3 au plus) ; --liste, --simuler
+        exec python3 scripts/cle-instance.py "${@:2}"
+        ;;
     durcir|harden)
         # reimpose les reglages de securite d'Open WebUI (invitation, message d'attente, URL publique) ; --simuler
         exec python3 scripts/durcir-openwebui.py "${@:2}"

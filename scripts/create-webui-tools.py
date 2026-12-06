@@ -41,6 +41,8 @@ def read_env():
             if ligne and not ligne.startswith("#") and "=" in ligne:
                 k, v = ligne.split("=", 1)
                 env[k] = v
+    # Cle LiteLLM utilisee par Open WebUI et ses outils : celle de l'instance (./stack cle-instance), sinon la maitre.
+    env["LITELLM_CLE_OI"] = env.get("LITELLM_INSTANCE_KEY") or env.get("LITELLM_MASTER_KEY", "")
     return env
 
 
@@ -316,7 +318,9 @@ def main():
             # Si la valeur est vide, on ne l'ajoute pas (l'outil utilisera son default)
             if not valeur:
                 continue
-            if cle in t.get("refresh", []) or actuelles.get(cle) in (None, ""):
+            # Migration : une valve encore sur la cle maitre passe a la cle d'instance.
+            migration = brut == "env:LITELLM_CLE_OI" and actuelles.get(cle) == env.get("LITELLM_MASTER_KEY") != valeur
+            if cle in t.get("refresh", []) or actuelles.get(cle) in (None, "") or migration:
                 nouvelles[cle] = valeur
         if nouvelles != actuelles:
             code, _ = api.call("POST", ep + "/id/" + t["id"] + "/valves/update", nouvelles)

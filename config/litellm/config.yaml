@@ -91,6 +91,10 @@ litellm_settings:
 # une image jointe echoue (le relais de vision ne s'applique qu'aux modeles declares sans vision).
 router_settings:
   fallbacks: [{"chat": ["inkling", "spark"]}, {"inkling": ["spark"]}]
+  # Delai par APPEL au modele (pas par tache : une video HyperFrames de 2 h enchaine des appels courts).
+  timeout: 600
+  # Un nouvel essai si le modele ne repond pas (erreur reseau, surcharge), avant le repli.
+  num_retries: 1
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

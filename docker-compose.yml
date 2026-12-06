@@ -826,14 +826,15 @@ services:
       # Chat: uniquement via LiteLLM (pas d'Ollama direct)
       ENABLE_OLLAMA_API: "false"
       OPENAI_API_BASE_URL: http://litellm:4000/v1
-      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY manquant}
+      # Cle LiteLLM de l'instance (./stack cle-instance : limites et consommation par instance), sinon la maitre.
+      OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:-${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY manquant}}
       # RAG: Qdrant + embeddings via LiteLLM + extraction Docling
       VECTOR_DB: qdrant
       QDRANT_URI: http://qdrant:6333
       QDRANT_API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY manquant}
       RAG_EMBEDDING_ENGINE: openai
       RAG_OPENAI_API_BASE_URL: http://litellm:4000/v1
-      RAG_OPENAI_API_KEY: ${LITELLM_MASTER_KEY}
+      RAG_OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:-${LITELLM_MASTER_KEY}}
       RAG_EMBEDDING_MODEL: ${RAG_EMBEDDING_MODEL:-bge-m3}
       # Reranker : "external" = appel HTTP direct vers bge-rerank (llama.cpp).
       # ENABLE_RAG_HYBRID_SEARCH=true est requis pour que le reranker soit appliqué (Open WebUI v0.13.5).
