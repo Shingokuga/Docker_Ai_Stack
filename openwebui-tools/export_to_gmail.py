@@ -1,11 +1,10 @@
 """
-title: Export to GMAIL
+title: Envoyer par e-mail
 author: Helmi Chaouachi
 git_url: https://github.com/Helmi97/open-webui-extensions/tree/main/export_to_gmail
 version: 1.0.1
 required_open_webui_version: 0.5.0
-description: Opens a Gmail compose screen with the current assistant message.
-icon_url: https://www.svgrepo.com/show/444193/brand-google-gmail.svg
+description: Ouvre un brouillon de mail avec la reponse, dans la messagerie de l'ordinateur (ou Gmail).
 """
 
 from __future__ import annotations
@@ -104,30 +103,46 @@ class EmailDraft:
 
 FIELD_PROMPTS: dict[str, PromptSpec] = {
     "to": PromptSpec(
-        title="Email To",
-        message="Enter the recipient email address.",
-        placeholder="name@example.com",
+        title="Destinataire",
+        message="Adresse e-mail du destinataire (vous pourrez la changer dans votre messagerie).",
+        placeholder="nom@exemple.fr",
     ),
     "cc": PromptSpec(
-        title="Email CC",
-        message="Enter CC recipients separated by commas.",
-        placeholder="name@example.com, other@example.com",
+        title="Copie (Cc)",
+        message="Destinataires en copie, séparés par des virgules.",
+        placeholder="nom@exemple.fr, autre@exemple.fr",
     ),
     "bcc": PromptSpec(
-        title="Email BCC",
-        message="Enter BCC recipients separated by commas.",
-        placeholder="name@example.com, other@example.com",
+        title="Copie cachée (Cci)",
+        message="Destinataires en copie cachée, séparés par des virgules.",
+        placeholder="nom@exemple.fr, autre@exemple.fr",
     ),
     "subject_empty": PromptSpec(
-        title="Email Subject",
-        message="Enter the email subject.",
-        placeholder="Assistant message",
+        title="Objet",
+        message="Objet du mail.",
+        placeholder="Message de l'assistant",
     ),
 }
 
 
+ICONE = (
+    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' "
+    "stroke='currentColor' stroke-width='1.6'><path stroke-linecap='round' stroke-linejoin='round' "
+    "d='M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 "
+    "19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 "
+    "0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75'/></svg>"
+)
+
+
 class Action:
     class Valves(BaseModel):
+        messagerie: str = Field(
+            default="locale",
+            description=(
+                "locale : ouvre la messagerie de l'ordinateur de l'utilisateur (lien mailto:, Outlook, "
+                "Thunderbird, Mail...). gmail : ouvre Gmail dans le navigateur. Rien n'est envoye par le serveur."
+            ),
+        )
         debug: bool = Field(
             default=False,
             description="Enable verbose server-side debug logging for this action.",
@@ -156,7 +171,7 @@ class Action:
             description="Prefix added to the generated email subject.",
         )
         default_subject: str = Field(
-            default="Assistant message",
+            default="Message de l'assistant",
             description="Fallback subject when no message text is available.",
         )
         use_llm_email_generation: bool = Field(
@@ -237,12 +252,12 @@ class Action:
             ),
         )
         loading_notification_text: str = Field(
-            default="Generating the email draft...",
+            default="Rédaction du brouillon...",
             title="Loading Notification Text",
             description="Loading notification shown after the last prompt is completed.",
         )
         success_notification_text: str = Field(
-            default="The email is being generated and will be shown soon.",
+            default="Le brouillon va s'ouvrir dans Gmail.",
             title="Success Notification Text",
             description="Success notification shown after the action finishes.",
         )
@@ -259,6 +274,7 @@ class Action:
 
     def __init__(self) -> None:
         self.valves = self.Valves()
+        self.icon = ICONE
 
     def _preview(self, value: Any, limit: int = 200) -> str:
         text = value if isinstance(value, str) else str(value)
@@ -1085,6 +1101,33 @@ class Action:
             )
         )
 
+    MAILTO_MAX = 1900  # au-dela, certains logiciels (Outlook) tronquent ou refusent le lien
+
+    def _build_local_execute_code(self, recipients: EmailRecipients, draft: EmailDraft) -> dict:
+        # Ouvre le logiciel de messagerie par defaut de l'ordinateur (mailto:). Le texte complet est aussi copie dans
+        # le presse-papiers : si le lien est trop long, le corps est raccourci et l'utilisateur colle la suite.
+        url = self._build_mailto_url(recipients, draft)
+        tronque = False
+        if len(url) > self.MAILTO_MAX:
+            tronque = True
+            note = "\n\n[...] (texte complet dans le presse-papiers : Ctrl+V)"
+            court = lambda n: self._build_mailto_url(recipients, EmailDraft(
+                subject=draft.subject, body=draft.body[:n] + note, body_source=draft.body_source,
+                original_body_length=draft.original_body_length, truncated=True))
+            bas, haut = 0, len(draft.body)
+            while bas < haut:  # plus long debut du texte qui tient dans la limite
+                m = (bas + haut + 1) // 2
+                bas, haut = (m, haut) if len(court(m)) <= self.MAILTO_MAX else (bas, m - 1)
+            url = court(bas)
+        code = "".join((
+            f"const url = {json.dumps(url)};",
+            f"try {{ navigator.clipboard.writeText({json.dumps(draft.body)}); }} catch (e) {{}}",
+            "const a = document.createElement('a'); a.href = url; a.style.display = 'none';",
+            "document.body.appendChild(a); a.click(); a.remove();",
+            "return { ok: true, method: 'mailto' };",
+        ))
+        return {"code": code, "tronque": tronque}
+
     async def _open_gmail_compose(
         self,
         gmail_url: str,
@@ -1194,7 +1237,7 @@ class Action:
 
             message_text = self._extract_message_text(body)
             if not message_text:
-                raise ValueError("No assistant message content was found.")
+                raise ValueError("Ce message est vide : rien à envoyer.")
 
             recipients = await self._resolve_recipients(__event_call__)
             if recipients is None:
@@ -1210,6 +1253,16 @@ class Action:
                 __event_call__,
             )
             await self._handle_loading(__event_emitter__)
+            if (self.valves.messagerie or "locale").strip().lower() != "gmail":
+                local = self._build_local_execute_code(recipients, draft)
+                if __event_call__ is not None:
+                    await __event_call__({"type": "execute", "data": {"code": local["code"]}})
+                elif __event_emitter__ is not None:
+                    await __event_emitter__({"type": "execute", "data": {"code": "(() => {" + local["code"] + "})();"}})
+                await self._emit_notification(
+                    __event_emitter__, "success",
+                    "Brouillon ouvert dans votre messagerie." + (" Le texte était long : il a été raccourci dans le mail, le texte complet est copié (Ctrl+V)." if local["tronque"] else ""))
+                return None
             gmail_url = self._build_gmail_url(recipients, draft)
             self._debug_log(
                 "Gmail compose target resolved",
@@ -1229,7 +1282,7 @@ class Action:
 
             if isinstance(execute_result, dict) and execute_result.get("ok") is False:
                 raise ValueError(
-                    "The browser blocked both popup and new-tab opening for Gmail."
+                    "Le navigateur a bloqué l'ouverture de Gmail (fenêtres surgissantes)."
                 )
 
             await self._handle_success(__event_emitter__)

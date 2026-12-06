@@ -817,6 +817,16 @@ services:
       # avec le message en francais des comptes en attente.
       ENABLE_SIGNUP: ${ENABLE_SIGNUP:-false}
       DEFAULT_USER_ROLE: ${DEFAULT_USER_ROLE:-pending}
+      # RGPD : l'administrateur ne lit pas les conversations des utilisateurs (ni dans l'interface, ni par export).
+      # Il ne les voit que si l'utilisateur les partage (lien de partage, « Signaler un probleme »).
+      # Les statistiques chiffrees (/api/v1/analytics : modeles, utilisateurs, jetons, par jour) restent ; seules
+      # celles qui montrent le contenu des messages sont coupees.
+      ENABLE_ADMIN_CHAT_ACCESS: ${ENABLE_ADMIN_CHAT_ACCESS:-false}
+      ENABLE_ADMIN_EXPORT: ${ENABLE_ADMIN_EXPORT:-false}
+      # Pas de compteur de connectes visible par tous, pas d'appel sortant de verification de version, pas de gadgets
+      ENABLE_PUBLIC_ACTIVE_USERS_COUNT: ${ENABLE_PUBLIC_ACTIVE_USERS_COUNT:-false}
+      ENABLE_VERSION_UPDATE_CHECK: ${ENABLE_VERSION_UPDATE_CHECK:-false}
+      ENABLE_EASTER_EGGS: ${ENABLE_EASTER_EGGS:-false}
       # Compte admin automatique (créé au 1er démarrage si base vide)
       WEBUI_ADMIN_EMAIL: ${WEBUI_ADMIN_EMAIL:?WEBUI_ADMIN_EMAIL manquant}
       WEBUI_ADMIN_PASSWORD: ${WEBUI_ADMIN_PASSWORD:?WEBUI_ADMIN_PASSWORD manquant}

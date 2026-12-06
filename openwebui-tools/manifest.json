@@ -956,12 +956,13 @@
       "id": "export_to_gmail",
       "file": "export_to_gmail.py",
       "type": "action",
-      "name": "Export GMAIL",
-      "description": "Ouvre une fenêtre de composition Gmail pour le dernier message assistant, avec génération optionnelle du sujet/corps par LLM.",
+      "name": "Envoyer par e-mail",
+      "description": "Ouvre un brouillon de mail avec la réponse dans la messagerie de l'ordinateur de l'utilisateur (mailto:, Outlook, Thunderbird...) ou dans Gmail (valve messagerie=gmail). Rien n'est envoyé par le serveur ; sujet et corps rédigés par le LLM local.",
       "requires": [
         "open-webui"
       ],
       "valves": {
+        "messagerie": "locale",
         "use_llm_email_generation": "True",
         "default_to": "",
         "default_cc": "",
