@@ -16,3 +16,9 @@ Tapez « / » dans la zone de saisie : la liste des modèles prêts à l'emploi 
 
 ## Le menu « ? » en bas à droite
 Il ouvre ce guide et la galerie « Mes images » (toutes les images créées ou modifiées, par date, avec un lien vers la conversation d'origine).
+
+## Garder une bonne réponse
+Sous chaque réponse, le bouton en forme de signet « Retenir cette réponse » l'enregistre dans votre base personnelle « Mes réponses retenues » (privée). Pour la réutiliser plus tard, tapez # dans la zone de saisie et choisissez cette base : l'assistant s'appuie alors sur vos réponses retenues.
+
+## Veille automatique
+Le modèle « Veille » rédige une note de l'actualité de la semaine sur les sujets que vous listez (un par ligne : votre secteur, vos concurrents, la réglementation…), avec les sources. Écrivez par exemple « période : semaine » puis vos sujets. Un administrateur peut aussi le programmer chaque semaine (Automatisations).

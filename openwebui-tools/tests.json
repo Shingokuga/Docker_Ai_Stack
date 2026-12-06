@@ -3777,6 +3777,23 @@
    "_note": "L'utilisateur ferme la fenetre (reponse vide) : rien n'est envoye ni partage. L'envoi complet est teste dans le navigateur."
   },
   {
+   "id": "retenir-sans-reponse",
+   "outil": "enregistrer_connaissance",
+   "fonction": "action",
+   "args": {
+    "body": {
+     "id": "m1",
+     "messages": []
+    }
+   },
+   "attendu": {
+    "evenements": [
+     "Il n'y a pas de réponse à retenir"
+    ]
+   },
+   "_note": "Aucune reponse a retenir : rien n'est cree. L'enregistrement complet est teste dans le conteneur (base creee, fichier indexe)."
+  },
+  {
    "id": "rapport-quotidien",
    "outil": "rapport_quotidien",
    "fonction": "pipe",
@@ -3800,6 +3817,31 @@
     "absent": [
      "Traceback",
      "Reserve aux administrateurs"
+    ]
+   }
+  },
+  {
+   "id": "veille-hebdo",
+   "outil": "veille",
+   "fonction": "pipe",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "période : semaine\nintelligence artificielle générative en entreprise"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "type": "str",
+    "min_longueur": 200,
+    "contient": [
+     "Veille du"
+    ],
+    "absent": [
+     "Traceback"
     ]
    }
   },

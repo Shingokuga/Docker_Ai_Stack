@@ -517,6 +517,22 @@
       "type": "pipe"
     },
     {
+      "id": "veille",
+      "file": "veille.py",
+      "name": "Veille",
+      "description": "Modèle « Veille » (pipe) : actualité de la semaine sur une liste de sujets, synthèse datée avec sources. Pour une automatisation hebdomadaire.",
+      "requires": [
+        "searxng",
+        "litellm"
+      ],
+      "valves": {
+        "SEARXNG_URL": "http://searxng:8080",
+        "LITELLM_URL": "http://litellm:4000",
+        "LITELLM_CLE": "env:LITELLM_CLE_OI"
+      },
+      "type": "pipe"
+    },
+    {
       "id": "n8n_automation",
       "file": "n8n_automation.py",
       "name": "Automatisations (n8n)",
@@ -917,6 +933,21 @@
         "INSTANCE",
         "URL_PUBLIQUE"
       ],
+      "smoke": null
+    },
+    {
+      "id": "enregistrer_connaissance",
+      "file": "enregistrer_connaissance.py",
+      "name": "Retenir cette réponse",
+      "description": "Bouton sous chaque réponse : l'enregistre dans la base personnelle « Mes réponses retenues », que l'assistant peut ensuite consulter.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "action",
+      "valves": {
+        "URL_INTERNE": "http://localhost:8080"
+      },
+      "refresh": [],
       "smoke": null
     },
     {
