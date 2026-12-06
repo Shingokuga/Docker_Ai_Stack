@@ -14,3 +14,8 @@ docs/BRIEF-VENTE.md
 
 # Marque-pages generes par scripts/marque-pages.sh (adresses propres a chaque installation)
 caddy/certificat/marque-pages.html
+
+# Copies de sauvegarde (secrets possibles) : jamais dans git
+*.bak
+*.bak.*
+*.bak-*

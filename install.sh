@@ -603,6 +603,8 @@ create_env() {
         info "Génération des secrets..."
         bash scripts/gen-secrets.sh
         ok "Secrets générés"
+        chmod 600 .env
+        python3 scripts/controle-secrets.py || warn "Secrets à corriger dans .env (voir ci-dessus) avant d'ouvrir l'instance"
     else
         warn "scripts/gen-secrets.sh manquant — secrets non générés"
     fi

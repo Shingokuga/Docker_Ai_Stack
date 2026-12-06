@@ -1718,6 +1718,10 @@ case "${1:-}" in
         # dossier « Administration » + rapport d'exploitation chaque matin (pipe rapport_quotidien) ; --maintenant
         exec python3 scripts/rapport-quotidien.py "${@:2}"
         ;;
+    controle-secrets)
+        # secrets de .env faibles ou restes a la valeur d'exemple, droits de .env (aucune valeur affichee)
+        exec python3 scripts/controle-secrets.py "${@:2}"
+        ;;
     durcir|harden)
         # reimpose les reglages de securite d'Open WebUI (invitation, message d'attente, URL publique) ; --simuler
         exec python3 scripts/durcir-openwebui.py "${@:2}"
