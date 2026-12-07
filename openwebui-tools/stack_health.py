@@ -30,6 +30,8 @@ SERVICES_PAR_DEFAUT = {
     "docling": "http://docling-serve:5001/health",
     "kokoro": "http://kokoro:8880/health",
     "whisper": "http://whisper:8000/health",
+    "stt": "http://stt:8000/health",
+    "tts": "http://tts:8000/health",
     "comfyui": "http://comfyui:8188/api/system_stats",
 }
 

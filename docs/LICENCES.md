@@ -35,6 +35,8 @@ Les licences sont lues à la ref épinglée dans `versions.env`, `docker-compose
 | Studio vidéo : FFmpeg (build statique BtbN, variante gpl) | n8.0.1 | GPL-3.0 (build « gpl ») | [FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) | Utilisé sans modification, image construite sur la machine du client (pas de redistribution de binaire par l'intégrateur) ; voir Q4 |
 | Studio vidéo : chrome-headless-shell (Chrome for Testing) | stable à la construction | Conditions de Google Chrome for Testing / Chromium (BSD-3-Clause et tiers) | [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/) | Téléchargé à la construction de l'image, non redistribué |
 | Voix française (image construite localement, voix-fr/Dockerfile) : paquet neutts | 1.4.1 | Dépôt neuphonic/neutts : NeuTTS Open License v1.0 (fichier LICENSE) | [LICENSE](https://raw.githubusercontent.com/neuphonic/neutts/main/LICENSE) | Voir Q8 (seuil de chiffre d'affaires) |
+| Transcription (image construite localement, stt/Dockerfile) : sherpa-onnx | 2.0.3 | Apache-2.0 | [repo](https://github.com/k2-fsa/sherpa-onnx) | Aucune obligation particulière |
+| Voix (image construite localement, tts/Dockerfile) : pocket-tts | 4.0.1 | MIT | [repo](https://github.com/kyutai-labs/pocket-tts) | Aucune obligation particulière |
 | ComfyUI-Docker (image yanwk/comfyui-boot) | nightly-20261030-b1aa558 | Mulan Public License, Version 2 (Mulan PubL v2) ; gh api : NOASSERTION | [LICENSE](https://raw.githubusercontent.com/YanWenKun/ComfyUI-Docker/b1aa558f82c544b6a5dd0a8cbc56b06897e8e98e/LICENSE) | Voir Obligations détaillées |
 
 - ComfyUI : aucun tag n'est épinglé, l'image déployée est `yanwk/comfyui-boot:nightly-20261030-b1aa558` (`docker-compose.yml`) ; le lien lit LICENSE au dernier commit de master avant le 2026-10-31 (`gh api -X GET repos/Comfy-Org/ComfyUI/commits -f sha=master -f until=2026-10-30T23:59:59Z -f per_page=1` → b5a432157de6b8884f81104cd02926adf4d597e4).
@@ -75,6 +77,8 @@ Licence = valeurs `license` / `license_name` de l'API Hugging Face (`cardData`),
 | Comfy-Org/Qwen-Image-2.1 | other / qwen-research | Qwen/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/Comfy-Org/Qwen-Image-2.1) |
 | BennyDaBall/Qwen-Image-2.1-NVFP4 | other / qwen-research-license | Comfy-Org/Qwen-Image-2.1 (other / qwen-research) | [repo](https://huggingface.co/BennyDaBall/Qwen-Image-2.1-NVFP4) |
 | neuphonic/neutts-nano-french-q8-gguf (voix-fr ; dépôt soumis à acceptation, HF_TOKEN) | other (NeuTTS Open License v1.0) | neuphonic/neutts-nano-french | [repo](https://huggingface.co/neuphonic/neutts-nano-french-q8-gguf) |
+| csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8 (stt ; poids de Moondream post-entraînés sur NVIDIA parakeet-tdt-0.6b-v3, export sherpa-onnx) | cc-by-4.0 | moondream/parakeet-ultra, nvidia/parakeet-tdt-0.6b-v3 | [repo](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-ultra-int8) |
+| kyutai/pocket-tts-without-voice-cloning (tts ; poids non gated, sans clonage de voix) | cc-by-4.0 | Kyutai | [repo](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning) |
 | neuphonic/neucodec (voix-fr) | apache-2.0 | aucun base_model déclaré | [repo](https://huggingface.co/neuphonic/neucodec) |
 | laion/larger_clap_general et MIT/ast-finetuned-audioset-10-10-0.4593 (earshot, studio-video, téléchargés au premier usage) | apache-2.0 / bsd-3-clause | — | [CLAP](https://huggingface.co/laion/larger_clap_general) · [AST](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593) |
 | ggml-org/bge-m3-Q8_0-GGUF | mit / null | BAAI/bge-m3 (mit / null) | [repo](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF) |
@@ -246,6 +250,13 @@ Application à la stack :
 - Conséquence : à vérifier pour l'intégrateur ET pour chaque client qui fait tourner la voix (chiffre d'affaires annuel < 5 M$). Au-delà : la voix off du studio se replie sur Kokoro (Apache-2.0, `hyperframes tts --voice ff_siwis`), à indiquer au client.
 - Le dépôt Hugging Face est soumis à acceptation : le client (ou l'intégrateur) accepte la licence avec son compte et renseigne `HUGGING_FACE_TOKEN` dans `.env`. Les sorties sont tatouées (watermark Perth) par la bibliothèque.
 - Musique Openverse : licences CC0 ou CC BY par défaut. CC BY impose de **créditer l'auteur** là où la vidéo est publiée : le studio écrit le crédit dans `assets/CREDITS.md` et l'agent le rappelle dans son rapport de livraison.
+
+### Q9 Transcription (stt) et voix (tts)
+
+- **Attribution obligatoire (CC BY 4.0)** : Parakeet — « NVIDIA parakeet-tdt-0.6b-v3 » (NVIDIA) post-entraîné en « Parakeet Ultra » (Moondream), export sherpa-onnx de csukuangfj ; Pocket TTS — « Pocket TTS » (Kyutai). À citer dans toute documentation ou page « à propos » livrée aux clients.
+- Usage commercial autorisé pour les deux. Pocket TTS : usages interdits par Kyutai = usurpation de voix ou clonage sans consentement, désinformation, contenus illicites. Cette stack n'utilise que les poids **sans clonage** et n'accepte que les voix du catalogue : aucun clonage possible par l'API.
+- Les voix du catalogue Kyutai (estelle, etc.) ont chacune leur propre licence : https://huggingface.co/kyutai/tts-voices (à relire avant de proposer une autre voix qu'estelle à un client).
+- Relevé le 2026-12-07.
 
 ## MiniMax H3 Image (`COMFYUI_H3_IMAGE=true`, actif par défaut : génération d'images de la stack)
 

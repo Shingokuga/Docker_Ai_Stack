@@ -307,3 +307,18 @@ La sauvegarde **n'est pas supprimée** dans ce cas : son chemin est affiché, el
 - `jq`, ou `python3` à défaut, pour lire les sorties JSON de Compose.
 
 Aucune valeur secrète n'est écrite, aucun privilège `sudo` n'est utilisé et aucun tag flottant n'est introduit.
+
+## ./stack cpu
+
+```bash
+./stack cpu                # machine detectee, budget et threads des services de voix ; complete les valeurs absentes
+./stack cpu 60             # CPU_POURCENT_VOIX=60 puis recalcule tout
+./stack cpu --recalculer   # recalcule avec le pourcentage actuel (apres un changement de machine)
+```
+
+Les services de voix (stt, tts, whisper, diarization) tournent sur le processeur. Leurs threads sont calcules pour
+la machine qui installe la stack : une part (`CPU_POURCENT_VOIX`, defaut 75 %) de ses threads logiques, bornee par
+ses coeurs physiques (Whisper) et sa RAM (stt : ~1,1 Go par processus, au plus un quart de la RAM). Valeurs ecrites
+dans `.env` : `STT_WORKERS`, `STT_THREADS`, `WHISPER_CPU_THREADS`, `TTS_INSTANCES`, `TTS_THREADS`, `DIAR_THREADS`.
+Lance par `install.sh` et `./stack upgrade` (valeurs absentes seulement). Prise en compte :
+`docker compose up -d stt tts whisper diarization`.

@@ -467,7 +467,8 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       HF_TOKEN: ${HUGGING_FACE_TOKEN:-}
-      DIAR_THREADS: ${DIAR_THREADS:-4}
+      # threads calcules pour la machine par ./stack cpu (scripts/cpu-voix.py) ; defaut prudent sinon
+      DIAR_THREADS: ${DIAR_THREADS:-2}
     expose:
       - "8010"
     volumes:
@@ -807,6 +808,10 @@ services:
       TZ: ${TZ:-Europe/Paris}
       # URL LAN par défaut; si WEBUI_URL_PUBLIC est défini dans .env (ex. tunnel Cloudflare), c'est lui qui prime.
       WEBUI_URL: ${WEBUI_URL_PUBLIC:-https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}}
+      # Marque affichee (barre laterale, onglet) : WEBUI_NAME dans .env. Vide = marque Open WebUI d'origine.
+      # Licence Open WebUI, clause 4 : remplacer la marque n'est permis que si l'installation a 50 utilisateurs
+      # ou moins sur 30 jours glissants (sinon licence entreprise). Laisser vide chez un client plus grand.
+      WEBUI_NAME: ${WEBUI_NAME:-Open WebUI}
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?WEBUI_SECRET_KEY manquant}
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/openwebui
       # Origines autorisees (CORS et websocket) : l'URL publique + l'URL LAN, jamais "*".
@@ -862,14 +867,21 @@ services:
       DOCLING_SERVER_URL: http://docling-serve:5001
       # Voix (whisper / kokoro ajoutés au lot A4: pas de depends_on dessus)
       AUDIO_STT_ENGINE: openai
-      AUDIO_STT_OPENAI_API_BASE_URL: http://whisper:8000/v1
+      # Transcription : le service stt (Parakeet, voir son bloc) ; STT_URL=http://whisper:8000/v1 dans .env pour
+      # revenir a Whisper seul.
+      AUDIO_STT_OPENAI_API_BASE_URL: ${STT_URL:-http://stt:8000/v1}
       AUDIO_STT_OPENAI_API_KEY: none
       AUDIO_STT_MODEL: whisper-1
+      # Langue imposee a la transcription : sans elle, Whisper la devine a chaque vocal (5 s de plus sur 30 s).
+      # Vide dans .env = detection automatique (equipe multilingue).
+      WHISPER_LANGUAGE: ${WHISPER_LANGUAGE-fr}
       AUDIO_TTS_ENGINE: openai
-      AUDIO_TTS_OPENAI_API_BASE_URL: http://kokoro:8880/v1
+      # Voix : le service tts (Pocket TTS). Retour a Kokoro dans .env : TTS_URL=http://kokoro:8880/v1,
+      # TTS_MODEL=kokoro, TTS_VOICE=ff_siwis (puis ./stack agents : Open WebUI garde ces reglages en base).
+      AUDIO_TTS_OPENAI_API_BASE_URL: ${TTS_URL:-http://tts:8000/v1}
       AUDIO_TTS_OPENAI_API_KEY: none
-      AUDIO_TTS_MODEL: kokoro
-      AUDIO_TTS_VOICE: ${KOKORO_VOICE_DEFAULT:-ff_siwis}
+      AUDIO_TTS_MODEL: ${TTS_MODEL:-pocket-tts}
+      AUDIO_TTS_VOICE: ${TTS_VOICE:-estelle}
       # Recherche web via SearXNG
       ENABLE_WEB_SEARCH: "true"
       WEB_SEARCH_ENGINE: searxng
@@ -883,6 +895,12 @@ services:
       - ./openwebui-ui/loader.js:/app/build/static/loader.js:ro
       - ./openwebui-ui/aide.html:/app/build/static/aide.html:ro
       - ./openwebui-ui/mes-images.html:/app/build/static/mes-images.html:ro
+      # Theme sombre a lignes vertes (charge par Open WebUI sur chaque page)
+      - ./openwebui-ui/custom.css:/app/build/static/custom.css:ro
+      # Marque, icones et guide.json (scripts/guide-interface.py) : dossier monte DANS le dossier static servi
+      # (STATIC_DIR), pas a la source : un fichier regenere est servi aussitot, sans redemarrage. Open WebUI ne
+      # vide au demarrage que les fichiers du haut de ce dossier, jamais un sous-dossier.
+      - ./openwebui-ui/marque:/app/backend/open_webui/static/marque:ro
     healthcheck:
       # curl présent dans l'image (HEALTHCHECK upstream identique)
       test: ["CMD", "curl", "--silent", "--fail", "http://localhost:8080/health"]
@@ -1209,6 +1227,8 @@ services:
       TZ: ${TZ:-Europe/Paris}
       STUDIO_VIDEO_CLE: ${STUDIO_VIDEO_CLE:?STUDIO_VIDEO_CLE manquant (./stack upgrade le genere)}
       VOIX_URL: http://voix-fr:8000
+      # Voix de secours si voix-fr est absent (ARM, profil retire, pas de token HF) : service tts (Pocket TTS, estelle)
+      VOIX_SECOURS_URL: http://tts:8000
     volumes:
       - ${DATA_DIR:-./data}/studio-video/projets:/projets
       - ${DATA_DIR:-./data}/studio-video/cache:/cache
@@ -1260,8 +1280,14 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       WHISPER_MODEL: ${WHISPER_MODEL:?WHISPER_MODEL manquant}
-      # Décharge le modèle de la VRAM après 300 s d'inactivité (partage de la carte avec le LLM)
-      WHISPER__TTL: "300"
+      # Image CPU : le modele vit en RAM (~1,6 Go), pas en VRAM. -1 = jamais decharge : sinon le premier vocal
+      # apres 5 min d'inactivite payait ~6 s de rechargement. WHISPER_TTL=300 dans .env si la RAM est comptee.
+      WHISPER__TTL: ${WHISPER_TTL:--1}
+      # Image CPU (le GPU est pris par le LLM). WHISPER_CPU_THREADS : calcule pour la machine par ./stack cpu
+      # (au plus ses coeurs physiques : au-dela CTranslate2 ralentit) ; defaut prudent sinon. int8 = plus rapide sur
+      # processeur pour une qualite equivalente.
+      WHISPER__CPU_THREADS: ${WHISPER_CPU_THREADS:-4}
+      WHISPER__COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
       ENABLE_UI: "false"
     # speaches 0.8.x n'auto-télécharge pas: le modèle doit être installé via POST /v1/models/<id>.
     # Ce wrapper (1) fait pointer l'alias OpenAI "whisper-1" (utilisé par Open WebUI) sur $WHISPER_MODEL,
@@ -1298,6 +1324,76 @@ services:
     logging: *default-logging
     #   mem_limit: 8g
     #   cpus: 4.0
+
+  # MARK: stt
+  # ---------------- STT (transcription rapide : Parakeet Ultra + reprise Whisper + correction du jargon) ----------------
+  # Image construite localement (stt/Dockerfile). Un vocal de 31 s : ~3 s (Whisper seul : ~16 s). Les passages
+  # douteux repartent vers le service whisper ci-dessus (il reste donc necessaire) ; si un glossaire est rempli
+  # (data/stt/glossaire.txt), le LLM local corrige les termes metier mal transcrits. Conception : docs/PIPELINE-STT.md.
+  # STT_WORKERS x STT_THREADS = processus Parakeet en parallele x threads de chacun : plusieurs vocaux, ou une
+  # longue reunion decoupee en morceaux de 15 s, se partagent la file. Calcules pour la machine par ./stack cpu
+  # (part CPU_POURCENT_VOIX de ses threads, RAM comprise : ~1,1 Go par processus) ; defauts prudents sinon.
+  stt:
+    build:
+      context: ./stt
+    image: ustack-stt:1
+    restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : STT_MEM_LIMIT=6g, STT_CPUS=4
+    mem_limit: ${STT_MEM_LIMIT:-0}
+    cpus: ${STT_CPUS:-0}
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      STT_WORKERS: ${STT_WORKERS:-2}
+      STT_THREADS: ${STT_THREADS:-4}
+      STT_WHISPER_URL: http://whisper:8000/v1
+      STT_LLM_URL: http://litellm:4000/v1
+      STT_LLM_KEY: ${LITELLM_INSTANCE_KEY:-${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY manquant}}
+      STT_LLM_MODEL: ${STT_LLM_MODEL:-chat}
+    expose:
+      - "8000"
+    volumes:
+      - ${DATA_DIR:-./data}/stt:/cache
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 120s
+    networks: [ai_net, partage_net]
+    logging: *default-logging
+
+  # MARK: tts
+  # ---------------- TTS (voix francaise : Pocket TTS de Kyutai, CPU, poids non gated, sans clonage de voix) ----------------
+  # Image construite localement (tts/Dockerfile). Premiere parole en ~0,2 s, 2x temps reel par synthese ; les chiffres,
+  # prix, heures et dates sont ecrits en lettres avant lecture (tts/normaliser.py). API OpenAI /v1/audio/speech
+  # (wav, mp3, pcm en flux). Poids CC BY 4.0 (attribution : docs/LICENCES.md). Kokoro reste disponible (TTS_URL).
+  # TTS_INSTANCES = syntheses simultanees (une copie du modele chacune, ~0,5 Go), TTS_THREADS = threads de calcul :
+  # calcules pour la machine par ./stack cpu ; defauts prudents sinon.
+  tts:
+    build:
+      context: ./tts
+    image: ustack-tts:1
+    restart: unless-stopped
+    # Limites adaptables par client dans .env (0 = illimite) : TTS_MEM_LIMIT=4g, TTS_CPUS=4
+    mem_limit: ${TTS_MEM_LIMIT:-0}
+    cpus: ${TTS_CPUS:-0}
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      TTS_INSTANCES: ${TTS_INSTANCES:-1}
+      TTS_THREADS: ${TTS_THREADS:-2}
+      TTS_VOIX_DEFAUT: ${TTS_VOIX_DEFAUT:-estelle}
+    expose:
+      - "8000"
+    volumes:
+      - ${DATA_DIR:-./data}/tts:/cache
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 15
+      start_period: 120s
+    networks: [ai_net, partage_net]
+    logging: *default-logging
 
 
 # MARK: - Observabilité (Langfuse, ClickHouse, S3)

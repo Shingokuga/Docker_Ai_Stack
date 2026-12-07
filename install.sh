@@ -884,6 +884,10 @@ create_data_dirs() {
     $run_as mkdir -p "$DATA_DIR/caddy"
     $run_as mkdir -p "$DATA_DIR/whisper"
     $run_as chown -R 1000:1000 "$DATA_DIR/whisper"
+    $run_as mkdir -p "$DATA_DIR/stt"
+    $run_as chown -R 1000:1000 "$DATA_DIR/stt"
+    $run_as mkdir -p "$DATA_DIR/tts"
+    $run_as chown -R 1000:1000 "$DATA_DIR/tts"
     $run_as mkdir -p "$DATA_DIR/clickhouse/data"
     $run_as chown -R 101:101 "$DATA_DIR/clickhouse/data"
     $run_as mkdir -p "$DATA_DIR/clickhouse/logs"
@@ -1012,11 +1016,11 @@ start_stack() {
 
         # diarization est construit localement (pas d image distante) : il sort de la liste du pull
         local pull_list
-        pull_list=$(echo "$service_list" | tr ' ' '\n' | /usr/bin/grep -vE '^(diarization|studio-video|voix-fr)$' | xargs)
+        pull_list=$(echo "$service_list" | tr ' ' '\n' | /usr/bin/grep -vE '^(diarization|stt|tts|studio-video|voix-fr)$' | xargs)
         info "Pull des images pour les services sans GPU..."
         ./stack pull $pull_list
-        info "Construction de l'image de diarisation (pyannote) : environ 10 min la premiere fois (telechargement de PyTorch CPU ~200 Mo). Les suivantes sont en cache."
-        compose build diarization
+        info "Construction des images de voix (diarisation, transcription, synthese) : environ 10 min la premiere fois (PyTorch CPU). Les suivantes sont en cache."
+        compose build diarization stt tts
     info "Construction du studio video et de la voix francaise : environ 15 min la premiere fois (navigateur, PyTorch CPU)."
     compose build studio-video
     if [[ ",$(get_env COMPOSE_PROFILES)," == *,voix-fr,* ]]; then compose build voix-fr; fi
@@ -1033,8 +1037,8 @@ start_stack() {
         exit 1
     fi
     ok "Images téléchargées"
-    info "Construction de l'image de diarisation (pyannote) : environ 10 min la premiere fois (telechargement de PyTorch CPU ~200 Mo). Les suivantes sont en cache."
-    compose build diarization
+    info "Construction des images de voix (diarisation, transcription, synthese) : environ 10 min la premiere fois (PyTorch CPU). Les suivantes sont en cache."
+    compose build diarization stt tts
     info "Construction du studio video et de la voix francaise : environ 15 min la premiere fois (navigateur, PyTorch CPU)."
     compose build studio-video
     if [[ ",$(get_env COMPOSE_PROFILES)," == *,voix-fr,* ]]; then compose build voix-fr; fi
@@ -1264,6 +1268,17 @@ final_summary() {
 # -------------------------------------------------------
 # Main
 # -------------------------------------------------------
+# Threads des services de voix (transcription, synthese, diarisation) calcules pour CETTE machine : une part
+# (CPU_POURCENT_VOIX, defaut 75 %) de ses threads, bornee par ses coeurs physiques et sa RAM. Valeurs absentes
+# seulement : une valeur deja dans .env (ou passee en surcharge) est gardee. Detail et recalcul : ./stack cpu
+adapt_voice_threads() {
+    if python3 scripts/cpu-voix.py; then
+        ok "Threads des services de voix adaptes a la machine"
+    else
+        warn "Calcul des threads de voix impossible : valeurs prudentes de docker-compose.yml (./stack cpu pour recommencer)"
+    fi
+}
+
 main() {
     parse_args "$@"
     set -Eeuo pipefail
@@ -1281,6 +1296,7 @@ main() {
     ask_config
     create_env
     apply_env_overrides
+    adapt_voice_threads
     ask_hf_token
     choose_ports
     setup_local_hosts

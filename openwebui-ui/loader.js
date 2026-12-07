@@ -564,18 +564,25 @@
 			menu.appendChild(t);
 		}
 		function remplir() {
+			// Seulement ce qui sert au client. Liens n8n et Portainer : guide.json (scripts/guide-interface.py),
+			// calcules depuis .env (adresses LAN, jamais devinees depuis l'adresse publique du chat).
 			menu.innerHTML = '';
 			ajouter('Guide d\u2019utilisation', '/static/aide.html');
 			ajouter('Mes images', '/static/mes-images.html');
+			var tuto = document.createElement('a');
+			tuto.href = '#'; tuto.textContent = 'Revoir le tutoriel';
+			tuto.addEventListener('click', function (e) {
+				e.preventDefault(); menu.style.display = 'none';
+				if (window.__ustackTuto) window.__ustackTuto(true);
+			});
+			menu.appendChild(tuto);
 			if (estAdmin) {
+				var l = (window.__ustackGuideData && window.__ustackGuideData.liens) || {};
 				titre('Administration');
-				ajouter('Automatisations (n8n)', lienService('automatisation'));
-				ajouter('Suivi des appels (Langfuse)', lienService('suivi-ia'));
-				ajouter('Conteneurs (Portainer)', lienService('admin'));
-				ajouter('Passerelle des mod\u00e8les (LiteLLM)', lienService('api') && lienService('api') + '/ui');
-				ajouter('Images (ComfyUI)', lienService('images'));
-				ajouter('Stockage (S3)', lienService('stockage'));
-				ajouter('Fonctions et outils', '/admin/functions');
+				ajouter('Automatisations (n8n)', l.n8n);
+				ajouter('Fonctions', '/admin/functions');
+				ajouter('Outils', '/workspace/tools');
+				ajouter('Conteneurs (Portainer)', l.portainer);
 			}
 		}
 		btn.addEventListener('click', function (e) {
@@ -592,4 +599,489 @@
 	installer();
 	chargerModeles();
 	setTimeout(chargerModeles, 4000); // apres la connexion, le jeton n'existe parfois pas encore au chargement
+})();
+
+// Marque et theme. Le nom vient de WEBUI_NAME (.env) : Open WebUI le renvoie sous la forme « Nom (Open WebUI) »
+// dans /api/config. S'il vaut « Open WebUI » (variable vide), rien n'est change. Sinon : nom seul dans la barre
+// laterale et l'onglet, icone /static/marque/icone.png a la place du logo Open WebUI. Licence Open WebUI,
+// clause 4 : permis seulement pour une installation de 50 utilisateurs ou moins sur 30 jours glissants.
+(function () {
+	'use strict';
+	if (window.__ustackMarque) return;
+	window.__ustackMarque = true;
+
+	// Mode sombre par defaut, une seule fois : l'utilisateur peut ensuite revenir au clair dans ses reglages.
+	try {
+		if (!localStorage.ustackThemeInit) {
+			localStorage.ustackThemeInit = '1';
+			if (!localStorage.theme || localStorage.theme === 'system') {
+				localStorage.theme = 'dark';
+				document.documentElement.classList.add('dark');
+				document.documentElement.classList.remove('light');
+			}
+		}
+	} catch (e) { /* rien */ }
+
+	var SUFFIXE = ' (Open WebUI)';
+	var ICONE = '/static/marque/icone.png';
+	var nom = null;
+
+	function propre(t) {
+		return (t && nom && t.indexOf(SUFFIXE) !== -1) ? t.split(nom + SUFFIXE).join(nom) : t;
+	}
+
+	function appliquer() {
+		if (!nom) return;
+		var el = document.getElementById('sidebar-webui-name');
+		if (el && el.textContent.indexOf(SUFFIXE) !== -1) el.textContent = propre(el.textContent);
+		if (document.title.indexOf(SUFFIXE) !== -1) document.title = propre(document.title);
+		// Page de connexion (« Sign in to Nom (Open WebUI) ») : parcours du texte, sur cette page seulement
+		// (dans les conversations, ce parcours a chaque mot recu serait trop couteux).
+		if (location.pathname.indexOf('/auth') === 0 && document.body) {
+			var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false), t;
+			while ((t = w.nextNode())) if (t.nodeValue.indexOf(SUFFIXE) !== -1) t.nodeValue = propre(t.nodeValue);
+		}
+		var imgs = document.querySelectorAll('img[src$="/static/favicon.png"], img[src$="/static/splash.png"], img[src$="/static/splash-dark.png"]');
+		for (var i = 0; i < imgs.length; i++) {
+			imgs[i].removeAttribute('crossorigin');
+			imgs[i].src = ICONE;
+			imgs[i].classList.add('ustack-marque');
+		}
+		var liens = document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]');
+		for (var j = 0; j < liens.length; j++) {
+			if (liens[j].getAttribute('href') !== ICONE) {
+				liens[j].setAttribute('href', ICONE);
+				liens[j].setAttribute('type', 'image/png');
+			}
+		}
+	}
+
+	var attente = null;
+	function planifier() {
+		if (attente) return;
+		attente = setTimeout(function () { attente = null; appliquer(); }, 50);
+	}
+
+	fetch('/api/config', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+		var n = c && c.name;
+		if (!n || n === 'Open WebUI' || n.indexOf(SUFFIXE) === -1) return; // pas de marque : interface d'origine
+		nom = n.slice(0, n.length - SUFFIXE.length);
+		appliquer();
+		new MutationObserver(planifier).observe(document.documentElement,
+			{ childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src'] });
+	}).catch(function () { /* rien */ });
+})();
+
+// Page d'accueil et tutoriel. Donnees : /static/marque/guide.json (scripts/guide-interface.py : agents, modeles de
+// demande, skills metier avec titre francais, liens d'administration). Sur la page d'accueil (chemin « / »), sous la
+// zone de saisie : une ligne d'astuces (/ $ # @) et deux tuiles deroulantes, « Modeles de demande » et « Skills ».
+// Un clic sur un element tape sa commande (/devis, $seo) et choisit l'entree EXACTE dans la liste d'Open WebUI :
+// son formulaire habituel s'ouvre. Les modeles restent aussi dans « / ». Tutoriel : bulles a la premiere visite
+// (localStorage ustackTutoVu), relancable depuis le menu « ? » et le guide ; il finit sur le guide.
+(function () {
+	'use strict';
+	if (window.__ustackAccueil) return;
+	window.__ustackAccueil = true;
+
+	var guide = null, skillsLisibles = null;
+	function jeton() { try { return localStorage.token || ''; } catch (e) { return ''; } }
+	function el(tag, cls, texte) {
+		var e = document.createElement(tag);
+		if (cls) e.className = cls;
+		if (texte != null) e.textContent = texte;
+		return e;
+	}
+
+	fetch('/static/marque/guide.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+		.then(function (g) { guide = g; window.__ustackGuideData = g; planifier(); }).catch(function () { /* rien */ });
+	function chargerSkills() {
+		if (skillsLisibles || !jeton()) return;
+		skillsLisibles = {};
+		fetch('/api/v1/skills/', { headers: { Authorization: 'Bearer ' + jeton() } })
+			.then(function (r) { return r.ok ? r.json() : []; })
+			.then(function (l) { (l || []).forEach(function (s) { skillsLisibles[s.id] = true; }); var b = document.getElementById('ustack-tuiles'); if (b) b.remove(); planifier(); })
+			.catch(function () { skillsLisibles = null; });
+	}
+
+	// Tape « /devis » ou « $seo » dans la zone de saisie, puis clique l'entree exacte de la liste d'Open WebUI.
+	function commande(texte) {
+		var saisie = document.getElementById('chat-input');
+		if (!saisie) return;
+		saisie.focus();
+		// curseur a la fin : la liste d'Open WebUI ne s'ouvre que pour le mot sous le curseur
+		var sel = window.getSelection(), fin = document.createRange();
+		fin.selectNodeContents(saisie); fin.collapse(false); sel.removeAllRanges(); sel.addRange(fin);
+		if ((saisie.textContent || '').trim()) document.execCommand('insertText', false, ' ');
+		document.execCommand('insertText', false, texte);
+		var nom = texte.slice(1), essais = 0;
+		(function chercher() {
+			var b = [].filter.call(document.querySelectorAll('button'), function (x) {
+				var t = (x.textContent || '').trim();
+				return !x.closest('#ustack-tuiles') && (t === nom || t.indexOf(nom + ' ') === 0 || t.indexOf(nom + '\n') === 0);
+			})[0];
+			if (b) { b.click(); return; }
+			if (++essais < 15) setTimeout(chercher, 100);
+		})();
+	}
+
+	function tuile(id, titre, compte, remplir) {
+		var t = el('div', 'ustack-tuile');
+		t.id = id;
+		var tete = el('button', 'ustack-tuile-tete');
+		tete.type = 'button';
+		tete.setAttribute('aria-expanded', 'false');
+		tete.appendChild(el('span', '', titre));
+		tete.appendChild(el('span', 'ustack-tuile-compte', String(compte)));
+		tete.appendChild(el('span', 'ustack-tuile-fleche', '▾'));
+		var corps = el('div', 'ustack-tuile-corps');
+		corps.hidden = true;
+		tete.addEventListener('click', function () {
+			var ouvrir = corps.hidden;
+			var toutes = document.querySelectorAll('#ustack-tuiles .ustack-tuile');
+			for (var i = 0; i < toutes.length; i++) { toutes[i].querySelector('.ustack-tuile-corps').hidden = true; toutes[i].classList.remove('ouverte'); toutes[i].querySelector('.ustack-tuile-tete').setAttribute('aria-expanded', 'false'); }
+			if (ouvrir) {
+				if (!corps.firstChild) remplir(corps);
+				corps.hidden = false; t.classList.add('ouverte'); tete.setAttribute('aria-expanded', 'true');
+			}
+		});
+		t.appendChild(tete);
+		t.appendChild(corps);
+		return t;
+	}
+	function groupes(corps, elements, cle, libelle, cmd, aide) {
+		var ordre = [], par = {};
+		elements.forEach(function (x) { var g = x[cle]; if (!par[g]) { par[g] = []; ordre.push(g); } par[g].push(x); });
+		ordre.forEach(function (g) {
+			var bloc = el('div', 'ustack-groupe');
+			bloc.appendChild(el('div', 'ustack-groupe-titre', g));
+			var puces = el('div', 'ustack-puces');
+			par[g].forEach(function (x) {
+				var b = el('button', 'ustack-puce', libelle(x));
+				b.type = 'button';
+				b.title = aide(x);
+				b.addEventListener('click', function () { commande(cmd(x)); });
+				puces.appendChild(b);
+			});
+			bloc.appendChild(puces);
+			corps.appendChild(bloc);
+		});
+	}
+
+	function accueil() {
+		var existe = document.getElementById('ustack-tuiles');
+		if (location.pathname !== '/') { if (existe) existe.remove(); return; }
+		var saisie = document.getElementById('chat-input');
+		var form = saisie && saisie.closest('form');
+		if (!form || !guide) return;
+		if (existe && existe.previousElementSibling === form) return;
+		if (existe) existe.remove();
+		chargerSkills();
+		var boite = el('div', '');
+		boite.id = 'ustack-tuiles';
+		var astuces = el('div', 'ustack-astuces');
+		astuces.innerHTML = 'Astuces : <kbd>/</kbd> modèles de demande · <kbd>$</kbd> skills · <kbd>#</kbd> dossiers, connaissances et fichiers · <kbd>@</kbd> agents';
+		boite.appendChild(astuces);
+		var rangee = el('div', 'ustack-tuiles-rangee');
+		var prompts = guide.prompts || [];
+		if (prompts.length) {
+			rangee.appendChild(tuile('ustack-tuile-prompts', 'Modèles de demande', prompts.length, function (c) {
+				groupes(c, prompts, 'theme', function (p) { return p.nom; }, function (p) { return '/' + p.commande; },
+					function (p) { return '/' + p.commande + ' : ouvre le formulaire'; });
+			}));
+		}
+		var skills = (guide.skills || []).filter(function (s) { return !skillsLisibles || !Object.keys(skillsLisibles).length || skillsLisibles[s.id]; });
+		if (skills.length) {
+			rangee.appendChild(tuile('ustack-tuile-skills', 'Skills', skills.length, function (c) {
+				groupes(c, skills, 'agent', function (s) { return s.titre; }, function (s) { return '$' + s.id; },
+					function (s) { return 'Applique ce savoir-faire à votre message ($' + s.id + ')'; });
+			}));
+		}
+		boite.appendChild(rangee);
+		form.parentNode.insertBefore(boite, form.nextSibling);
+		if (window.__ustackTuto) window.__ustackTuto(false);
+	}
+
+	// Tutoriel en bulles
+	var ETAPES = [
+		{ cible: function () { var s = document.getElementById('chat-input'); return s && s.closest('form'); },
+		  titre: 'Bienvenue !', texte: 'Écrivez ici ce que vous voulez, comme à un collègue : une question, un texte à rédiger, un document à analyser (glissez-le dans la fenêtre).' },
+		{ cible: function () { return document.getElementById('ustack-boutons'); },
+		  titre: 'Les boutons', texte: 'Ils imposent un outil pour un message : créer une image, livrer un Word ou un PDF, chercher sur internet… Ils s’éteignent après l’envoi.' },
+		{ cible: function () { return document.querySelector('#ustack-tuiles .ustack-tuiles-rangee'); },
+		  titre: 'Partez d’un modèle', texte: 'Ouvrez « Modèles de demande » : devis, compte rendu, relance… Un formulaire prépare le texte pour vous. Les « Skills » ajoutent un savoir-faire précis.' },
+		{ cible: function () { return document.getElementById('ustack-aide-btn'); },
+		  titre: 'Le menu « ? »', texte: 'Le guide, vos images, et ce tutoriel si vous voulez le revoir.' },
+		{ cible: null, titre: 'Pour aller plus loin', texte: 'Le guide présente chaque agent, ce qu’il sait faire et les raccourcis.', fin: true }
+	];
+	var tutoEnCours = false;
+	window.__ustackTuto = function (forcer) {
+		if (tutoEnCours || location.pathname !== '/') return;
+		try { if (!forcer && localStorage.ustackTutoVu) return; } catch (e) { return; }
+		if (!document.getElementById('ustack-tuiles') || !jeton()) return;
+		tutoEnCours = true;
+		var i = 0, voile = el('div', ''), bulle = el('div', ''), lueur = null;
+		voile.id = 'ustack-tuto-voile'; bulle.id = 'ustack-tuto';
+		document.body.appendChild(voile); document.body.appendChild(bulle);
+		function finir() {
+			try { localStorage.ustackTutoVu = '1'; } catch (e) { /* rien */ }
+			if (lueur) lueur.classList.remove('ustack-tuto-cible');
+			voile.remove(); bulle.remove(); tutoEnCours = false;
+			window.removeEventListener('resize', placer);
+		}
+		function placer() {
+			var e = ETAPES[i], c = e.cible && e.cible();
+			if (lueur) lueur.classList.remove('ustack-tuto-cible');
+			lueur = c || null;
+			if (!c) { bulle.style.left = '50%'; bulle.style.top = '50%'; bulle.style.transform = 'translate(-50%,-50%)'; return; }
+			c.classList.add('ustack-tuto-cible');
+			c.scrollIntoView({ block: 'nearest' });
+			var r = c.getBoundingClientRect(), h = bulle.offsetHeight, w = bulle.offsetWidth;
+			var haut = r.top - h - 14 > 8 ? r.top - h - 14 : Math.min(window.innerHeight - h - 8, r.bottom + 14);
+			var gauche = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+			bulle.style.transform = ''; bulle.style.left = gauche + 'px'; bulle.style.top = haut + 'px';
+		}
+		function montrer() {
+			while (i < ETAPES.length && ETAPES[i].cible && !ETAPES[i].cible()) i++; // etape absente : on passe
+			if (i >= ETAPES.length) { finir(); return; }
+			var e = ETAPES[i];
+			bulle.innerHTML = '';
+			bulle.appendChild(el('div', 'ustack-tuto-etape', (i + 1) + ' / ' + ETAPES.length));
+			bulle.appendChild(el('div', 'ustack-tuto-titre', e.titre));
+			bulle.appendChild(el('p', '', e.texte));
+			var actions = el('div', 'ustack-tuto-actions');
+			var passer = el('button', 'ustack-tuto-passer', e.fin ? 'Fermer' : 'Passer');
+			passer.type = 'button'; passer.addEventListener('click', finir);
+			var suivant = el('button', 'ustack-tuto-suivant', e.fin ? 'Ouvrir le guide' : 'Suivant');
+			suivant.type = 'button';
+			suivant.addEventListener('click', function () {
+				if (e.fin) { finir(); window.open('/static/aide.html', '_blank', 'noopener'); return; }
+				i++; montrer();
+			});
+			actions.appendChild(passer); actions.appendChild(suivant);
+			bulle.appendChild(actions);
+			placer();
+			suivant.focus();
+		}
+		window.addEventListener('resize', placer);
+		voile.addEventListener('click', finir);
+		document.addEventListener('keydown', function echap(ev) { if (ev.key === 'Escape' && tutoEnCours) { finir(); document.removeEventListener('keydown', echap); } });
+		setTimeout(montrer, 600);
+	};
+
+	var attente = null;
+	function planifier() {
+		if (attente) return;
+		attente = setTimeout(function () { attente = null; try { accueil(); } catch (e) { /* rien */ } }, 150);
+	}
+	new MutationObserver(planifier).observe(document.documentElement, { childList: true, subtree: true });
+	planifier();
+})();
+
+// Listes des raccourcis de la zone de saisie : une liste = un usage, sans doublons. Open WebUI 0.13 montre
+// / = commandes + modeles de demande + skills, # = dossiers + connaissances + fichiers, @ = les memes + modeles.
+// On garde : / modeles de demande, $ skills, # dossiers + connaissances + fichiers (sans les fichiers internes
+// des skills), @ agents. Les autres sections sont masquees (classe ustack-masque) ; si la recherche ne trouve
+// plus rien de visible, la liste d'origine revient en entier. La selection clavier (data-selected) est decalee
+// sur la premiere entree visible, sinon Entree choisirait une entree cachee.
+(function () {
+	'use strict';
+	if (window.__ustackListes) return;
+	window.__ustackListes = true;
+
+	var SECTIONS = {
+		folders: 'dossiers', dossiers: 'dossiers', knowledge: 'connaissances', connaissances: 'connaissances',
+		files: 'fichiers', fichiers: 'fichiers', models: 'modeles', 'modèles': 'modeles', prompts: 'prompts',
+		skills: 'skills', commands: 'commandes', commandes: 'commandes'
+	};
+	var GARDER = {
+		'/': { prompts: 1 },
+		'$': { skills: 1 },
+		'#': { dossiers: 1, connaissances: 1, fichiers: 1 },
+		'@': { modeles: 1 }
+	};
+	var INTERNE = /--(SKILL|LICENSE|SOURCE|references)\b|--SKILL\.md$/i; // documents des skills et des bases
+
+	function declencheur() {
+		var saisie = document.getElementById('chat-input'), s = window.getSelection();
+		if (!saisie || !s || !s.rangeCount || !saisie.contains(s.anchorNode)) return null;
+		var n = s.anchorNode;
+		var t = (n.nodeType === 3 ? n.nodeValue : n.textContent || '').slice(0, n.nodeType === 3 ? s.anchorOffset : undefined);
+		var m = t.match(/(?:^|\s)([\/$#@])[^\s]*$/);
+		return m ? m[1] : null;
+	}
+
+	function listes() {
+		return [].filter.call(document.querySelectorAll('div.overflow-y-auto'), function (d) {
+			return d.offsetParent && d.querySelector(':scope > div.app-muted') && d.querySelector('button');
+		});
+	}
+
+	var ajuste = false;
+	function filtrer() {
+		var c = declencheur(), garder = c && GARDER[c];
+		listes().forEach(function (liste) {
+			var section = null, visibles = 0, enfants = liste.children, i, e, cle;
+			for (i = 0; i < enfants.length; i++) {
+				e = enfants[i];
+				if (e.matches('div.app-muted') && !e.querySelector('button')) {
+					cle = SECTIONS[(e.textContent || '').trim().toLowerCase()] || null;
+					section = cle;
+					e.classList.toggle('ustack-masque', !!(garder && !garder[cle]));
+					continue;
+				}
+				var cacher = !!(garder && (!garder[section] || (section === 'fichiers' && INTERNE.test(e.textContent || ''))));
+				e.classList.toggle('ustack-masque', cacher);
+				if (!cacher) visibles++;
+			}
+			if (garder && !visibles) { // rien a montrer : on rend la liste d'origine plutot qu'une liste vide
+				for (i = 0; i < enfants.length; i++) enfants[i].classList.remove('ustack-masque');
+				return;
+			}
+			if (ajuste) return;
+			var sel = liste.querySelector('[data-selected="true"]');
+			if (sel && sel.closest('.ustack-masque')) {
+				ajuste = true;
+				var saisie = document.getElementById('chat-input'), n = 0;
+				// une fleche a la fois : Open WebUI met data-selected a jour au rendu suivant, pas tout de suite
+				(function descendre() {
+					saisie.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, which: 40, bubbles: true, cancelable: true }));
+					setTimeout(function () {
+						var s2 = liste.isConnected && liste.querySelector('[data-selected="true"]');
+						if (s2 && s2.closest('.ustack-masque') && ++n < 120) { descendre(); return; }
+						ajuste = false;
+						if (s2) s2.scrollIntoView({ block: 'nearest' });
+					}, 16);
+				})();
+			}
+		});
+	}
+
+	var prevu = false;
+	new MutationObserver(function () {
+		if (prevu) return;
+		prevu = true;
+		requestAnimationFrame(function () { prevu = false; try { filtrer(); } catch (e) { /* rien */ } });
+	}).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-selected'] });
+})();
+
+// ---------------------------------------------------------------- bouton « Reformuler » (a cote du micro)
+// Remet au propre le texte de la zone de saisie (dictee a la voix : mots ecorches, repetitions, hesitations) avec
+// l'agent interne « reformulation » (openwebui-agents/reformulation, cache du selecteur). Rien n'est envoye dans la
+// conversation : le texte reformule remplace celui de la zone de saisie, et un second clic l'annule.
+(function () {
+	'use strict';
+	if (window.__ustackReformuler) return;
+	window.__ustackReformuler = true;
+	var MODELE = 'reformulation';
+	var ICONE = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="size-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z"/></svg>';
+	var ANNULER = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" class="size-5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>';
+	var AIDE = 'Reformuler : remettre au propre le texte dicté (mots mal compris, répétitions, phrases)';
+	var avant = null;        // texte d'origine, tant que l'annulation est possible
+	var occupe = false;
+	var rappel = null;
+
+	function saisie() { return document.getElementById('chat-input'); }
+	function jeton() { try { return localStorage.getItem('token') || ''; } catch (e) { return ''; } }
+	function lire() {
+		var s = saisie();
+		if (!s) return '';
+		var ps = s.querySelectorAll('p');
+		var t = ps.length ? [].map.call(ps, function (p) { return p.innerText.replace(/​/g, ''); }).join('\n') : s.innerText;
+		return t.replace(/\n{3,}/g, '\n\n').trim();
+	}
+	// ProseMirror : on selectionne tout puis on « colle » le texte (conserve les paragraphes, annulable avec Ctrl+Z).
+	function ecrire(texte) {
+		var s = saisie();
+		if (!s) return;
+		s.focus();
+		document.execCommand('selectAll', false, null);
+		// ProseMirror lit sa propre selection, synchronisee avec celle du navigateur un instant plus tard
+		setTimeout(function () {
+			var dt = new DataTransfer();
+			dt.setData('text/plain', texte);
+			s.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+		}, 60);
+	}
+	function bouton() { return document.getElementById('ustack-reformuler'); }
+	function peindre(etat, message) {
+		var b = bouton();
+		if (!b) return;
+		b.className = (b.getAttribute('data-base') || '') + ' ustack-reformuler' + (etat ? ' ustack-' + etat : '');
+		b.innerHTML = etat === 'annuler' ? ANNULER : ICONE;
+		b.title = message || (etat === 'annuler' ? 'Annuler la reformulation (revenir au texte dicté)' : AIDE);
+		b.setAttribute('aria-label', b.title);
+	}
+	function oublier() { avant = null; if (rappel) { clearTimeout(rappel); rappel = null; } if (!occupe) peindre(''); }
+	function signaler(etat, message) {
+		peindre(etat, message);
+		setTimeout(function () { if (!occupe && avant === null) peindre(''); }, 3500);
+	}
+	function appeler(texte, deuxieme) {
+		return fetch('/api/chat/completions', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + jeton() },
+			body: JSON.stringify({ model: MODELE, stream: false, messages: [{ role: 'user', content: '<texte>\n' + texte + '\n</texte>' }] })
+		}).then(function (r) {
+			if (r.status === 400 && !deuxieme) { // le modele n'est pas encore dans la liste de cette session : on la recharge
+				return fetch('/api/models', { headers: { 'Authorization': 'Bearer ' + jeton() } }).then(function () { return appeler(texte, true); });
+			}
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			return r.json();
+		});
+	}
+	function cliquer(e) {
+		e.preventDefault(); e.stopPropagation();
+		if (occupe) return;
+		if (avant !== null) { // annulation
+			var origine = avant;
+			avant = null;
+			ecrire(origine);
+			peindre('');
+			return;
+		}
+		var texte = lire();
+		if (!texte) { signaler('vide', 'Rien à reformuler : dictez ou écrivez d’abord un texte'); return; }
+		occupe = true;
+		peindre('attente', 'Reformulation en cours…');
+		appeler(texte, false).then(function (rep) {
+			var t = rep && rep.choices && rep.choices[0] && rep.choices[0].message && rep.choices[0].message.content;
+			t = (t || '').replace(/^\s*<texte>\s*/i, '').replace(/\s*<\/texte>\s*$/i, '').trim();
+			if (!t) throw new Error('réponse vide');
+			if (lire() !== texte) { occupe = false; peindre(''); return; } // l'utilisateur a modifié le texte entre-temps : on n'écrase rien
+			avant = texte;
+			ecrire(t);
+			occupe = false;
+			peindre('annuler');
+			rappel = setTimeout(oublier, 60000);
+		}).catch(function () {
+			occupe = false;
+			signaler('erreur', 'La reformulation a échoué, réessayez dans un instant');
+		});
+	}
+	function installer() {
+		var micro = document.getElementById('voice-input-button');
+		var ancre = micro || document.getElementById('send-message-button');
+		if (!ancre) return;
+		var existant = bouton();
+		var enveloppe = micro && micro.parentNode && micro.parentNode.children.length === 1 && micro.parentNode.id !== 'message-input-container' ? micro.parentNode : ancre;
+		if (existant && existant.parentNode === enveloppe.parentNode) return;
+		if (existant) existant.parentNode.removeChild(existant);
+		var b = document.createElement('button');
+		b.type = 'button';
+		b.id = 'ustack-reformuler';
+		b.setAttribute('data-base', micro ? micro.className : '');
+		b.addEventListener('click', cliquer);
+		enveloppe.parentNode.insertBefore(b, enveloppe);
+		peindre(avant !== null ? 'annuler' : '');
+	}
+	// Toute frappe de l'utilisateur apres une reformulation rend l'annulation sans objet (Ctrl+Z reste possible).
+	document.addEventListener('input', function (e) {
+		if (avant !== null && e.target && e.target.id === 'chat-input' && !occupe && e.isTrusted) oublier();
+	}, true);
+	var prevu = false;
+	new MutationObserver(function () {
+		if (prevu) return;
+		prevu = true;
+		setTimeout(function () { prevu = false; try { installer(); } catch (e) { /* rien */ } }, 150);
+	}).observe(document.documentElement, { childList: true, subtree: true });
 })();

@@ -1,8 +1,8 @@
 """
-title: Synthese vocale (Kokoro)
+title: Synthese vocale
 author: Stack Universelle AI
-version: 1.0.1
-description: Transforme un texte en voix avec Kokoro (local, GPU) et affiche un lecteur audio dans le chat.
+version: 2.0.0
+description: Transforme un texte en voix avec le service tts de la stack (Pocket TTS francais, local, CPU ; chiffres, dates et prix lus correctement) et affiche un lecteur audio dans le chat. Identifiant kokoro_voice garde pour les agents existants.
 requirements: httpx, pydantic
 """
 
@@ -15,9 +15,10 @@ from pydantic import BaseModel, Field
 
 class Tools:
     class Valves(BaseModel):
-        BASE_URL: str = Field(default="http://kokoro:8880", description="URL interne de Kokoro")
-        VOIX_PAR_DEFAUT: str = Field(default="ff_siwis", description="Voix utilisee si aucune n'est precisee")
-        MAX_CARACTERES: int = Field(default=2000, description="Longueur maximale du texte a lire")
+        BASE_URL: str = Field(default="http://tts:8000", description="URL interne du service de voix (tts ; http://kokoro:8880 = Kokoro)")
+        MODELE: str = Field(default="pocket-tts", description="Modele envoye au service (kokoro si BASE_URL pointe Kokoro)")
+        VOIX_PAR_DEFAUT: str = Field(default="estelle", description="Voix utilisee si aucune n'est precisee")
+        MAX_CARACTERES: int = Field(default=4000, description="Longueur maximale du texte a lire")
         TIMEOUT: float = Field(default=120.0, description="Delai maximal de synthese (secondes)")
 
     def __init__(self):
@@ -25,7 +26,8 @@ class Tools:
 
     async def lister_voix(self, __event_emitter__=None) -> str:
         """
-        Liste les voix disponibles pour la synthese vocale (francais, anglais, etc.).
+        Liste les voix disponibles pour la synthese vocale. La voix francaise native est « estelle » (par defaut) ;
+        les autres sont des timbres d'autres langues qui lisent le francais.
 
         :return: Les noms de voix, ou un message d'erreur.
         """
@@ -35,7 +37,7 @@ class Tools:
                 r.raise_for_status()
                 voix = r.json().get("voices", [])
         except (httpx.HTTPError, ValueError) as e:
-            return "Erreur Kokoro : " + str(e)
+            return "Erreur du service de voix : " + str(e)
         # Kokoro renvoie des dictionnaires ({"id": "af_alloy", ...}) ; d'anciennes versions, des chaines.
         noms = [v.get("id") or v.get("name") or "" if isinstance(v, dict) else str(v) for v in voix]
         return ", ".join(n for n in noms if n) or "Aucune voix."
@@ -60,14 +62,14 @@ class Tools:
             async with httpx.AsyncClient(timeout=self.valves.TIMEOUT) as c:
                 r = await c.post(
                     self.valves.BASE_URL.rstrip("/") + "/v1/audio/speech",
-                    json={"model": "kokoro", "input": texte, "voice": voix or self.valves.VOIX_PAR_DEFAUT, "response_format": "mp3"},
+                    json={"model": self.valves.MODELE, "input": texte, "voice": voix or self.valves.VOIX_PAR_DEFAUT, "response_format": "mp3"},
                 )
                 r.raise_for_status()
                 audio = r.content
         except httpx.HTTPError as e:
             if __event_emitter__:
                 await __event_emitter__({"type": "status", "data": {"description": "Echec", "done": True}})
-            return "Erreur Kokoro : " + str(e) + ". Verifie le nom de la voix et que le service kokoro est demarre."
+            return "Erreur du service de voix : " + str(e) + ". Verifie que le service tts est demarre (./stack ps tts)."
         if __event_emitter__:
             await __event_emitter__({"type": "status", "data": {"description": "Audio pret", "done": True}})
         b64 = base64.b64encode(audio).decode()

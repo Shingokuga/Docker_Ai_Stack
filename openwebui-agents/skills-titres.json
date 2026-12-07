@@ -1,0 +1,31 @@
+{
+  "_doc": "Titres en francais des skills montrees aux utilisateurs dans les tuiles « Skills » de la page d'accueil (openwebui-ui/loader.js, via openwebui-ui/marque/guide.json genere par scripts/guide-interface.py). Une skill absente d'ici n'est pas montree en tuile (savoir-faire technique interne a un agent, ex. video), mais reste utilisable par son agent et par $ dans la zone de saisie. Cle = identifiant de la skill (skills.json de l'agent).",
+  "titres": {
+    "sales-discovery-coach": "Préparer un rendez-vous de découverte",
+    "sales-deal-strategist": "Qualifier une affaire et la faire avancer",
+    "sales-proposal-strategist": "Construire une proposition commerciale",
+    "sales-offer-lead-gen-strategist": "Créer une offre qui attire des prospects",
+    "sales-outbound-strategist": "Organiser la prospection",
+    "sales-pipeline-analyst": "Analyser le pipeline commercial",
+    "sales-coach": "Coaching commercial",
+    "sales-account-strategist": "Développer un client existant",
+    "project-management-meeting-notes-specialist": "Structurer un compte rendu de réunion",
+    "design-image-prompt-engineer": "Écrire un prompt d'image photo",
+    "design-brand-guardian": "Respecter l'identité de marque",
+    "design-visual-storyteller": "Raconter une histoire en images",
+    "design-inclusive-visuals-specialist": "Représenter les personnes sans stéréotypes",
+    "data-privacy-officer": "RGPD et protection des données",
+    "legal-document-review": "Relire un contrat ou un document juridique",
+    "legal-client-intake": "Qualifier une demande juridique",
+    "security-compliance-auditor": "Audit de conformité (ISO 27001, SOC 2)",
+    "seo": "Référencement : audit et actions",
+    "humanizer": "Rendre un texte plus naturel",
+    "marketing-seo-specialist": "Stratégie de référencement",
+    "marketing-content-creator": "Créer des contenus",
+    "marketing-linkedin-content-creator": "Publier sur LinkedIn",
+    "marketing-email-strategist": "Campagnes e-mailing",
+    "marketing-social-media-strategist": "Stratégie réseaux sociaux",
+    "marketing-ai-citation-strategist": "Être cité par les IA (ChatGPT, Perplexity…)",
+    "marketing-aeo-foundations": "Préparer son site pour les IA"
+  }
+}

@@ -23,6 +23,7 @@ from pydantic import BaseModel
 RACINE = Path(os.environ.get("STUDIO_PROJETS", "/projets"))
 CLE = os.environ.get("STUDIO_VIDEO_CLE", "")
 VOIX_URL = os.environ.get("VOIX_URL", "http://voix-fr:8000").rstrip("/")
+VOIX_SECOURS_URL = os.environ.get("VOIX_SECOURS_URL", "").rstrip("/")  # service tts : voix off si voix-fr est absent
 OPENVERSE = "/app/openverse_audio.py"
 MAX_LECTURE = 200_000
 MAX_SORTIE = 8000
@@ -321,18 +322,29 @@ def voix(b: Voix):
     p = _chemin(d, b.fichier)
     if p.suffix.lower() != ".wav":
         raise HTTPException(400, "le fichier de voix doit finir par .wav")
-    corps = json.dumps({"model": "neutts", "voice": b.voix, "input": b.texte, "response_format": "wav"}).encode()
-    req = urllib.request.Request(VOIX_URL + "/v1/audio/speech", data=corps, headers={"Content-Type": "application/json"})
-    try:
+    def synthese(url, modele, voix):
+        corps = json.dumps({"model": modele, "voice": voix, "input": b.texte, "response_format": "wav"}).encode()
+        req = urllib.request.Request(url + "/v1/audio/speech", data=corps, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=600) as r:
-            donnees = r.read()
+            return r.read()
+
+    voix_utilisee = b.voix
+    try:
+        donnees = synthese(VOIX_URL, "neutts", b.voix)
     except Exception as e:
-        raise HTTPException(502, "service de voix indisponible (" + type(e).__name__ + ") : utilise hyperframes tts "
-                                 "(Kokoro, voix ff_siwis) en repli")
+        if not VOIX_SECOURS_URL:
+            raise HTTPException(502, "service de voix indisponible (" + type(e).__name__ + ") : utilise hyperframes tts "
+                                     "(Kokoro, voix ff_siwis) en repli")
+        # voix-fr absent : la voix francaise du service tts (le nom de voix de NeuTTS n'y existe pas -> estelle)
+        try:
+            donnees, voix_utilisee = synthese(VOIX_SECOURS_URL, "pocket-tts", "estelle"), "estelle (voix de secours)"
+        except Exception as e2:
+            raise HTTPException(502, "services de voix indisponibles (" + type(e).__name__ + ", " + type(e2).__name__
+                                     + ") : utilise hyperframes tts (Kokoro, voix ff_siwis) en repli")
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(donnees)
     sonde = _executer(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", b.fichier], d, 60)
-    return {"fichier": b.fichier, "octets": len(donnees), "duree_s": sonde["sortie"].strip(), "voix": b.voix}
+    return {"fichier": b.fichier, "octets": len(donnees), "duree_s": sonde["sortie"].strip(), "voix": voix_utilisee}
 
 
 @app.post("/images", dependencies=[Depends(autorise)])

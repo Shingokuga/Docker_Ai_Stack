@@ -744,6 +744,29 @@
         "juridique"
       ],
       "acces": "admin"
+    },
+    {
+      "id": "reformulation",
+      "name": "Reformulation",
+      "dir": "reformulation",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "owner",
+        "clients"
+      ],
+      "interne": true,
+      "prompt": "prompt.md",
+      "tools": [],
+      "knowledge": [],
+      "tags": [
+        "Interne"
+      ],
+      "description": "Remet au propre un texte dicté (bouton « Reformuler » à côté du micro). Interne : n'apparaît pas dans le sélecteur.",
+      "suggestions": [],
+      "outil_skills": false
     }
   ]
 }

@@ -719,33 +719,43 @@
     {
       "id": "kokoro_voice",
       "file": "kokoro_voice.py",
-      "name": "Synthese vocale (Kokoro)",
-      "description": "Lit un texte a voix haute.",
+      "name": "Synthese vocale",
+      "description": "Lit un texte a voix haute (voix francaise, service tts).",
       "requires": [
-        "kokoro"
+        "tts"
       ],
       "valves": {
-        "BASE_URL": "http://kokoro:8880",
-        "VOIX_PAR_DEFAUT": "env:KOKORO_VOICE_DEFAULT"
+        "BASE_URL": "http://tts:8000",
+        "MODELE": "pocket-tts",
+        "VOIX_PAR_DEFAUT": "estelle"
       },
       "smoke": {
         "method": "lister_voix",
         "args": {}
-      }
+      },
+      "refresh": [
+        "BASE_URL",
+        "MODELE",
+        "VOIX_PAR_DEFAUT"
+      ]
     },
     {
       "id": "whisper_transcription",
       "file": "whisper_transcription.py",
-      "name": "Transcription + Diarisation (Whisper)",
-      "description": "Transcrit un fichier audio ou video en texte, avec identification des locuteurs.",
+      "name": "Transcription audio",
+      "description": "Transcrit un fichier audio ou video en texte, avec horodatages.",
       "requires": [
-        "whisper"
+        "stt"
       ],
       "valves": {
-        "BASE_URL": "http://whisper:8000",
-        "MODELE": "env:WHISPER_MODEL"
+        "BASE_URL": "http://stt:8000",
+        "MODELE": "whisper-1"
       },
-      "smoke": null
+      "smoke": null,
+      "refresh": [
+        "BASE_URL",
+        "MODELE"
+      ]
     },
     {
       "id": "whisper_diarization",
@@ -753,15 +763,19 @@
       "name": "Transcription + diarisation des locuteurs",
       "description": "Transcrit un fichier audio ou video et distingue les locuteurs (qui parle quand).",
       "requires": [
-        "whisper",
+        "stt",
         "diarization"
       ],
       "valves": {
-        "BASE_URL": "http://whisper:8000",
-        "MODELE": "env:WHISPER_MODEL",
-        "DIAR_URL": "http://diarization:8010"
+        "BASE_URL": "http://stt:8000",
+        "DIAR_URL": "http://diarization:8010",
+        "MODELE": "whisper-1"
       },
-      "smoke": null
+      "smoke": null,
+      "refresh": [
+        "BASE_URL",
+        "MODELE"
+      ]
     },
     {
       "id": "documents_office",
@@ -1127,6 +1141,14 @@
     "comfyui": [
       "comfyui",
       "http://comfyui:8188/api/system_stats"
+    ],
+    "stt": [
+      "stt",
+      "http://stt:8000/health"
+    ],
+    "tts": [
+      "tts",
+      "http://tts:8000/health"
     ]
   }
 }

@@ -12,7 +12,7 @@ http://certificat.<BASE_DOMAIN>/root.crt
 
 Si vous n'utilisez pas DNS, ajoutez une entrée dans le fichier `hosts` de votre poste. Cette étape est conseillée en fin d'installation.
 
-Sans adresse publique (internes au réseau Docker uniquement) : whisper, kokoro, searxng, ollama, qdrant.
+Sans adresse publique (internes au réseau Docker uniquement) : stt, tts, whisper, kokoro, searxng, ollama, qdrant.
 
 ## Open WebUI
 
@@ -24,7 +24,7 @@ Chat IA avec LLM local, recherche web et outils MCP.
 
 **Fonctionnalités configurées** :
 
-- **Voix** : transcription audio via Whisper en entrée (modèle `whisper-1` = `Systran/faster-whisper-large-v3`) et synthèse vocale via Kokoro en sortie (voix par défaut `ff_siwis`).
+- **Voix** : dictée et transcription par le service `stt` (Parakeet ; un vocal de 30 s en 1 à 2 s), lecture à voix haute par le service `tts` (Pocket TTS, voix française `estelle`). Bouton ✨ à gauche du micro : remet au propre un texte dicté.
 - **Recherche web** : activée, moteur SearXNG.
 - **RAG** : embeddings `bge-m3` (multilingue, 1024 dims) via LiteLLM, base vectorielle Qdrant, reranker `bge-reranker-v2-m3` (recherche hybride BM25 + vectorielle, puis rescoring).
 - **Outils MCP** : Obscura (navigateur) ; Context7 (documentation technique, uniquement si `CONTEXT7_API_KEY` est renseignée dans `.env`). La configuration et l'utilisation des outils MCP sont détaillées dans `docs/OPEN-WEBUI-OUTILS.md`.
@@ -44,31 +44,35 @@ Ces fichiers ne sont pas montés dans le conteneur. Les images générées sont 
 
 Détails d'interface : à vérifier. API : voir `docs/PROFILE-COMFYUI.md`.
 
-## Voix (Whisper et Kokoro)
+## Voix (stt, tts, Whisper, Kokoro)
 
-Services internes sans adresse publique, utilisés par Open WebUI.
+Services internes sans adresse publique, utilisés par Open WebUI, les outils des agents et le studio vidéo.
+Conception et mesures : `docs/PIPELINE-STT.md`, `docs/PIPELINE-CONVERSATION-VOCALE.md`.
 
-### Whisper (transcription)
+### stt (transcription)
 
-**Adresse interne** : `http://whisper:8000`
+**Adresse interne** : `http://stt:8000`
 
-- `POST /v1/audio/transcriptions` — transcrire un audio (modèle `whisper-1`)
+- `POST /v1/audio/transcriptions` — multipart `file`, `response_format` = `json` | `text` | `srt` | `verbose_json` (segments courts horodatés), `glossaire` = `oui` | `non`, `asynchrone` = `oui` (renvoie un `job_id`)
+- `GET /v1/audio/transcriptions/{job_id}` — résultat d'un travail asynchrone
+- Glossaire métier : `data/stt/glossaire.txt` (un terme par ligne) : Whisper et le LLM local s'en servent pour corriger le jargon.
 
-### Kokoro (synthèse vocale)
+### tts (synthèse vocale)
 
-**Adresse interne** : `http://kokoro:8880`
+**Adresse interne** : `http://tts:8000`
 
-- `POST /v1/audio/speech` — synthétiser un audio
-- `GET /v1/audio/voices` — liste des voix disponibles
-- Voix par défaut : `ff_siwis` (Open WebUI l'appelle avec `model=kokoro`)
+- `POST /v1/audio/speech` — `{"input": "...", "voice": "estelle", "response_format": "mp3" | "wav" | "pcm"}` (`pcm` : 24 kHz, envoyé au fil de l'eau)
+- `GET /v1/audio/voices` — voix du catalogue (pas de clonage de voix)
+- Chiffres, prix, heures, dates et téléphones sont écrits en lettres avant lecture.
 
-Exemple d'appel Kokoro (depuis un conteneur du réseau Docker ; format de sortie à vérifier) :
+### Whisper et Kokoro (repli)
 
-```bash
-curl -X POST http://kokoro:8880/v1/audio/speech \
-  -H "Content-Type: application/json" \
-  -d '{"model":"kokoro","input":"Bonjour","voice":"ff_siwis"}'
-```
+`http://whisper:8000` (reprise des passages douteux du service stt) et `http://kokoro:8880` restent démarrés.
+Revenir à eux dans Open WebUI : `STT_URL`, `TTS_URL`, `TTS_MODEL`, `TTS_VOICE` dans `.env` (voir `.env.example`), puis `./stack agents`.
+
+### Threads
+
+`./stack cpu` affiche et adapte les threads de ces services à la machine (`CPU_POURCENT_VOIX`, défaut 75 %).
 
 ## Docling
 

@@ -75,8 +75,10 @@ La Stack Universelle AI est une plateforme de production complète qui orchestre
 |---------|------|
 | comfyui | Génération d'images IA (Qwen-Image) |
 | docling-serve | OCR et extraction de documents |
-| whisper | Transcription audio (STT) |
-| kokoro | Synthèse vocale (TTS) |
+| stt | Transcription audio (Parakeet, sherpa-onnx, CPU) : dictée, réunions ; API OpenAI |
+| tts | Synthèse vocale française (Pocket TTS, CPU, voix estelle) ; API OpenAI |
+| whisper | Transcription de secours ; reprend les passages douteux du service stt |
+| kokoro | Synthèse vocale de repli |
 | obscura | Navigateur headless pour web scraping |
 | obscura-mcp | Serveur MCP pour navigateur |
 
@@ -153,6 +155,8 @@ Utilisateur → Open WebUI → ComfyUI API → Qwen-Image (GPU)
 | n8n | 5678 |
 | comfyui | 8188 |
 | docling-serve | 5001 |
+| stt | 8000 |
+| tts | 8000 |
 | whisper | 8000 |
 | kokoro | 8880 |
 | obscura | 9222 (CDP) |

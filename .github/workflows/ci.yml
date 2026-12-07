@@ -42,6 +42,7 @@ jobs:
       - name: Syntax check Python
         run: |
           python3 -m py_compile diarization/server.py diarization/compat.py && echo "py_compile OK: diarization"
+          python3 -m py_compile stt/server.py tts/server.py tts/normaliser.py && echo "py_compile OK: stt, tts"
           for f in scripts/*.py; do
             [ -f "$f" ] || continue
             python3 -m py_compile "$f" || { echo "py_compile failed on $f"; exit 1; }

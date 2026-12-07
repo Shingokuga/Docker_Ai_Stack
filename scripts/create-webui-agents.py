@@ -42,6 +42,66 @@ ICON_SVG = (
 ICON = "data:image/svg+xml;base64," + base64.b64encode(ICON_SVG.encode()).decode()
 
 
+# Icone par defaut des modeles sans icone propre (agents sans icone.png, pipes, modeles de base). Open WebUI 0.13
+# refuse les images SVG des modeles (il affiche alors son logo) : il faut un PNG.
+ICONE_DEFAUT = os.path.join(ROOT, "openwebui-ui", "marque", "icone-modeles.png")
+
+
+def png_data_url(chemin):
+    if os.path.isfile(chemin):
+        with open(chemin, "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode()
+    return None
+
+
+def icone_agent(agent_dir):
+    """Icone propre a l'agent : icone.png dans son dossier (carre, 256 px suffisent : affichee a 40 px, stockee en
+    base64 dans la fiche du modele). Absente : icone par defaut (ICONE_DEFAUT), sinon l'ancienne icone commune.
+    Reappliquee a chaque ./stack agents."""
+    return png_data_url(os.path.join(agent_dir, "icone.png")) or png_data_url(ICONE_DEFAUT) or ICON
+
+
+def icones_par_defaut(api, deja):
+    """Donne ICONE_DEFAUT aux autres modeles (pipes comme rapport_quotidien et veille, modeles de base) qui n'ont pas
+    d'icone utilisable (aucune, SVG refuse, ou logo d'origine). Une icone choisie a la main n'est jamais remplacee.
+    Un modele sans fiche (pipe) en recoit une sans droit de lecture : il reste aux administrateurs, comme avant."""
+    icone = png_data_url(ICONE_DEFAUT)
+    if not icone:
+        return True
+    code, rep = api.call("GET", "/api/models")
+    if code != 200:
+        warn("Icones par defaut : liste des modeles illisible (" + str(code) + ")")
+        return False
+    poses, ok_ = 0, True
+    for m in items(rep):
+        mid = m.get("id")
+        if not mid or mid in deja:
+            continue
+        code, fiche = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(mid))
+        if code == 200 and isinstance(fiche, dict) and fiche.get("id") == mid:
+            meta = dict(fiche.get("meta") or {})
+            actuelle = meta.get("profile_image_url") or ""
+            if actuelle.startswith("data:image/png") or actuelle.startswith("data:image/jpeg") or actuelle.startswith("data:image/webp") or actuelle.startswith("http"):
+                continue
+            meta["profile_image_url"] = icone
+            corps = {"id": mid, "name": fiche.get("name") or mid, "base_model_id": fiche.get("base_model_id"),
+                     "meta": meta, "params": fiche.get("params") or {}, "is_active": fiche.get("is_active", True),
+                     "access_grants": [{"principal_type": g["principal_type"], "principal_id": g["principal_id"],
+                                        "permission": g["permission"]} for g in (fiche.get("access_grants") or [])]}
+            code, rep2 = api.call("POST", "/api/v1/models/model/update", corps)
+        else:
+            corps = {"id": mid, "name": m.get("name") or mid, "meta": {"profile_image_url": icone}, "params": {},
+                     "is_active": True, "access_grants": []}
+            code, rep2 = api.call("POST", "/api/v1/models/create", corps)
+        if code == 200:
+            poses += 1
+        else:
+            ok_ = False
+            warn("Icone par defaut refusee pour « " + mid + " » : " + str(code) + " " + str(rep2)[:120])
+    ok("Icone par defaut posee sur %d modele(s) sans icone" % poses)
+    return ok_
+
+
 def load_json(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -365,7 +425,7 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
         "id": agent["id"], "name": agent["name"], "base_model_id": agent["base_model"], "is_active": True,
         "params": {"system": prompt},
         "meta": {
-            "description": agent["description"], "profile_image_url": ICON,
+            "description": agent["description"], "profile_image_url": icone_agent(agent_dir),
             "suggestion_prompts": [{"title": s["title"], "content": s["content"]} for s in agent.get("suggestions", [])],
             "tags": [{"name": t} for t in agent.get("tags", [])],
             "knowledge": savoirs, "toolIds": outils, "skillIds": skill_ids,
@@ -401,6 +461,13 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
     # a un modele qui ne sait pas les lire (llama.cpp sans mmproj rejetterait toute la requete).
     if agent.get("capabilities"):
         corps["meta"]["capabilities"] = dict(agent["capabilities"])
+    if agent.get("interne"):
+        # Agent d'usage interne (appele par l'interface, ex. le bouton Reformuler) : absent du selecteur, sans aucun
+        # outil integre (il ne fait que reecrire un texte).
+        corps["meta"]["hidden"] = True
+        corps["meta"]["builtinTools"] = {k: False for k in ("time", "memory", "chats", "notes", "knowledge", "channels",
+                                                           "web_search", "image_generation", "code_interpreter", "skills",
+                                                           "subagents")}
     code, actuel = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(agent["id"]))
     if code == 200 and isinstance(actuel, dict) and actuel.get("id") == agent["id"]:
         code, rep = api.call("POST", "/api/v1/models/model/update", corps)
@@ -568,6 +635,16 @@ def main():
         elif agent.get("default") and not definir_par_defaut(api, agent["id"]):
             resultat = 1
         if agent.get("subagents") and not activer_sous_agents(api):
+            resultat = 1
+    if not args.agents:  # passage complet : les autres modeles recoivent l'icone par defaut
+        if not icones_par_defaut(api, {a["id"] for a in manifest["agents"]}):
+            resultat = 1
+        # guide de l'interface (agents, tuiles, menu « ? ») et bandeaux : scripts/guide-interface.py
+        import subprocess
+        if subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "guide-interface.py")]).returncode != 0:
+            resultat = 1
+        # transcription / voix : adresse du service stt dans la config audio d'Open WebUI (scripts/config-voix.py)
+        if subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "config-voix.py")]).returncode != 0:
             resultat = 1
     return resultat
 

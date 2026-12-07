@@ -14,8 +14,10 @@ Stack auto-hébergée de 26 services Docker Compose (25 sans le profil optionnel
 | bge-embed | Embeddings RAG multilingues BGE-M3 (1024 dims, llama.cpp) |
 | bge-rerank | Reranker RAG BGE-reranker-v2-m3 (llama.cpp) |
 | Ollama + Ollama-init | Embeddings et modèle de décision |
-| Whisper | Voix vers texte |
-| Kokoro | Texte vers voix |
+| STT (Parakeet) | Voix vers texte (dictée, réunions) ; Whisper reprend les passages douteux |
+| TTS (Pocket TTS) | Texte vers voix française (voix estelle) ; Kokoro en repli |
+| Whisper | Transcription de secours et reprise des passages douteux |
+| Kokoro | Synthèse vocale de repli |
 | Docling | Conversion de documents |
 | ComfyUI | Génération d'images (profil optionnel) |
 | Obscura + Obscura-MCP | Navigateur headless et serveur MCP |

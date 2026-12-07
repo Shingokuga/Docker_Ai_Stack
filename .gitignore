@@ -20,3 +20,13 @@ caddy/certificat/marque-pages.html
 *.bak.*
 *.bak-*
 caddy/clients/*.caddy
+
+# Document interne de mise en place client (jamais livre, jamais dans git)
+docs/CREER-UN-CLIENT.md
+
+# Page de liens de la stack (adresses propres a chaque installation)
+Lien-de-connexion-a-vos-outils.html
+
+# Genere par scripts/guide-interface.py (propre a chaque installation)
+openwebui-ui/marque/guide.json
+openwebui-ui/marque/agents/

@@ -1,8 +1,8 @@
 """
-title: Transcription audio + diarisation (Whisper)
+title: Transcription audio
 author: Stack Universelle AI
-version: 1.2.0
-description: Transcrit en texte un fichier audio ou video joint a la conversation ou accessible par adresse, via Whisper (speaches, local). Produit des segments horodates + identification des locuteurs quand la diarisation est active (token HF requis pour pyannote/speaker-diarization-3.1).
+version: 2.0.0
+description: Transcrit en texte un fichier audio ou video joint a la conversation ou accessible par adresse, via le service stt de la stack (Parakeet, local ; Whisper reprend les passages douteux, le glossaire metier corrige le jargon). Segments horodates.
 requirements: httpx, pydantic
 """
 
@@ -65,9 +65,9 @@ AUDIO_EXTENSIONS = {"mp3", "wav", "m4a", "mp4", "ogg", "oga", "opus", "webm", "f
 
 class Tools:
     class Valves(BaseModel):
-        BASE_URL: str = Field(default="http://whisper:8000", description="URL interne de speaches (Whisper)")
-        MODELE: str = Field(default="Systran/faster-whisper-large-v3", description="Modele Whisper (WHISPER_MODEL)")
-        MAX_MO: int = Field(default=50, description="Taille maximale du fichier telecharge (Mo)")
+        BASE_URL: str = Field(default="http://stt:8000", description="URL interne du service de transcription (stt ; http://whisper:8000 = Whisper seul)")
+        MODELE: str = Field(default="whisper-1", description="Modele (ignore par stt ; utilise si BASE_URL pointe Whisper)")
+        MAX_MO: int = Field(default=500, description="Taille maximale du fichier telecharge (Mo)")
         TIMEOUT: float = Field(default=600.0, description="Delai maximal d'une transcription (secondes)")
         SEGMENTS: bool = Field(default=True, description="Retourner les segments horodates (et les locuteurs si le service les fournit)")
 

@@ -1,8 +1,8 @@
 """
 title: Transcription + diarisation des locuteurs
 author: Stack Universelle AI
-version: 2.3.0
-description: Transcrit un fichier audio ou video et identifie les locuteurs (qui parle quand). Combine Whisper (texte) et la diarisation pyannote (tours de parole), en local ; le service de diarisation a besoin d'un token Hugging Face dans .env.
+version: 3.0.0
+description: Transcrit un fichier audio ou video et identifie les locuteurs (qui parle quand). Combine le service stt (texte, segments courts horodates) et la diarisation pyannote (tours de parole), en local ; le service de diarisation a besoin d'un token Hugging Face dans .env.
 requirements: httpx, pydantic
 """
 
@@ -68,11 +68,11 @@ AUDIO_EXTENSIONS = {"mp3", "wav", "m4a", "mp4", "ogg", "oga", "opus", "webm", "f
 
 class Tools:
     class Valves(BaseModel):
-        BASE_URL: str = Field(default="http://whisper:8000", description="URL interne de speaches (Whisper)")
-        MODELE: str = Field(default="Systran/faster-whisper-large-v3", description="Modele Whisper (WHISPER_MODEL)")
+        BASE_URL: str = Field(default="http://stt:8000", description="URL interne du service de transcription (stt ; http://whisper:8000 = Whisper seul)")
+        MODELE: str = Field(default="whisper-1", description="Modele (ignore par stt ; utilise si BASE_URL pointe Whisper)")
         DIAR_URL: str = Field(default="http://diarization:8010", description="URL interne du service de diarisation (pyannote)")
         DIAR_MODELE: str = Field(default="pyannote_3_1", description="Modele de diarisation (champ ignore par le service pyannote)")
-        MAX_MO: int = Field(default=50, description="Taille maximale du fichier telecharge (Mo)")
+        MAX_MO: int = Field(default=500, description="Taille maximale du fichier telecharge (Mo)")
         TIMEOUT: float = Field(default=600.0, description="Delai maximal d'une transcription (secondes)")
         SEGMENTS: bool = Field(default=True, description="Retourner les segments horodates (et les locuteurs si le service les fournit)")
 

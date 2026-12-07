@@ -1,0 +1,13 @@
+# Glossaire metier : un terme par ligne, ecrit comme il doit apparaitre (marques, produits, noms propres, jargon).
+# Les lignes commençant par # sont ignorees. Fichier edite : data/stt/glossaire.txt (copie de ce modele au premier
+# demarrage), pris en compte a la transcription suivante, sans redemarrage.
+#
+# Vide = aucune correction (la transcription reste celle du modele, sans appel au LLM).
+# Rempli = (1) les termes sont donnes a Whisper pour les passages douteux, (2) le LLM local corrige les mots
+# mal transcrits qui ressemblent a un terme de la liste, sans rien reformuler d'autre.
+#
+# Exemples (a remplacer par les votres) :
+# Novacore
+# n8n
+# Docker
+# kubectl

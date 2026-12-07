@@ -1315,11 +1315,15 @@ cmd_upgrade() {
         upgrade_rollback; return 1
     fi
     rm -f "$pull_log"
-    # diarization : image construite localement (pas de pull) ; le cache Docker rend le rebuild rapide
-    if ! "${dc[@]}" build diarization >/dev/null 2>&1; then
-        echo "❌ construction de l'image diarization impossible (voir ./stack logs diarization)" >&2
+    # diarization, stt, tts : images construites localement (pas de pull) ; le cache Docker rend le rebuild rapide
+    if ! "${dc[@]}" build diarization stt tts >/dev/null 2>&1; then
+        echo "❌ construction des images diarization / stt / tts impossible (relancer : ./stack build diarization stt tts)" >&2
         upgrade_rollback; return 1
     fi
+    # threads des services de voix pour CETTE machine : seules les valeurs absentes de .env sont ajoutees
+    python3 scripts/cpu-voix.py >/dev/null 2>&1 \
+        && echo "    ✅ threads des services de voix adaptes a la machine (detail : ./stack cpu)" \
+        || echo "    ⚠️  calcul des threads de voix impossible : ./stack cpu"
     # studio-video (et voix-fr si son profil est actif) : idem, versions figees dans versions.env. 1re fois : ~15 min.
     local a_construire=(studio-video)
     [[ ",$(env_file_value .env COMPOSE_PROFILES || echo "")," == *,voix-fr,* ]] && a_construire+=(voix-fr)
@@ -1666,6 +1670,17 @@ case "${1:-}" in
         ;;
     marque-pages|favoris|bookmarks)
         exec bash scripts/marque-pages.sh "${@:2}"
+        ;;
+    liens|liens-outils)
+        exec bash scripts/liens-outils.sh "${@:2}"
+        ;;
+    cpu|threads)
+        # threads des services de voix adaptes a la machine : ./stack cpu [pourcentage] [--recalculer]
+        exec python3 scripts/cpu-voix.py "${@:2}"
+        ;;
+    interface|guide)
+        # guide des agents, tuiles de la page d'accueil, menu « ? » et bandeaux (aussi a la fin de ./stack agents)
+        exec python3 scripts/guide-interface.py "${@:2}"
         ;;
     comptes|accounts)
         exec bash scripts/init-accounts.sh

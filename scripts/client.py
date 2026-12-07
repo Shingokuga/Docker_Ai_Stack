@@ -28,10 +28,11 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRE = os.path.join(ROOT, "data", "clients.json")
-SERVICES_PARTAGES = ["litellm", "searxng", "docling-serve", "comfyui", "kokoro", "whisper", "diarization",
+SERVICES_PARTAGES = ["litellm", "searxng", "docling-serve", "comfyui", "kokoro", "whisper", "stt", "tts", "diarization",
                      "studio-video", "voix-fr", "llama-vision", "bge-rerank", "n8n"]
 # Reglages recopies du .env du proprietaire (jamais un secret : mots de passe, cles, jetons)
-RECOPIE = re.compile(r"^(TZ|BASE_DOMAIN|HTTPS_PORT_SUFFIX|HTTP_PORT|RESEAU_PARTAGE|KOKORO_VOICE_DEFAULT|AGENTS_EPINGLES|"
+RECOPIE = re.compile(r"^(TZ|WEBUI_NAME|BASE_DOMAIN|HTTPS_PORT_SUFFIX|HTTP_PORT|RESEAU_PARTAGE|KOKORO_VOICE_DEFAULT|AGENTS_EPINGLES|"
+                     r"STT_URL|TTS_URL|TTS_MODEL|TTS_VOICE|WHISPER_LANGUAGE|"
                      r"RAG_[A-Z_]+|ENABLE_[A-Z_]+|MEMORIES_[A-Z_]+|DEFAULT_USER_ROLE|CHAT_RETENTION_[A-Z_]+|"
                      r"IMG_[A-Z_]+)$")
 SECRET = re.compile(r"(KEY|PASSWORD|SECRET|TOKEN)")
@@ -142,6 +143,23 @@ def completer_requis(dossier):
             f.write("# variables exigees par docker-compose.yml, sans usage dans une instance client\n")
             for k in manque:
                 f.write("%s=inutilise\n" % k)
+
+
+def aligner_partages(dossier):
+    """La liste des services partages suit celle du proprietaire (un service ajoute, ex. stt/tts, devient visible des
+    outils de l'instance au prochain ./stack client maj). Ecriture sur place : le .env garde ses droits (0600)."""
+    chemin = os.path.join(dossier, ".env")
+    with open(chemin, encoding="utf-8") as f:
+        lignes = f.read().splitlines()
+    voulue = "SERVICES_PARTAGES=" + ",".join(SERVICES_PARTAGES)
+    nouvelles = [voulue if l.startswith("SERVICES_PARTAGES=") else l for l in lignes]
+    if voulue not in nouvelles:
+        nouvelles.append(voulue)
+    if nouvelles != lignes:
+        with open(chemin, "r+", encoding="utf-8") as f:
+            f.seek(0)
+            f.write("\n".join(nouvelles) + "\n")
+            f.truncate()
 
 
 def caddy_recharger():
@@ -285,6 +303,7 @@ def mettre_a_jour_un(nom, c):
         return False
     shutil.copy(os.path.join(ROOT, "versions.env"), os.path.join(d, "versions.env"))
     completer_requis(d)
+    aligner_partages(d)
     r = compose(d, "up", "-d", "--remove-orphans")
     if r.returncode != 0 or not attendre_ok(d, delai=300):
         echec("%s : demarrage apres mise a jour echoue : ./stack client retour %s" % (nom, nom))
