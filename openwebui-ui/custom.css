@@ -137,3 +137,5 @@ html.dark #ustack-reformuler { color: var(--ustack-vert-clair); }
 .ustack-fiche-ok:disabled { opacity: .5; cursor: default; }
 .ustack-fiche-plus { background: transparent; border: 0; opacity: .7; cursor: pointer; text-decoration: underline; color: inherit; }
 .ustack-fiche-etat { font-size: 13px; opacity: .85; }
+.ustack-fiche-parler { border-radius: 8px; padding: 6px 12px; border: 1px solid var(--ustack-vert, #3dbb63); background: transparent; color: inherit; cursor: pointer; }
+.ustack-fiche-parler:disabled { opacity: .5; cursor: default; }

@@ -795,8 +795,49 @@
 					.then(function (r) { if (!r.ok) throw new Error(r.status); etat.textContent = '✅ Enregistré. Modifiable dans Espace admin, Fonctions, Fiche entreprise.'; setTimeout(function () { carte.remove(); }, 3500); })
 					.catch(function () { ok.disabled = false; etat.textContent = 'Échec de l’enregistrement.'; });
 			});
+			// Option : parler au lieu d'ecrire. Micro -> transcription (service stt, via Open WebUI) -> agent interne
+			// « fiche-entreprise » qui range ce qui a ete dit dans les deux champs. Rien n'est enregistre sans clic.
+			var parler = el('button', 'ustack-fiche-parler', '🎙 Parler au lieu d’écrire'); parler.type = 'button';
+			var rec = null, morceaux = [];
+			function arreter() { if (rec && rec.state !== 'inactive') rec.stop(); }
+			function ranger(texte) {
+				etat.textContent = 'Je range ce que vous avez dit…';
+				fetch('/api/chat/completions', { method: 'POST', headers: h, body: JSON.stringify({ model: 'fiche-entreprise', stream: false,
+					messages: [{ role: 'user', content: '<dictee>\n' + texte + '\n</dictee>' }] }) })
+					.then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+					.then(function (j) {
+						var brut = (((j.choices || [])[0] || {}).message || {}).content || '';
+						var m = brut.match(/\{[\s\S]*\}/);
+						var o = JSON.parse(m ? m[0] : brut);
+						a.value = [a.value.trim(), String(o.activite || '').trim()].filter(Boolean).join('\n');
+						g.value = [g.value.trim(), String(o.glossaire || '').trim()].filter(Boolean).join('\n');
+						etat.textContent = 'Relisez, corrigez si besoin, puis Enregistrer.';
+					})
+					.catch(function () { etat.textContent = 'Je n’ai pas réussi à ranger la dictée : réessayez ou écrivez.'; })
+					.then(function () { parler.disabled = false; parler.textContent = '🎙 Parler au lieu d’écrire'; });
+			}
+			parler.addEventListener('click', function () {
+				if (rec && rec.state === 'recording') { arreter(); return; }
+				if (!navigator.mediaDevices || !window.MediaRecorder) { etat.textContent = 'Micro indisponible sur ce navigateur : écrivez.'; return; }
+				navigator.mediaDevices.getUserMedia({ audio: true }).then(function (flux) {
+					morceaux = []; rec = new MediaRecorder(flux);
+					rec.ondataavailable = function (e) { if (e.data && e.data.size) morceaux.push(e.data); };
+					rec.onstop = function () {
+						flux.getTracks().forEach(function (t) { t.stop(); });
+						parler.disabled = true; parler.textContent = '…';
+						etat.textContent = 'Transcription…';
+						var fd = new FormData();
+						fd.append('file', new Blob(morceaux, { type: rec.mimeType || 'audio/webm' }), 'fiche.webm');
+						fetch('/api/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + jeton() }, body: fd })
+							.then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+							.then(function (j) { var t = (j.text || '').trim(); if (!t) throw new Error('vide'); ranger(t); })
+							.catch(function () { parler.disabled = false; parler.textContent = '🎙 Parler au lieu d’écrire'; etat.textContent = 'Je n’ai rien entendu : réessayez ou écrivez.'; });
+					};
+					rec.start(); parler.textContent = '⏹ Terminer'; etat.textContent = 'Je vous écoute… présentez votre entreprise, vos clients, votre ton, vos mots particuliers.';
+				}).catch(function () { etat.textContent = 'Micro refusé ou absent : écrivez.'; });
+			});
 			var ligne = el('div', 'ustack-fiche-ligne');
-			ligne.appendChild(ok); ligne.appendChild(plus); ligne.appendChild(etat);
+			ligne.appendChild(parler); ligne.appendChild(ok); ligne.appendChild(plus); ligne.appendChild(etat);
 			carte.appendChild(a); carte.appendChild(g); carte.appendChild(ligne);
 			boite.insertBefore(carte, boite.firstChild);
 		}).catch(function () { /* rien */ });
