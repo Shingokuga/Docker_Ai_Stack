@@ -37,6 +37,13 @@ PROMPTS = [
      f"Notes ou transcription :\n{long('Notes', 'Collez vos notes ou la transcription')}\n\n"
      "Structure : résumé en 3 lignes, décisions prises, actions (qui, quoi, pour quand), points ouverts. "
      "N'attribue à personne une décision ou une action qui n'apparaît pas dans les notes."),
+    ("compte-rendu-enregistrement", "Compte rendu d'un enregistrement", ["réunion"],
+     "Fais le compte rendu de l'enregistrement de réunion que je viens de joindre : transcris-le en distinguant les "
+     "locuteurs.\n\n"
+     f"Participants (si je les connais) : {t('Participants', 'ex. Léa (direction), Marc (commercial) — ou laissez vide')}\n\n"
+     "Avant de rédiger, dis-moi qui tu crois être Locuteur 1, 2… d'après ce qui se dit (cite l'indice) et attends ma "
+     "confirmation. Ensuite : résumé en 3 lignes, décisions prises, actions (qui, quoi, pour quand), points ouverts. "
+     "N'invente aucun nom, aucune décision."),
     ("mail-relance", "Mail de relance", ["mail"],
      "Rédige un mail de relance courtois et direct.\n\n"
      f"Destinataire : {t('Destinataire', 'ex. M. Durand, acheteur chez Bati+')}\n"

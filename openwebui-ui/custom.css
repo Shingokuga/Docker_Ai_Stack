@@ -126,3 +126,14 @@ html.dark #ustack-reformuler { color: var(--ustack-vert-clair); }
 #ustack-reformuler.ustack-vide, #ustack-reformuler.ustack-erreur { animation: ustack-secoue 0.4s; color: #e5736b; }
 @keyframes ustack-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.82); } }
 @keyframes ustack-secoue { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+/* Carte d'accueil : fiche entreprise (administrateur, tant qu'elle est vide) */
+#ustack-fiche { border: 1px solid rgba(127,127,127,.35); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ustack-fiche-titre { font-weight: 600; }
+.ustack-fiche-aide { opacity: .75; font-size: 13px; }
+.ustack-fiche-champ { width: 100%; resize: vertical; border: 1px solid rgba(127,127,127,.35); border-radius: 8px; padding: 8px 10px; background: transparent; color: inherit; font: inherit; }
+.ustack-fiche-ligne { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ustack-fiche-ok { border-radius: 8px; padding: 6px 14px; border: 0; background: var(--ustack-vert, #3dbb63); color: #fff; cursor: pointer; }
+.ustack-fiche-ok:disabled { opacity: .5; cursor: default; }
+.ustack-fiche-plus { background: transparent; border: 0; opacity: .7; cursor: pointer; text-decoration: underline; color: inherit; }
+.ustack-fiche-etat { font-size: 13px; opacity: .85; }

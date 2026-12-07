@@ -305,6 +305,8 @@ def mettre_a_jour_un(nom, c):
     completer_requis(d)
     aligner_partages(d)
     r = compose(d, "up", "-d", "--remove-orphans")
+    if r.returncode == 0 and "openwebui-ui/" in sh(["git", "diff", "--name-only", avant, "HEAD"], d).stdout:
+        compose(d, "restart", "open-webui")  # le dossier statique est copie au demarrage : sinon ancien loader.js
     if r.returncode != 0 or not attendre_ok(d, delai=300):
         echec("%s : demarrage apres mise a jour echoue : ./stack client retour %s" % (nom, nom))
         c["precedente"], c["version"] = avant, commit(d)

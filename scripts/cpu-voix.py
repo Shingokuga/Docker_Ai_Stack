@@ -79,6 +79,22 @@ def calculer(logiques, physiques, ram_go, pourcent):
     }, budget
 
 
+PROFIL_WHISPER_MIN_RAM = 24   # Go
+PROFIL_WHISPER_MIN_THREADS = 12
+
+
+def avec_whisper(logiques, ram_go):
+    """Whisper (~3 Go, reprise des passages douteux) : seulement sur les machines assez grandes."""
+    return ram_go >= PROFIL_WHISPER_MIN_RAM and logiques >= PROFIL_WHISPER_MIN_THREADS
+
+
+def profils_voix(lignes, whisper):
+    """COMPOSE_PROFILES : ajoute ou retire « whisper » ; kokoro n'est plus demarre par defaut (remplace par tts)."""
+    courants = [p for p in (valeur(lignes, "COMPOSE_PROFILES") or "").split(",") if p]
+    voulus = [p for p in courants if p != "whisper"] + (["whisper"] if whisper else [])
+    return ",".join(voulus) if voulus != courants else None
+
+
 def lire(chemin):
     with open(chemin, encoding="utf-8") as f:
         return f.read().splitlines()
@@ -131,11 +147,21 @@ def main(args):
         actuelle = valeur(lignes, k)
         if actuelle is None or (recalculer and actuelle != str(v)):
             a_ecrire[k] = v
+    # Whisper optionnel : decide une fois (cle absente) ou a chaque --recalculer
+    if valeur(lignes, "VOIX_WHISPER") is None or recalculer:
+        w = avec_whisper(logiques, ram_go)
+        a_ecrire["VOIX_WHISPER"] = "oui" if w else "non"
+        a_ecrire["STT_WHISPER_URL"] = "http://whisper:8000/v1" if w else ""
+        nouveaux = profils_voix(lignes, w)
+        if nouveaux is not None:
+            a_ecrire["COMPOSE_PROFILES"] = nouveaux
     if a_ecrire:
         ecrire(lignes, a_ecrire)
     lignes = lire(ENV)
     print("Machine : %d threads logiques, %d coeurs physiques, %.0f Go de RAM" % (logiques, physiques, ram_go))
     print("Budget voix : %d%% des threads = %d threads par service quand il travaille" % (pourcent, budget))
+    print("  %-20s %s (Whisper : %s ; >= %d Go de RAM et %d threads)" % ("VOIX_WHISPER", valeur(lignes, "VOIX_WHISPER"),
+          "demarre" if valeur(lignes, "VOIX_WHISPER") == "oui" else "non demarre", PROFIL_WHISPER_MIN_RAM, PROFIL_WHISPER_MIN_THREADS))
     for k in CLES:
         v = valeur(lignes, k)
         note = "" if v == str(voulues[k]) else "  (valeur conservee ; calcul : %s, --recalculer pour l'appliquer)" % voulues[k]

@@ -14,6 +14,14 @@
       ]
     },
     {
+      "command": "compte-rendu-enregistrement",
+      "name": "Compte rendu d'un enregistrement",
+      "content": "Fais le compte rendu de l'enregistrement de réunion que je viens de joindre : transcris-le en distinguant les locuteurs.\n\nParticipants (si je les connais) : {{Participants | text:placeholder=\"ex. Léa (direction), Marc (commercial) — ou laissez vide\"}}\n\nAvant de rédiger, dis-moi qui tu crois être Locuteur 1, 2… d'après ce qui se dit (cite l'indice) et attends ma confirmation. Ensuite : résumé en 3 lignes, décisions prises, actions (qui, quoi, pour quand), points ouverts. N'invente aucun nom, aucune décision.",
+      "tags": [
+        "réunion"
+      ]
+    },
+    {
       "command": "mail-relance",
       "name": "Mail de relance",
       "content": "Rédige un mail de relance courtois et direct.\n\nDestinataire : {{Destinataire | text:placeholder=\"ex. M. Durand, acheteur chez Bati+\"}}\nContexte : {{Contexte | textarea:placeholder=\"Ce qui a été envoyé ou promis, et quand\"}}\nTon : {{Ton | select:options=[\"cordial\",\"formel\",\"ferme\"]}}\n\nDonne un objet et un corps de 5 lignes maximum, avec une demande précise.",

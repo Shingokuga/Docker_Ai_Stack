@@ -767,6 +767,41 @@
 		});
 	}
 
+
+	// Accueil de l'administrateur : tant que la « Fiche entreprise » (filtre fiche_entreprise, valves ACTIVITE et
+	// GLOSSAIRE) est vide, une carte invite a la remplir ici, sans passer par l'Espace admin. Un utilisateur qui n'est
+	// pas administrateur recoit un refus de l'API : rien ne s'affiche. « Plus tard » la masque (7 jours).
+	function ficheAccueil(boite) {
+		var cle = 'ustackFicheMasquee';
+		try { var m = Number(localStorage.getItem(cle) || 0); if (m && Date.now() - m < 7 * 864e5) return; } catch (e) { return; }
+		var url = '/api/v1/functions/id/fiche_entreprise/valves';
+		var h = { Authorization: 'Bearer ' + jeton(), 'Content-Type': 'application/json' };
+		fetch(url, { headers: h }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+			if (!v || (v.ACTIVITE || '').trim() || (v.GLOSSAIRE || '').trim() || document.getElementById('ustack-fiche')) return;
+			var carte = el('div', '');
+			carte.id = 'ustack-fiche';
+			carte.appendChild(el('div', 'ustack-fiche-titre', 'Présentez votre entreprise à l’assistant'));
+			carte.appendChild(el('div', 'ustack-fiche-aide', 'Une fois, pour toute l’équipe : il écrira dans votre ton, connaîtra vos métiers et écrira correctement vos mots (les dictées vocales aussi).'));
+			var a = el('textarea', 'ustack-fiche-champ'); a.rows = 3; a.placeholder = 'Qui êtes-vous ? Nom, métier, clients, ton à employer (ex. « Boutique de jouets à Lyon, ton chaleureux, on vouvoie »).';
+			var g = el('textarea', 'ustack-fiche-champ'); g.rows = 3; g.placeholder = 'Mots à connaître, un par ligne, avec les écritures fautives si besoin (ex. « Lego (les go, l’ego) »).';
+			var etat = el('span', 'ustack-fiche-etat', '');
+			var ok = el('button', 'ustack-fiche-ok', 'Enregistrer'); ok.type = 'button';
+			var plus = el('button', 'ustack-fiche-plus', 'Plus tard'); plus.type = 'button';
+			plus.addEventListener('click', function () { try { localStorage.setItem(cle, String(Date.now())); } catch (e) { /* rien */ } carte.remove(); });
+			ok.addEventListener('click', function () {
+				if (!a.value.trim() && !g.value.trim()) { etat.textContent = 'Rien à enregistrer.'; return; }
+				ok.disabled = true; etat.textContent = 'Enregistrement…';
+				fetch(url + '/update', { method: 'POST', headers: h, body: JSON.stringify({ ACTIVITE: a.value.trim(), GLOSSAIRE: g.value.trim(), priority: v.priority || 0 }) })
+					.then(function (r) { if (!r.ok) throw new Error(r.status); etat.textContent = '✅ Enregistré. Modifiable dans Espace admin, Fonctions, Fiche entreprise.'; setTimeout(function () { carte.remove(); }, 3500); })
+					.catch(function () { ok.disabled = false; etat.textContent = 'Échec de l’enregistrement.'; });
+			});
+			var ligne = el('div', 'ustack-fiche-ligne');
+			ligne.appendChild(ok); ligne.appendChild(plus); ligne.appendChild(etat);
+			carte.appendChild(a); carte.appendChild(g); carte.appendChild(ligne);
+			boite.insertBefore(carte, boite.firstChild);
+		}).catch(function () { /* rien */ });
+	}
+
 	function accueil() {
 		var existe = document.getElementById('ustack-tuiles');
 		if (location.pathname !== '/') { if (existe) existe.remove(); return; }
@@ -798,6 +833,7 @@
 		}
 		boite.appendChild(rangee);
 		form.parentNode.insertBefore(boite, form.nextSibling);
+		ficheAccueil(boite);
 		if (window.__ustackTuto) window.__ustackTuto(false);
 	}
 

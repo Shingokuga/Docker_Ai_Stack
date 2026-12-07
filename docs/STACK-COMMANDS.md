@@ -336,3 +336,4 @@ Lance par `install.sh` et `./stack upgrade` (valeurs absentes seulement). Prise 
 
 Alertes (via le webhook n8n `ustack-alertes`, comme `./stack surveillance`) : silence de plus de 15 min, service en panne, 40 puis 50 utilisateurs actifs (licence Open WebUI). Seul `POST /webhook/ustack-parc` est exposé sur `parc.<domaine>` (bloc Caddy dédié). Un battement de cœur ne contient ni secret ni conversation : nom, version, services en panne, nombre d'utilisateurs, disque.
 
+**Whisper et Kokoro.** `./stack cpu` ne démarre Whisper (reprise des passages douteux de la transcription) que sur une machine d'au moins 24 Go de RAM et 12 threads (profil Compose `whisper`, variable `VOIX_WHISPER`). Plus petite, `stt` fonctionne seul (Parakeet) et économise ~3 Go. Kokoro n'est plus démarré par défaut (le service `tts` le remplace) : ajouter `kokoro` à `COMPOSE_PROFILES` pour le reprendre.

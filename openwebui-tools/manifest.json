@@ -48,6 +48,18 @@
       "smoke": null
     },
     {
+      "id": "reflexion_adaptative",
+      "file": "reflexion_adaptative.py",
+      "name": "Réflexion adaptative",
+      "description": "Filtre global : coupe la phase de réflexion du modèle pour les messages courts et simples (la réponse part tout de suite) ; les demandes de travail la gardent.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "donnees_sensibles",
       "file": "donnees_sensibles.py",
       "name": "Données sensibles",

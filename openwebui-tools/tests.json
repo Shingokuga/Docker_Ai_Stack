@@ -3945,6 +3945,46 @@
      "messages.0.content": "bonjour"
     }
    }
+  },
+  {
+   "id": "reflexion-simple",
+   "outil": "reflexion_adaptative",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Bonjour, ça va ?"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "contient": [
+     "enable_thinking"
+    ]
+   }
+  },
+  {
+   "id": "reflexion-travail",
+   "outil": "reflexion_adaptative",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "Rédige un devis pour la boutique"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "absent": [
+     "enable_thinking"
+    ]
+   }
   }
  ]
 }

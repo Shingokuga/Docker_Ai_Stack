@@ -1387,6 +1387,10 @@ stop_inactive_backend() {
         cmd_openwebui --sans-test || echo "    ⚠️  Open WebUI pas entierement a jour : relancez ./stack openwebui"
     fi
     if printf '%s\n' "$changed" | /usr/bin/grep -qE '^(openwebui-ui/|versions\.env$)'; then
+        # Open WebUI copie openwebui-ui/ (loader.js, custom.css...) dans son dossier statique AU DEMARRAGE : sans
+        # redemarrage, les navigateurs recoivent l'ancienne version.
+        "${dc[@]}" restart open-webui >/dev/null 2>&1 || true
+        for _i in $(seq 1 40); do "${dc[@]}" ps open-webui --format '{{.Status}}' 2>/dev/null | /usr/bin/grep -q healthy && break; sleep 5; done
         echo "    controle des boutons de la barre de saisie (./stack test-interface)"
         python3 scripts/test-interface.py || echo "    ⚠️  boutons de la barre de saisie en echec : ils restent dans « + » > Integrations ; corriger openwebui-ui/loader.js"
     fi

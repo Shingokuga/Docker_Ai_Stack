@@ -1182,6 +1182,8 @@ services:
   # MARK: kokoro
   # ---------------- Kokoro-FastAPI (TTS, API OpenAI /v1/audio/speech) ----------------
   kokoro:
+    # Profil kokoro : non demarre par defaut (le service tts le remplace) ; COMPOSE_PROFILES=...,kokoro pour le reprendre.
+    profiles: ["kokoro"]
     image: ${IMG_KOKORO:?IMG_KOKORO manquant (versions.env)}
     restart: unless-stopped
     # Limites adaptables par client dans .env (0 = illimite) : KOKORO_MEM_LIMIT=6g, KOKORO_CPUS=4
@@ -1270,6 +1272,9 @@ services:
   # MARK: whisper
   # ---------------- Whisper (STT, speaches = faster-whisper, API OpenAI /v1/audio/transcriptions) ----------------
   whisper:
+    # Profil whisper : ajoute par ./stack cpu sur les machines assez grandes (>= 24 Go de RAM et 12 threads). Sans lui,
+    # le service stt se passe de la reprise des passages douteux (STT_WHISPER_URL vide).
+    profiles: ["whisper"]
     image: ${IMG_WHISPER:?IMG_WHISPER manquant (versions.env)}
     restart: unless-stopped
     # Limites adaptables par client dans .env (0 = illimite) : WHISPER_MEM_LIMIT=6g, WHISPER_CPUS=4
@@ -1345,7 +1350,7 @@ services:
       TZ: ${TZ:-Europe/Paris}
       STT_WORKERS: ${STT_WORKERS:-2}
       STT_THREADS: ${STT_THREADS:-4}
-      STT_WHISPER_URL: http://whisper:8000/v1
+      STT_WHISPER_URL: ${STT_WHISPER_URL-http://whisper:8000/v1}
       STT_LLM_URL: http://litellm:4000/v1
       STT_LLM_KEY: ${LITELLM_INSTANCE_KEY:-${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY manquant}}
       STT_LLM_MODEL: ${STT_LLM_MODEL:-chat}
