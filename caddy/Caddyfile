@@ -24,6 +24,29 @@ automatisation.{$BASE_DOMAIN} {
     reverse_proxy n8n:5678
 }
 
+# Battements de coeur des installations (tableau de bord du parc : ./stack parc). SEUL ce chemin est expose,
+# en POST ; tout le reste d'n8n reste ferme ici. Chaque installation s'authentifie par sa propre cle.
+parc.{$BASE_DOMAIN} {
+    tls internal
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+    }
+    @ping {
+        method POST
+        path /webhook/ustack-parc
+    }
+    handle @ping {
+        request_body {
+            max_size 16KB
+        }
+        reverse_proxy n8n:5678
+    }
+    handle {
+        respond 404
+    }
+}
+
 suivi-ia.{$BASE_DOMAIN} {
     tls internal
     encode zstd gzip

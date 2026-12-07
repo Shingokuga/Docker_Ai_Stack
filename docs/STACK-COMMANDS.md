@@ -322,3 +322,17 @@ ses coeurs physiques (Whisper) et sa RAM (stt : ~1,1 Go par processus, au plus u
 dans `.env` : `STT_WORKERS`, `STT_THREADS`, `WHISPER_CPU_THREADS`, `TTS_INSTANCES`, `TTS_THREADS`, `DIAR_THREADS`.
 Lance par `install.sh` et `./stack upgrade` (valeurs absentes seulement). Prise en compte :
 `docker compose up -d stt tts whisper diarization`.
+
+## ./stack parc — tableau de bord du parc
+
+| Commande | Effet |
+|---|---|
+| `./stack parc` | Tableau : mon serveur, mes clients hébergés et les installations locales (version, utilisateurs actifs sur 30 jours, dernière vue, disque, services en panne). |
+| `./stack parc ajouter <nom> --ssh user@hôte [--chemin …]` | Déclare une installation locale chez un client (clé de battement de cœur générée, workflow n8n mis à jour). |
+| `./stack parc deployer <nom>` | En SSH : écrit `PARC_URL`, `PARC_NOM`, `PARC_CLE` dans le `.env` du client et pose le cron (toutes les 5 min). |
+| `./stack parc maj <nom>… \| --tous` | En SSH : `./stack upgrade` chez le client, une installation à la fois, arrêt à la première erreur (retour arrière automatique côté client). `--verifier` : `./stack upgrade --check`, rien n'est modifié. |
+| `./stack parc ping --hotes --cron` | Pose, sur mon serveur, le cron qui envoie les battements de cœur de mon serveur et de mes clients hébergés. |
+| `./stack parc workflow` | Crée ou met à jour le workflow n8n « Parc des installations » (webhook `ustack-parc`). |
+
+Alertes (via le webhook n8n `ustack-alertes`, comme `./stack surveillance`) : silence de plus de 15 min, service en panne, 40 puis 50 utilisateurs actifs (licence Open WebUI). Seul `POST /webhook/ustack-parc` est exposé sur `parc.<domaine>` (bloc Caddy dédié). Un battement de cœur ne contient ni secret ni conversation : nom, version, services en panne, nombre d'utilisateurs, disque.
+
