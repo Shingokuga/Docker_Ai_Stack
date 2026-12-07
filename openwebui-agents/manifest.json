@@ -128,6 +128,13 @@
           "Mes images"
         ]
       }
+    },
+    {
+      "id": "lecons-llm",
+      "kb": "lecons-llm",
+      "name": "Leçons pour LLM",
+      "description": "Erreurs d'appels d'outils déjà rencontrées dans les conversations de cette installation et comment les corriger (mémo relu et validé par l'administrateur : ./stack lecons).",
+      "docs_dir_racine": "data/lecons/valides"
     }
   ],
   "agents": [
@@ -147,7 +154,8 @@
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
-        "da-image"
+        "da-image",
+        "lecons-llm"
       ],
       "tools": [
         "comfyui_images",
@@ -200,7 +208,8 @@
       "knowledge": [
         "video-remotion",
         "video-hyperframes",
-        "video-son-montage"
+        "video-son-montage",
+        "lecons-llm"
       ],
       "tools": [
         "video_preflight",
@@ -267,7 +276,8 @@
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
-        "automatisation"
+        "automatisation",
+        "lecons-llm"
       ],
       "tools": [
         "n8n_automation",
@@ -320,7 +330,8 @@
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
-        "reunion"
+        "reunion",
+        "lecons-llm"
       ],
       "tools": [
         [
@@ -376,7 +387,8 @@
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
-        "commercial"
+        "commercial",
+        "lecons-llm"
       ],
       "tools": [
         "searxng_search",
@@ -429,7 +441,8 @@
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
-        "marketing"
+        "marketing",
+        "lecons-llm"
       ],
       "tools": [
         "searxng_search",
@@ -482,7 +495,8 @@
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
-        "juridique"
+        "juridique",
+        "lecons-llm"
       ],
       "tools": [
         "docling_documents",
@@ -535,7 +549,9 @@
       "prompt": "prompt.md",
       "skills": "all",
       "outil_skills": false,
-      "knowledge": [],
+      "knowledge": [
+        "lecons-llm"
+      ],
       "tools": [
         "comfyui_images",
         "comfyui_audio",
@@ -610,7 +626,8 @@
       "skills": "all",
       "outil_skills": false,
       "knowledge": [
-        "guide-stack"
+        "guide-stack",
+        "lecons-llm"
       ],
       "tools": [
         "comfyui_images",
@@ -687,7 +704,9 @@
       ],
       "skills": "all",
       "outil_skills": false,
-      "knowledge": [],
+      "knowledge": [
+        "lecons-llm"
+      ],
       "tools": [
         "comfyui_images",
         "comfyui_audio",

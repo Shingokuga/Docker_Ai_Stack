@@ -154,6 +154,10 @@ def dir_documents(dossier):
 
 
 def documents_base(kb, skills_dir, index):
+    if kb.get("docs_dir_racine"):  # base propre a l'installation (ex. data/lecons/valides, ecrite par ./stack lecons)
+        dossier = os.path.join(ROOT, kb["docs_dir_racine"])
+        os.makedirs(dossier, exist_ok=True)
+        return dir_documents(dossier)
     if kb.get("docs_dir"):
         return dir_documents(os.path.join(AGENTS_DIR, kb["docs_dir"]))
     return kb_documents(skills_dir, [s for s in index if s["kb"] == kb["kb"]])

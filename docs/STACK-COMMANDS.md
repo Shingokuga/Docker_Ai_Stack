@@ -337,3 +337,16 @@ Lance par `install.sh` et `./stack upgrade` (valeurs absentes seulement). Prise 
 Alertes (via le webhook n8n `ustack-alertes`, comme `./stack surveillance`) : silence de plus de 15 min, service en panne, 40 puis 50 utilisateurs actifs (licence Open WebUI). Seul `POST /webhook/ustack-parc` est exposé sur `parc.<domaine>` (bloc Caddy dédié). Un battement de cœur ne contient ni secret ni conversation : nom, version, services en panne, nombre d'utilisateurs, disque.
 
 **Whisper et Kokoro.** `./stack cpu` ne démarre Whisper (reprise des passages douteux de la transcription) que sur une machine d'au moins 24 Go de RAM et 12 threads (profil Compose `whisper`, variable `VOIX_WHISPER`). Plus petite, `stt` fonctionne seul (Parakeet) et économise ~3 Go. Kokoro n'est plus démarré par défaut (le service `tts` le remplace) : ajouter `kokoro` à `COMPOSE_PROFILES` pour le reprendre.
+
+## ./stack lecons — « Leçons pour LLM »
+
+Chaque nuit à 03 h 50 (cron `./stack lecons --cron`), le script relit **les appels d'outils des conversations du jour** (pas le texte échangé) et repère les échecs : erreur, refus (« impossible », « requis », paramètre mal rempli), outil qui n'existe pas, code de sortie non nul. Un échec suivi d'une réussite du même geste devient une fiche « Comment faire… » (symptôme, cause, solution, exemple correct) rédigée par le modèle local, après nettoyage des identifiants, e-mails et secrets. Les fiches vont dans `data/lecons/propositions/`, **rien n'est publié sans validation**.
+
+| Commande | Effet |
+|---|---|
+| `./stack lecons` | Analyse les dernières 24 h ; `--jours 400` pour tout l'historique ; `--simuler` liste les échecs sans appeler le LLM. |
+| `./stack lecons valider` | Relit les fiches une par une (o = garder, n = refuser, p = plus tard), puis met à jour la base de connaissances « Leçons pour LLM » (fichier `data/lecons/valides/lecons-llm.md`), rattachée à tous les agents. |
+| `./stack lecons --cron` | Pose le cron de nuit. |
+
+Une alerte (webhook n8n) signale les nouvelles fiches à valider. Les leçons restent dans l'installation : une leçon utile à tous se reporte à la main dans le dépôt (prompt ou skill). Chez un client, la relecture des conversations n'est **pas** activée par défaut (à prévoir au contrat).
+
