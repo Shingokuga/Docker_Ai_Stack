@@ -75,6 +75,15 @@ def controles(env, precedent):
         gpu = {"temperature": t, "vram_mo": used, "vram_total_mo": total, "watts": watts}
         if t >= TEMP_MAX:
             pb["gpu:temperature"] = ("alerte", "Carte graphique a %d C (seuil %d C)" % (t, TEMP_MAX))
+    # 2b. SGLang a court de memoire GPU : le moteur reessaie ses allocations (« CUDACachingAllocator ... OOM ») et
+    # chaque reponse ralentit (82 s au lieu de 5 s le 2026-12-07). Cause : de tres longues conversations gonflent les
+    # tampons que PyTorch ne rend jamais ; seul un redemarrage libere la carte.
+    if "sglang" in en_marche:
+        lg = sh("docker", "compose", "logs", "--since", "6m", "--no-log-prefix", "sglang", timeout=30)
+        n = (lg.stdout + lg.stderr).count("CUDACachingAllocator")
+        if n >= 3:
+            pb["gpu:sglang-memoire"] = ("alerte", "SGLang manque de memoire GPU (%d alertes d'allocation en 6 min) : les reponses ralentissent. "
+                                                  "Le redemarrer : docker compose restart sglang (3-4 min). Contexte plafonne par VLLM_MAX_MODEL_LEN." % n)
     # 3. Disques
     for nom, chemin in (("racine", "/"), ("sauvegardes", os.path.expanduser(env.get("SAUVEGARDES_DIR") or "~/sauvegardes-ustack"))):
         if os.path.isdir(chemin):
