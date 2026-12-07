@@ -321,6 +321,27 @@ def juger(cas, msg, fini):
     return res, appels
 
 
+# ------------------------------------------------------------------ recapitulatif
+def recapitulatif(rapport):
+    """Tableau final : une ligne par cas (✅ reussi, ❌ echec, 💥 plante, ⚪ ignore) et le compte."""
+    icones = {"REUSSI": "✅", "ECHEC": "❌", "ERREUR": "💥", "IGNORE": "⚪"}
+    lignes = ["╔══ RÉCAPITULATIF " + "═" * 50]
+    for r in rapport:
+        pb = ""
+        if r["statut"] == "ECHEC":
+            pb = "  ← " + " ; ".join(c["critere"] for c in r.get("criteres", []) if not c["ok"])[:90]
+        elif r["statut"] == "ERREUR":
+            pb = "  ← " + r.get("detail", "")[:90]
+        duree = (" %4d s" % r["duree_s"]) if r.get("duree_s") is not None else "      "
+        lignes.append("║ %s  %-24s %-34s%s%s" % (icones.get(r["statut"], "?"), r["agent"][:24], r["cas"][:34], duree, pb))
+    n = {k: sum(1 for r in rapport if r["statut"] == k) for k in icones}
+    lignes.append("╠" + "═" * 67)
+    lignes.append("║ ✅ %d réussi(s)   ❌ %d échec(s)   💥 %d planté(s)   ⚪ %d ignoré(s)   — %d cas"
+                  % (n["REUSSI"], n["ECHEC"], n["ERREUR"], n["IGNORE"], len(rapport)))
+    lignes.append("╚" + "═" * 67)
+    return "\n".join(lignes)
+
+
 # ------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser()
@@ -402,6 +423,7 @@ def main():
                         "reponse": (msg.get("content") or "")[:2000]})
 
     joues = len(choisis) - ignores
+    print("\n" + recapitulatif(rapport))
     chemin = args.json or os.path.join(ROOT, "data", "evals", debut.strftime("%Y%m%d-%H%M%S") + ".json")
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     with open(chemin, "w", encoding="utf-8") as f:

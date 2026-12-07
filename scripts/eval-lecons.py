@@ -4,6 +4,7 @@
     ./stack eval-lecons                 rejoue la serie « erreurs » (openwebui-agents/evals.json), compte les erreurs, compare au passage precedent
     ./stack eval-lecons --cas a,b       seulement certains cas (ids sans le prefixe « err- » acceptes)
     ./stack eval-lecons --historique    affiche les mesures passees sans rien rejouer
+    ./stack eval-lecons --dernier       reaffiche le tableau recapitulatif du dernier passage complet (aussi : data/evals/dernier-recapitulatif.txt)
     ./stack eval-lecons --cron          pose le cron quotidien (05 h 00, apres la relecture des conversations de 03 h 50)
 
 Principe : ~65 situations choisies pour provoquer des erreurs d'outils (fichier absent, parametre faux, commande refusee,
@@ -71,6 +72,51 @@ def compter(api, rapport):
     return cas_res, par_outil
 
 
+def recapitulatif(m, rapport):
+    """Une ligne par cas : 🟢 aucune erreur d'outil, 🟠 des erreurs d'outil, 🔴 reponse en panne, ⚪ ignore."""
+    statuts = {c["cas"]: c for c in (rapport or {}).get("cas", [])}
+    lignes = ["╔══ SÉRIE « ERREURS » — %s — %d fiche(s) en base " % (m["date"], m["fiches"]) + "═" * 18]
+    n = {"🟢": 0, "🟠": 0, "🔴": 0, "⚪": 0}
+    for c in m["cas"]:
+        st = statuts.get(c["cas"], {})
+        if st.get("statut") == "ERREUR" or any(not x["ok"] and x["critere"] == "reponse terminee" for x in st.get("criteres", [])):
+            ic = "🔴"
+        elif c["echecs"]:
+            ic = "🟠"
+        else:
+            ic = "🟢"
+        n[ic] += 1
+        lignes.append("║ %s  %-24s %-32s %2d appel(s)  %2d échec(s)  %4s s" % (
+            ic, (c.get("agent") or "")[:24], c["cas"].replace("err-", "")[:32], c["appels"], c["echecs"], int(c.get("duree_s") or 0)))
+        for dtl in c.get("detail", [])[:2]:
+            lignes.append("║        ↳ " + dtl[:100])
+    n["⚪"] = sum(1 for c in (rapport or {}).get("cas", []) if c.get("statut") == "IGNORE")
+    lignes.append("╠" + "═" * 70)
+    lignes.append("║ 🟢 %d sans erreur   🟠 %d avec erreur(s)   🔴 %d en panne   ⚪ %d ignoré(s)   — %d cas"
+                  % (n["🟢"], n["🟠"], n["🔴"], n["⚪"], len(m["cas"]) + n["⚪"]))
+    lignes.append("║ %s" % resume(m))
+    lignes.append("╚" + "═" * 70)
+    return "\n".join(lignes)
+
+
+def dernier(_a=None):
+    ms = [x for x in charger() if not x.get("partiel")]
+    if not ms:
+        print("Aucune mesure complète : ./stack eval-lecons")
+        return 1
+    dossier = os.path.join(ROOT, "data", "evals")
+    rapports = sorted(f for f in os.listdir(dossier) if f.startswith("lecons-")) if os.path.isdir(dossier) else []
+    rapport = None
+    if rapports:
+        try:
+            with open(os.path.join(dossier, rapports[-1]), encoding="utf-8") as f:
+                rapport = json.load(f)
+        except (OSError, ValueError):
+            pass
+    print(recapitulatif(ms[-1], rapport))
+    return 0
+
+
 def resume(m):
     return "%d echec(s) sur %d appel(s) d'outils (%.1f %%), %d cas, %d fiche(s) dans la base" % (
         m["echecs"], m["appels"], 100.0 * m["echecs"] / max(1, m["appels"]), m["cas_joues"], m["fiches"])
@@ -100,10 +146,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cas")
     ap.add_argument("--historique", action="store_true")
+    ap.add_argument("--dernier", action="store_true", help="reaffiche le tableau recapitulatif du dernier passage complet")
     ap.add_argument("--cron", action="store_true")
     a = ap.parse_args()
     if a.historique:
         return historique()
+    if a.dernier:
+        return dernier()
     if a.cron:
         return cron(a)
     rapport_json = os.path.join(ROOT, "data", "evals", "lecons-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
@@ -129,7 +178,11 @@ def main():
     os.makedirs(os.path.dirname(MESURES), exist_ok=True)
     with open(MESURES, "w", encoding="utf-8") as f:
         json.dump(mesures, f, ensure_ascii=False, indent=1)
-    print("\n== Mesure du jour : " + resume(m))
+    print("\n" + recapitulatif(m, rapport))
+    os.makedirs(os.path.join(ROOT, "data", "evals"), exist_ok=True)
+    with open(os.path.join(ROOT, "data", "evals", "dernier-recapitulatif.txt"), "w", encoding="utf-8") as f:
+        f.write(recapitulatif(m, rapport) + "\n")
+    print("\nÉchecs par outil :")
     for outil, n in list(m["par_outil"].items())[:8]:
         print("   %3d  %s" % (n, outil))
     if precedent and not a.cas:
