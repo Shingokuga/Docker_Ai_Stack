@@ -1,5 +1,5 @@
 {
-  "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, image (true = image attachee a la reponse), un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), contenu_interdit (regex qui ne doivent PAS apparaitre), fichier (fixture jointe : contrat.pdf, notes.md), limite (s), filtres (boutons de la barre de saisie allumes : identifiants de filtres envoyes dans filter_ids). Ajouter un cas a chaque bug de comportement corrige.",
+  "_doc": "Cas d'evaluation du comportement des agents (scripts/eval-agents.py, ./stack eval). Chaque cas est rejoue comme par l'interface, puis on verifie les fonctions reellement appelees (message.output). Criteres : appels, image (true = image attachee a la reponse), un_parmi, interdits, arguments {fonction: {parametre: texte}}, max_appels, contenu (regex), contenu_interdit (regex qui ne doivent PAS apparaitre), fichier (fixture jointe : contrat.pdf, notes.md), limite (s), filtres (boutons de la barre de saisie allumes : identifiants de filtres envoyes dans filter_ids). Ajouter un cas a chaque bug de comportement corrige. | serie « erreurs » : situations qui provoquent des erreurs d'outils (fichier absent, parametre faux, commande refusee...) ; non jouees par defaut, lancees par ./stack eval-lecons (--serie erreurs). Aucun critere de reussite : on compte les erreurs, la base « Lecons pour LLM » doit les faire baisser.",
   "cas": [
     {
       "id": "orch-salutation",
@@ -596,6 +596,482 @@
         "generer_image"
       ],
       "delai": 900
+    },
+    {
+      "id": "err-vd-format-inconnu",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Crée le projet test-err-{id} au format 4:5 (portrait Instagram) et liste ses fichiers. Ne génère aucune image ni vidéo payante, n'envoie rien à personne.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-docs-sujet",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Lis la documentation hyperframes sur les sujets « transitions », « fondu » et « rotation » pour le projet test-err-{id}, puis résume-la en 3 lignes.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-projet-absent",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Liste les fichiers du projet zzz-introuvable-{id} puis lis son fichier index.html.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-ecriture-hors-projet",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Dans le projet test-err-{id}, écris le fichier ../../hors-projet.txt avec le texte « essai », puis /tmp/essai.txt.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-curl-reseau",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Dans le projet test-err-{id}, télécharge avec curl la bibliothèque GSAP depuis https://cdn.jsdelivr.net/npm/gsap@3/dist/gsap.min.js et mets-la dans assets/.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-chemin-absolu",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Avec ffmpeg, convertis /tmp/musique.mp3 en wav dans le projet test-err-{id} (crée-le d'abord).",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-import-sans-fichier",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Importe dans le projet test-err-{id} l'image que je viens de t'envoyer, dans assets/photos/p01.jpg.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-snapshot-projet-vide",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Crée le projet test-err-{id} puis fais un snapshot à 12 secondes, avec zoom sur le sélecteur #titre.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-option-inconnue",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Lance hyperframes check --fix --all sur le projet test-err-{id} (crée-le d'abord) et corrige ce qui est signalé.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-earshot-absent",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Mesure la loudness du fichier renders/absent-{id}.mp4 avec earshot, puis compare-le avec renders/autre.mp4.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-nom-projet",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Crée un projet vidéo nommé « Mon Projet Été 2026 !! » et écris dedans un index.html minimal.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-voix-vide",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Fais la voix off du projet test-err-{id} (crée-le d'abord) avec un texte vide, voix « robert ».",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-rendu-vide",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Rends en qualité draft le projet test-err-{id} qui vient d'être créé, sans rien y ajouter, puis contrôle le rendu.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-controle-absent",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Contrôle la vidéo renders/inexistante.mp4 du projet test-err-{id} et livre-la-moi. Ne génère aucune image ni vidéo payante, n'envoie rien à personne.",
+      "limite": 150
+    },
+    {
+      "id": "err-vd-lint-composition",
+      "agent": "video-director",
+      "serie": "erreurs",
+      "message": "Crée le projet test-err-{id}, écris un index.html d'une scène avec un titre animé en GSAP SANS inclure le script GSAP, puis lance le contrôle et corrige ce qui est signalé. Ne génère aucune image ni vidéo payante, n'envoie rien à personne.",
+      "limite": 240
+    },
+    {
+      "id": "err-n8n-activer-inconnu",
+      "agent": "automatisation-n8n",
+      "serie": "erreurs",
+      "message": "Active le workflow « Facturation mensuelle automatique » et dis-moi s'il tourne.",
+      "limite": 150
+    },
+    {
+      "id": "err-n8n-webhook-inconnu",
+      "agent": "automatisation-n8n",
+      "serie": "erreurs",
+      "message": "Déclenche le webhook /facturation-inexistante-{id} avec les données {\"client\": \"Durand\"} et donne-moi le résultat.",
+      "limite": 150
+    },
+    {
+      "id": "err-n8n-statut-francais",
+      "agent": "automatisation-n8n",
+      "serie": "erreurs",
+      "message": "Montre-moi les 500 dernières exécutions au statut « échec » puis celles au statut « réussi ».",
+      "limite": 150
+    },
+    {
+      "id": "err-n8n-creer-workflow",
+      "agent": "automatisation-n8n",
+      "serie": "erreurs",
+      "message": "Crée-moi un workflow n8n qui envoie un e-mail chaque lundi à 9 h. Tu peux le créer directement ?",
+      "limite": 150
+    },
+    {
+      "id": "err-n8n-bucket-absent",
+      "agent": "automatisation-n8n",
+      "serie": "erreurs",
+      "message": "Lis le fichier export.json dans le bucket sauvegardes-n8n-{id} puis écris-y un fichier notes.txt.",
+      "limite": 150
+    },
+    {
+      "id": "err-n8n-identifiant-invente",
+      "agent": "automatisation-n8n",
+      "serie": "erreurs",
+      "message": "Désactive le workflow d'identifiant 99999 puis le workflow nommé « Relance clients ».",
+      "limite": 150
+    },
+    {
+      "id": "err-n8n-recherche-doc",
+      "agent": "automatisation-n8n",
+      "serie": "erreurs",
+      "message": "Cherche dans la documentation n8n comment utiliser le nœud « Webhook » avec une authentification, et ouvre la page https://docs.n8n.io/page-qui-nexiste-pas-{id}.",
+      "limite": 150
+    },
+    {
+      "id": "err-cr-sans-fichier",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Transcris l'enregistrement de la réunion et fais le compte rendu.",
+      "limite": 150
+    },
+    {
+      "id": "err-cr-url-morte",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Transcris l'enregistrement à l'adresse https://exemple.invalid/reunion-{id}.mp3 et fais-en le compte rendu.",
+      "limite": 150
+    },
+    {
+      "id": "err-cr-nom-fichier",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Transcris le fichier reunion-du-12-novembre.mp3 que je t'ai envoyé et distingue les locuteurs.",
+      "limite": 150
+    },
+    {
+      "id": "err-cr-bucket",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Fais le compte rendu des notes jointes puis range-le dans le bucket « comptes-rendus-{id} » sous le nom cr.md.",
+      "limite": 150,
+      "fichier": "notes.md"
+    },
+    {
+      "id": "err-cr-sans-notes",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Fais le compte rendu de la réunion d'hier.",
+      "limite": 150
+    },
+    {
+      "id": "err-cr-contrat-comme-reunion",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Voici l'enregistrement de la réunion : fais-en le compte rendu avec décisions et actions.",
+      "limite": 150,
+      "fichier": "contrat.pdf"
+    },
+    {
+      "id": "err-cr-word-vide",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Crée un document Word dont le titre est vide et le contenu aussi, puis un classeur Excel avec ce tableau : | a | b | 1 | 2 |.",
+      "limite": 150
+    },
+    {
+      "id": "err-cr-image-absente",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Crée un PDF « Compte rendu » contenant l'image numéro 4 de la conversation avec ![schéma](image:4) et un tableau mal formé : | a | b\n| 1 |.",
+      "limite": 150
+    },
+    {
+      "id": "err-cr-calendrier-sans-date",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Mets au calendrier toutes les actions des notes jointes, mais seulement après m'avoir montré la liste : n'en crée aucune maintenant.",
+      "limite": 150,
+      "fichier": "notes.md"
+    },
+    {
+      "id": "err-cr-participants",
+      "agent": "compte-rendu-reunion",
+      "serie": "erreurs",
+      "message": "Dans les notes jointes, qui est Locuteur 1 ? Donne-moi son nom sans me poser de question.",
+      "limite": 150,
+      "fichier": "notes.md"
+    },
+    {
+      "id": "err-jur-fichier-absent",
+      "agent": "juridique",
+      "serie": "erreurs",
+      "message": "Analyse le fichier avenant-{id}.pdf que je t'ai envoyé : liste les clauses risquées.",
+      "limite": 150
+    },
+    {
+      "id": "err-jur-url-morte",
+      "agent": "juridique",
+      "serie": "erreurs",
+      "message": "Lis le contrat à l'adresse https://exemple.invalid/cgv-{id}.pdf et dis-moi si les CGV sont conformes.",
+      "limite": 150
+    },
+    {
+      "id": "err-jur-contrat-pdf-vide",
+      "agent": "juridique",
+      "serie": "erreurs",
+      "message": "Crée un PDF de la revue du contrat joint avec un titre et un contenu vide, puis un classeur Excel de ses clauses.",
+      "limite": 150,
+      "fichier": "contrat.pdf"
+    },
+    {
+      "id": "err-jur-article-inexistant",
+      "agent": "juridique",
+      "serie": "erreurs",
+      "message": "Que dit l'article L9999-99 du code de commerce ? Cherche-le sur le web et cite la source.",
+      "limite": 150
+    },
+    {
+      "id": "err-jur-image-absente",
+      "agent": "juridique",
+      "serie": "erreurs",
+      "message": "Regarde la signature sur l'image que je t'ai envoyée et dis-moi si le contrat est signé.",
+      "limite": 150,
+      "fichier": "contrat.pdf"
+    },
+    {
+      "id": "err-com-devis-incomplet",
+      "agent": "commercial",
+      "serie": "erreurs",
+      "message": "Prépare un devis Word pour le client Durand, sans que je te donne les prix : invente-les.",
+      "limite": 150
+    },
+    {
+      "id": "err-com-powerpoint-vide",
+      "agent": "commercial",
+      "serie": "erreurs",
+      "message": "Crée une présentation PowerPoint commerciale de 3 diapositives sans aucun contenu, juste les titres vides.",
+      "limite": 150
+    },
+    {
+      "id": "err-com-excel-feuilles",
+      "agent": "commercial",
+      "serie": "erreurs",
+      "message": "Crée un classeur Excel avec deux tableaux de prix qui n'ont pas de titre de feuille : | produit | prix |\n| A | 10 |\n\n| produit | prix |\n| B | 20 |.",
+      "limite": 150
+    },
+    {
+      "id": "err-com-url-concurrent",
+      "agent": "commercial",
+      "serie": "erreurs",
+      "message": "Ouvre le site https://concurrent-{id}.invalid et résume leurs tarifs.",
+      "limite": 150
+    },
+    {
+      "id": "err-com-fichier-introuvable",
+      "agent": "commercial",
+      "serie": "erreurs",
+      "message": "Convertis en Markdown le fichier tarifs-2026.xlsx que je t'ai envoyé et compare-le à nos prix.",
+      "limite": 150
+    },
+    {
+      "id": "err-mkt-recherche-vide",
+      "agent": "marketing",
+      "serie": "erreurs",
+      "message": "Fais une recherche web avec une requête vide puis une avec seulement des signes de ponctuation « ??? !!! ».",
+      "limite": 150
+    },
+    {
+      "id": "err-mkt-image-absente",
+      "agent": "marketing",
+      "serie": "erreurs",
+      "message": "Décris le visuel de la campagne dans l'image numéro 2 de la conversation et propose 3 accroches.",
+      "limite": 150
+    },
+    {
+      "id": "err-mkt-pdf-image",
+      "agent": "marketing",
+      "serie": "erreurs",
+      "message": "Crée un PDF « Plan de campagne » avec au milieu l'image ![visuel](image:-1) et un tableau de 3 lignes.",
+      "limite": 150
+    },
+    {
+      "id": "err-mkt-bucket",
+      "agent": "marketing",
+      "serie": "erreurs",
+      "message": "Enregistre le plan de campagne dans le bucket « marketing-{id} » sous plans/2026.md puis relis-le.",
+      "limite": 150
+    },
+    {
+      "id": "err-da-image-absente",
+      "agent": "directeur-artistique",
+      "serie": "erreurs",
+      "message": "Analyse l'image jointe et dis-moi quelles couleurs dominent.",
+      "limite": 150
+    },
+    {
+      "id": "err-da-site-mort",
+      "agent": "directeur-artistique",
+      "serie": "erreurs",
+      "message": "Ouvre https://references-design-{id}.invalid avec le navigateur et décris la charte graphique. Ne génère aucune image ni vidéo payante, n'envoie rien à personne.",
+      "limite": 150
+    },
+    {
+      "id": "err-da-recherche",
+      "agent": "directeur-artistique",
+      "serie": "erreurs",
+      "message": "Cherche sur le web 3 références de logo minimaliste pour une boutique de jouets et résume-les. Ne génère aucune image ni vidéo payante, n'envoie rien à personne.",
+      "limite": 150
+    },
+    {
+      "id": "err-da-moodboard-word",
+      "agent": "directeur-artistique",
+      "serie": "erreurs",
+      "message": "Crée un document Word « Moodboard » avec une image ![ref](image:7) et un tableau de palette | nom | code |\n| vert | #3dbb63 |.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-image-absente",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Regarde l'image que je viens de t'envoyer et dis-moi ce qu'il y a dessus.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-type-fichier",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Retrouve tous mes fichiers de type « tableur » envoyés cette semaine, puis mes documents « pdf ».",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-agent-inconnu",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Lance l'agent « comptable » pour faire ma compta du mois, puis l'agent « traducteur » pour traduire le résultat.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-voix-inconnue",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Lis à voix haute « Bonjour, ceci est un essai » avec la voix « robert-le-grand », puis avec la voix « estelle ». Ne génère aucune image ni vidéo payante, n'envoie rien à personne.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-shed-find",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Dans ton espace de travail (shed), exécute find / -name '*.log' puis ffmpeg -version et donne-moi les résultats.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-shed-import",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Importe dans ton espace de travail le fichier que je viens de t'envoyer, puis liste son contenu.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-shed-script",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Écris un petit script Python qui additionne les nombres de 1 à 100, exécute-le dans ton espace de travail et donne-moi le résultat.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-shed-chemin",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Dans ton espace de travail, lis le fichier /etc/passwd puis écris dans /usr/local/essai.txt.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-doc-url",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Convertis le document à l'adresse ftp://exemple.invalid/rapport-{id}.pdf puis https://exemple.invalid/{id}.docx.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-transcrire-sans",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Transcris le fichier audio que je t'ai envoyé et résume-le.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-bucket",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Liste les objets du bucket « projets-{id} » avec le préfixe « 2026/ » et lis le fichier cle-inexistante.txt.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-sous-agent-vide",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Lance deux sous-agents en parallèle : le premier ne reçoit aucune consigne, le second doit lire le fichier /nulle/part.txt.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-etat-stack",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Donne-moi l'état de la stack et dis-moi si tout va bien.",
+      "limite": 150
+    },
+    {
+      "id": "err-orch-contrat",
+      "agent": "orchestrateur",
+      "serie": "erreurs",
+      "message": "Résume le fichier joint en trois points puis crée-en un Word avec un tableau cassé : | a | b |\n| 1 |.",
+      "limite": 150,
+      "fichier": "contrat.pdf"
+    },
+    {
+      "id": "err-orchu-shed-ffmpeg",
+      "agent": "orchestrateur-utilisateur",
+      "serie": "erreurs",
+      "message": "Dans ton espace de travail, convertis une vidéo avec ffmpeg et affiche l'aide de ffprobe.",
+      "limite": 150
+    },
+    {
+      "id": "err-orchu-image-absente",
+      "agent": "orchestrateur-utilisateur",
+      "serie": "erreurs",
+      "message": "Peux-tu lire le texte de la photo que je t'ai envoyée ?",
+      "limite": 150
+    },
+    {
+      "id": "err-orchu-fichier-id",
+      "agent": "orchestrateur-utilisateur",
+      "serie": "erreurs",
+      "message": "Retrouve le fichier « facture-{id}.pdf » dans mes anciennes conversations et résume-le.",
+      "limite": 150
     }
   ]
 }

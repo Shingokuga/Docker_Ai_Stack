@@ -1750,6 +1750,10 @@ case "${1:-}" in
         # controle de la stack, alerte n8n -> Telegram quand l'etat change ; --etat, --test, --cron (toutes les 5 min)
         exec python3 scripts/surveillance.py "${@:2}"
         ;;
+    eval-lecons)
+        # rejoue la serie « erreurs » (situations a erreurs d'outils), compte les echecs, compare au passage precedent
+        exec python3 scripts/eval-lecons.py "${@:2}"
+        ;;
     lecons)
         # « Lecons pour LLM » : relit les conversations du jour, propose des fiches (echec -> correction) ; valider = les publier
         exec python3 scripts/lecons.py "${@:2}"

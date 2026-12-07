@@ -23,7 +23,8 @@ Criteres d'un cas (tous facultatifs) :
   limite      : secondes d'attente (defaut 240)
 Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
 
-Usage : eval-agents.py [agent ...] [--cas id1,id2] [--modele id] [--json chemin]
+Usage : eval-agents.py [agent ...] [--cas id1,id2] [--modele id] [--serie nom] [--json chemin]
+  serie    : cas d'une serie (champ « serie » : ex. erreurs, situations a erreurs) ignores par defaut, joues avec --serie.
   --modele : rejoue les cas choisis sur un autre modele, pour comparer (ex. orchestrateur --modele orchestrateur-spark).
 Sortie : une ligne par critere, un bilan, data/evals/<date>.json ; code 1 si un cas echoue.
 """
@@ -260,12 +261,14 @@ def main():
     ap.add_argument("--cas", help="identifiants de cas, separes par des virgules")
     ap.add_argument("--json", help="fichier de resultats (defaut : data/evals/<date>.json)")
     ap.add_argument("--modele", help="rejouer les cas sur ce modele (comparaison), au lieu de l'agent du cas")
+    ap.add_argument("--serie", help="jouer UNIQUEMENT les cas de cette serie (ex. erreurs) ; sans cette option, les cas d'une serie sont ignores")
     args = ap.parse_args()
 
     with open(EVALS, encoding="utf-8") as f:
         tous = json.load(f)["cas"]
     choisis = [c for c in tous if (not args.agents or c["agent"] in args.agents)
-               and (not args.cas or c["id"] in args.cas.split(","))]
+               and (not args.cas or c["id"] in args.cas.split(","))
+               and (c.get("serie") == args.serie if args.serie else not c.get("serie"))]
     if not choisis:
         err("Aucun cas a jouer (agents : " + ", ".join(args.agents) + ", cas : " + str(args.cas) + ").")
         return 1

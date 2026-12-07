@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""eval-lecons.py — mesure si la base « Leçons pour LLM » fait baisser les erreurs d'outils (./stack eval-lecons).
+
+    ./stack eval-lecons                 rejoue la serie « erreurs » (openwebui-agents/evals.json), compte les erreurs, compare au passage precedent
+    ./stack eval-lecons --cas a,b       seulement certains cas (ids sans le prefixe « err- » acceptes)
+    ./stack eval-lecons --historique    affiche les mesures passees sans rien rejouer
+    ./stack eval-lecons --cron          pose le cron quotidien (05 h 00, apres la relecture des conversations de 03 h 50)
+
+Principe : ~65 situations choisies pour provoquer des erreurs d'outils (fichier absent, parametre faux, commande refusee,
+outil qui n'existe pas...). Chaque jour on rejoue LES MEMES. Pas de critere de reussite : on compte, dans les conversations
+enregistrees, les appels d'outils en echec (meme detecteur que ./stack lecons). La base « Leçons pour LLM » grossit entre
+deux passages ; si elle sert, le nombre d'echecs par appel baisse. Chaque passage note le nombre de fiches validees.
+Resultats : data/lecons/mesures.json. Les conversations de la serie alimentent aussi la relecture de nuit.
+"""
+import argparse
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+from webui_common import connect, read_env  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("lecons", os.path.join(ROOT, "scripts", "lecons.py"))
+lecons = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lecons)
+
+MESURES = os.path.join(lecons.DOSSIER, "mesures.json")
+
+
+def charger():
+    try:
+        with open(MESURES, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def nb_fiches():
+    try:
+        with open(lecons.FICHIER_VALIDE, encoding="utf-8") as f:
+            return len(re.findall(r"^## ", f.read(), re.M))
+    except OSError:
+        return 0
+
+
+def compter(api, rapport):
+    """Echecs d'outils dans les conversations d'un rapport eval-agents."""
+    cas_res, par_outil = [], {}
+    for c in rapport.get("cas", []):
+        if not c.get("conversation"):
+            continue
+        code, rep = api.call("GET", "/api/v1/chats/" + c["conversation"].split("/c/")[-1])
+        msgs = ((((rep or {}).get("chat") or {}).get("history") or {}).get("messages") or {}) if code == 200 else {}
+        appels, echecs, detail = 0, 0, []
+        for m in msgs.values():
+            if m.get("role") != "assistant" or not isinstance(m.get("output"), list):
+                continue
+            for nom, args, texte, motif in lecons.evenements(m["output"]):
+                appels += 1
+                if motif:
+                    echecs += 1
+                    par_outil[nom] = par_outil.get(nom, 0) + 1
+                    detail.append("%s : %s" % (nom, lecons.nettoyer(texte, 90)))
+        cas_res.append({"cas": c["cas"], "agent": c.get("agent"), "appels": appels, "echecs": echecs,
+                        "duree_s": c.get("duree_s"), "detail": detail[:4]})
+    return cas_res, par_outil
+
+
+def resume(m):
+    return "%d echec(s) sur %d appel(s) d'outils (%.1f %%), %d cas, %d fiche(s) dans la base" % (
+        m["echecs"], m["appels"], 100.0 * m["echecs"] / max(1, m["appels"]), m["cas_joues"], m["fiches"])
+
+
+def historique(_a=None):
+    ms = charger()
+    if not ms:
+        print("Aucune mesure : ./stack eval-lecons")
+        return 0
+    print("%-17s %-7s %-8s %-8s %-9s %s" % ("DATE", "CAS", "APPELS", "ECHECS", "TAUX", "FICHES EN BASE"))
+    for m in ms:
+        print("%-17s %-7d %-8d %-8d %-8.1f%% %d" % (m["date"], m["cas_joues"], m["appels"], m["echecs"], 100.0 * m["echecs"] / max(1, m["appels"]), m["fiches"]))
+    return 0
+
+
+def cron(_a):
+    ligne = "0 5 * * * cd %s && python3 scripts/eval-lecons.py >> %s/eval-lecons.log 2>&1 # ustack-eval-lecons" % (ROOT, os.path.expanduser("~"))
+    cr = subprocess.run(["crontab", "-l"], capture_output=True, text=True).stdout
+    nouveau = "".join(l + "\n" for l in cr.splitlines() if "# ustack-eval-lecons" not in l) + ligne + "\n"
+    subprocess.run(["crontab", "-"], input=nouveau, text=True)
+    print("✅ cron pose : passage quotidien à 05 h 00")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--cas")
+    ap.add_argument("--historique", action="store_true")
+    ap.add_argument("--cron", action="store_true")
+    a = ap.parse_args()
+    if a.historique:
+        return historique()
+    if a.cron:
+        return cron(a)
+    rapport_json = os.path.join(ROOT, "data", "evals", "lecons-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
+    cmd = [sys.executable, os.path.join(ROOT, "scripts", "eval-agents.py"), "--serie", "erreurs", "--json", rapport_json]
+    if a.cas:
+        cmd += ["--cas", ",".join(x if x.startswith("err-") else "err-" + x for x in a.cas.split(","))]
+    subprocess.run(cmd, cwd=ROOT)  # code de sortie ignore : aucun critere, seul le comptage compte
+    try:
+        with open(rapport_json, encoding="utf-8") as f:
+            rapport = json.load(f)
+    except (OSError, ValueError):
+        print("❌ pas de rapport : l'evaluation n'a pas abouti.", file=sys.stderr)
+        return 1
+    api, _ = connect(read_env())
+    cas_res, par_outil = compter(api, rapport)
+    m = {"date": time.strftime("%Y-%m-%d %H:%M"), "fiches": nb_fiches(), "cas_joues": len(cas_res),
+         "appels": sum(c["appels"] for c in cas_res), "echecs": sum(c["echecs"] for c in cas_res),
+         "par_outil": dict(sorted(par_outil.items(), key=lambda x: -x[1])), "cas": cas_res,
+         "partiel": bool(a.cas)}
+    mesures = charger()
+    precedent = next((x for x in reversed(mesures) if not x.get("partiel")), None)
+    mesures.append(m)
+    os.makedirs(os.path.dirname(MESURES), exist_ok=True)
+    with open(MESURES, "w", encoding="utf-8") as f:
+        json.dump(mesures, f, ensure_ascii=False, indent=1)
+    print("\n== Mesure du jour : " + resume(m))
+    for outil, n in list(m["par_outil"].items())[:8]:
+        print("   %3d  %s" % (n, outil))
+    if precedent and not a.cas:
+        d = m["echecs"] - precedent["echecs"]
+        print("== Passage precedent (%s) : %s\n== Evolution : %+d echec(s) ; %+d fiche(s) en base" % (
+            precedent["date"], resume(precedent), d, m["fiches"] - precedent["fiches"]))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
