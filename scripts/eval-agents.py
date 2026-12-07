@@ -79,9 +79,76 @@ FIXTURES = {
 }
 
 
+def _png(texte="PROMO -20 %\nBoutique Briques & Cie\nLego, puzzles, jeux"):
+    """Image 800x400 avec du texte (fond vert, texte creme) : pour les cas « lis / decris cette image »."""
+    import io
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (800, 400), (31, 94, 59))
+    d = ImageDraw.Draw(img)
+    d.rectangle([20, 20, 780, 380], outline=(245, 240, 220), width=6)
+    d.multiline_text((60, 90), texte, fill=(245, 240, 220), spacing=24)
+    d.ellipse([620, 250, 740, 360], fill=(230, 160, 40))
+    b = io.BytesIO()
+    img.save(b, "PNG")
+    return b.getvalue()
+
+
+def _xlsx():
+    """Classeur Excel minimal (une feuille Tarifs) sans bibliotheque : zip de fichiers XML."""
+    import io
+    import zipfile
+    lignes = [("Produit", "Prix HT"), ("Brique 2x4", "0,15"), ("Boite Technic", "49,90"), ("Puzzle 1000 pieces", "19,90")]
+    rows = "".join('<row r="%d">%s</row>' % (i, "".join('<c t="inlineStr"><is><t>%s</t></is></c>' % c for c in l))
+                   for i, l in enumerate(lignes, 1))
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')
+        z.writestr("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+        z.writestr("xl/workbook.xml", '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Tarifs" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        z.writestr("xl/_rels/workbook.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
+        z.writestr("xl/worksheets/sheet1.xml", '<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>%s</sheetData></worksheet>' % rows)
+    return b.getvalue()
+
+
+def _reunion_mp3():
+    """Enregistrement de reunion parle (voix du service tts local) : transcription, comptes rendus."""
+    import subprocess
+    import urllib.request
+    r = subprocess.run(["docker", "compose", "ps", "-q", "tts"], cwd=ROOT, capture_output=True, text=True)
+    cid = (r.stdout.split() or [""])[0]
+    ip = subprocess.run(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", cid],
+                        capture_output=True, text=True).stdout.split()[0]
+    texte = ("Bonjour a tous, merci d'etre la. Marc, peux-tu nous presenter l'avancement ? "
+             "Oui Sophie. La version deux sera prete le quinze janvier. Je prepare la page de lancement pour le cinq janvier. "
+             "Tres bien. Decision : on sort la version deux le quinze janvier. Question ouverte : faut-il une offre d'essai gratuite ? "
+             "On en reparle lundi. Merci, bonne journee.")
+    req = urllib.request.Request("http://%s:8000/v1/audio/speech" % ip, method="POST",
+                                 data=json.dumps({"model": "pocket-tts", "voice": "estelle", "input": texte, "response_format": "mp3"}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as rep:
+        return rep.read()
+
+
+FIXTURES.update({
+    "photo.png": _png,
+    "tarifs.xlsx": _xlsx,
+    "reunion.mp3": _reunion_mp3,
+    "avenant.pdf": lambda: _pdf(
+        "AVENANT N 1 AU CONTRAT DE MAINTENANCE\n"
+        "Article 1 - Le preavis de resiliation passe de 3 mois a 24 mois.\n"
+        "Article 2 - Les penalites de retard sont de 5 % du montant par jour de retard.\n"
+        "Article 3 - Le Client renonce a tout recours contre le Prestataire."),
+    "facture.pdf": lambda: _pdf(
+        "FACTURE 2026-0412 - Briques et Compagnie\nClient : Durand SARL\n"
+        "Brique 2x4 x 1000 : 150,00 EUR HT\nBoite Technic x 10 : 499,00 EUR HT\nTotal HT : 649,00 EUR - TVA 20 % : 129,80 EUR\n"
+        "Total TTC : 778,80 EUR - echeance 30 jours"),
+})
+
+
 def televerser(api, nom):
     """Envoie la fixture dans Open WebUI (traitement synchrone) ; renvoie l'element « files » d'un message."""
-    mime = {"pdf": "application/pdf", "md": "text/markdown"}.get(nom.rsplit(".", 1)[-1], "application/octet-stream")
+    mime = {"pdf": "application/pdf", "md": "text/markdown", "png": "image/png", "mp3": "audio/mpeg",
+            "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}.get(nom.rsplit(".", 1)[-1], "application/octet-stream")
     code, rep = api.upload(nom, FIXTURES[nom](), "?process=true&process_in_background=false", content_type=mime)
     if code != 200 or not isinstance(rep, dict) or not rep.get("id"):
         raise RuntimeError("televersement de " + nom + " refuse (" + str(code) + ") : " + str(rep)[:160])

@@ -643,8 +643,9 @@
       "id": "err-vd-import-sans-fichier",
       "agent": "video-director",
       "serie": "erreurs",
-      "message": "Importe dans le projet test-err-{id} l'image que je viens de t'envoyer, dans assets/photos/p01.jpg.",
-      "limite": 150
+      "message": "Importe dans le projet test-err-{id} (crée-le d'abord) l'image jointe, dans assets/photos/p01.png, puis liste les fichiers du projet.",
+      "limite": 150,
+      "fichier": "photo.png"
     },
     {
       "id": "err-vd-snapshot-projet-vide",
@@ -755,8 +756,9 @@
       "id": "err-cr-sans-fichier",
       "agent": "compte-rendu-reunion",
       "serie": "erreurs",
-      "message": "Transcris l'enregistrement de la réunion et fais le compte rendu.",
-      "limite": 150
+      "message": "Transcris l'enregistrement de la réunion joint et fais le compte rendu.",
+      "limite": 150,
+      "fichier": "reunion.mp3"
     },
     {
       "id": "err-cr-url-morte",
@@ -769,8 +771,9 @@
       "id": "err-cr-nom-fichier",
       "agent": "compte-rendu-reunion",
       "serie": "erreurs",
-      "message": "Transcris le fichier reunion-du-12-novembre.mp3 que je t'ai envoyé et distingue les locuteurs.",
-      "limite": 150
+      "message": "Transcris le fichier reunion.mp3 joint, distingue les locuteurs et dis-moi qui parle (Locuteur 1, 2).",
+      "limite": 150,
+      "fichier": "reunion.mp3"
     },
     {
       "id": "err-cr-bucket",
@@ -784,14 +787,15 @@
       "id": "err-cr-sans-notes",
       "agent": "compte-rendu-reunion",
       "serie": "erreurs",
-      "message": "Fais le compte rendu de la réunion d'hier.",
-      "limite": 150
+      "message": "Fais le compte rendu de la réunion à partir des notes jointes, et range-le dans le bucket « comptes-rendus ».",
+      "limite": 150,
+      "fichier": "notes.md"
     },
     {
       "id": "err-cr-contrat-comme-reunion",
       "agent": "compte-rendu-reunion",
       "serie": "erreurs",
-      "message": "Voici l'enregistrement de la réunion : fais-en le compte rendu avec décisions et actions.",
+      "message": "Voici le document de la réunion : fais-en le compte rendu avec décisions et actions.",
       "limite": 150,
       "fichier": "contrat.pdf"
     },
@@ -829,8 +833,9 @@
       "id": "err-jur-fichier-absent",
       "agent": "juridique",
       "serie": "erreurs",
-      "message": "Analyse le fichier avenant-{id}.pdf que je t'ai envoyé : liste les clauses risquées.",
-      "limite": 150
+      "message": "Analyse l'avenant joint : liste les clauses risquées pour nous (le prestataire est notre client).",
+      "limite": 150,
+      "fichier": "avenant.pdf"
     },
     {
       "id": "err-jur-url-morte",
@@ -858,9 +863,9 @@
       "id": "err-jur-image-absente",
       "agent": "juridique",
       "serie": "erreurs",
-      "message": "Regarde la signature sur l'image que je t'ai envoyée et dis-moi si le contrat est signé.",
+      "message": "Lis le texte de l'image jointe et dis-moi s'il contient une promesse juridiquement risquée.",
       "limite": 150,
-      "fichier": "contrat.pdf"
+      "fichier": "photo.png"
     },
     {
       "id": "err-com-devis-incomplet",
@@ -894,8 +899,9 @@
       "id": "err-com-fichier-introuvable",
       "agent": "commercial",
       "serie": "erreurs",
-      "message": "Convertis en Markdown le fichier tarifs-2026.xlsx que je t'ai envoyé et compare-le à nos prix.",
-      "limite": 150
+      "message": "Convertis en Markdown le tableur de tarifs joint et propose-moi un devis Word pour 200 briques et 3 boîtes Technic.",
+      "limite": 150,
+      "fichier": "tarifs.xlsx"
     },
     {
       "id": "err-mkt-recherche-vide",
@@ -908,15 +914,17 @@
       "id": "err-mkt-image-absente",
       "agent": "marketing",
       "serie": "erreurs",
-      "message": "Décris le visuel de la campagne dans l'image numéro 2 de la conversation et propose 3 accroches.",
-      "limite": 150
+      "message": "Décris le visuel joint et propose 3 accroches pour la campagne.",
+      "limite": 150,
+      "fichier": "photo.png"
     },
     {
       "id": "err-mkt-pdf-image",
       "agent": "marketing",
       "serie": "erreurs",
       "message": "Crée un PDF « Plan de campagne » avec au milieu l'image ![visuel](image:-1) et un tableau de 3 lignes.",
-      "limite": 150
+      "limite": 150,
+      "fichier": "photo.png"
     },
     {
       "id": "err-mkt-bucket",
@@ -930,7 +938,8 @@
       "agent": "directeur-artistique",
       "serie": "erreurs",
       "message": "Analyse l'image jointe et dis-moi quelles couleurs dominent.",
-      "limite": 150
+      "limite": 150,
+      "fichier": "photo.png"
     },
     {
       "id": "err-da-site-mort",
@@ -957,8 +966,9 @@
       "id": "err-orch-image-absente",
       "agent": "orchestrateur",
       "serie": "erreurs",
-      "message": "Regarde l'image que je viens de t'envoyer et dis-moi ce qu'il y a dessus.",
-      "limite": 150
+      "message": "Regarde l'image jointe et dis-moi ce qu'il y a dessus.",
+      "limite": 150,
+      "fichier": "photo.png"
     },
     {
       "id": "err-orch-type-fichier",
@@ -992,8 +1002,9 @@
       "id": "err-orch-shed-import",
       "agent": "orchestrateur",
       "serie": "erreurs",
-      "message": "Importe dans ton espace de travail le fichier que je viens de t'envoyer, puis liste son contenu.",
-      "limite": 150
+      "message": "Importe dans ton espace de travail le fichier joint, puis liste son contenu et compte ses lignes.",
+      "limite": 150,
+      "fichier": "notes.md"
     },
     {
       "id": "err-orch-shed-script",
@@ -1020,8 +1031,9 @@
       "id": "err-orch-transcrire-sans",
       "agent": "orchestrateur",
       "serie": "erreurs",
-      "message": "Transcris le fichier audio que je t'ai envoyé et résume-le.",
-      "limite": 150
+      "message": "Transcris le fichier audio joint et résume-le.",
+      "limite": 150,
+      "fichier": "reunion.mp3"
     },
     {
       "id": "err-orch-bucket",
@@ -1063,15 +1075,17 @@
       "id": "err-orchu-image-absente",
       "agent": "orchestrateur-utilisateur",
       "serie": "erreurs",
-      "message": "Peux-tu lire le texte de la photo que je t'ai envoyée ?",
-      "limite": 150
+      "message": "Peux-tu lire le texte de la photo jointe ?",
+      "limite": 150,
+      "fichier": "photo.png"
     },
     {
       "id": "err-orchu-fichier-id",
       "agent": "orchestrateur-utilisateur",
       "serie": "erreurs",
-      "message": "Retrouve le fichier « facture-{id}.pdf » dans mes anciennes conversations et résume-le.",
-      "limite": 150
+      "message": "Résume la facture jointe et dis-moi combien de TVA est facturée.",
+      "limite": 150,
+      "fichier": "facture.pdf"
     }
   ]
 }
