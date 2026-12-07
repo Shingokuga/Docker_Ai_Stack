@@ -3925,6 +3925,26 @@
      "messages.0.content": "IBAN"
     }
    }
+  },
+  {
+   "id": "fiche-entreprise-inlet-vide",
+   "outil": "fiche_entreprise",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "bonjour"
+      }
+     ]
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "messages.0.content": "bonjour"
+    }
+   }
   }
  ]
 }

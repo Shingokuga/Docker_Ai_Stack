@@ -36,6 +36,18 @@
       "smoke": null
     },
     {
+      "id": "fiche_entreprise",
+      "file": "fiche_entreprise.py",
+      "name": "Fiche entreprise",
+      "description": "Filtre global : la fiche de l'entreprise (activité, ton, glossaire), remplie une fois par l'administrateur, ajoutée au contexte de toutes les conversations.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "donnees_sensibles",
       "file": "donnees_sensibles.py",
       "name": "Données sensibles",

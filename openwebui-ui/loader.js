@@ -811,7 +811,7 @@
 		  titre: 'Partez d’un modèle', texte: 'Ouvrez « Modèles de demande » : devis, compte rendu, relance… Un formulaire prépare le texte pour vous. Les « Skills » ajoutent un savoir-faire précis.' },
 		{ cible: function () { return document.getElementById('ustack-aide-btn'); },
 		  titre: 'Le menu « ? »', texte: 'Le guide, vos images, et ce tutoriel si vous voulez le revoir.' },
-		{ cible: null, titre: 'Pour aller plus loin', texte: 'Le guide présente chaque agent, ce qu’il sait faire et les raccourcis.', fin: true }
+		{ cible: null, titre: 'Pour aller plus loin', texte: 'Le guide présente chaque agent, ce qu’il sait faire et les raccourcis. Administrateur ? Remplissez la « Fiche entreprise » (Espace admin, Fonctions, roue dentée) : votre activité, votre ton et votre glossaire serviront à toute l’équipe.', fin: true }
 	];
 	var tutoEnCours = false;
 	window.__ustackTuto = function (forcer) {
