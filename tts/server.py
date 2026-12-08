@@ -4,12 +4,14 @@
   seules les voix du catalogue (par defaut « estelle », francaise) sont utilisables.
 - Texte : normalise avant synthese (chiffres, prix, heures, dates, telephones, markdown) par normaliser.py.
 - Formats : wav, mp3, pcm (24 kHz mono 16 bits, envoye au fil de l'eau : la premiere parole part en ~0,2 s).
-- Le modele n'est pas thread-safe : TTS_INSTANCES copies, une par synthese simultanee ; les autres attendent.
+- Le modele n'est pas thread-safe : TTS_INSTANCES copies, chacune dans son PROCESSUS (worker.py ; en threads le GIL
+  limitait a ~2x), une par synthese simultanee ; les autres attendent.
 - Licence des poids CC BY 4.0 (attribution Kyutai : docs/LICENCES.md). Usages interdits : usurpation de voix,
   desinformation. Voir https://huggingface.co/kyutai/pocket-tts.
 """
 import io
 import logging
+import multiprocessing
 import os
 import queue
 import re
@@ -20,10 +22,12 @@ import wave
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from normaliser import normaliser
+from worker import boucle
 
 log = logging.getLogger("tts")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -43,39 +47,71 @@ VOIX = ["estelle", "alba", "anna", "azelma", "bill_boerst", "caro_davy", "charle
 etat = {"etat": "loading", "detail": "demarrage"}
 libres = queue.Queue()
 SR = 24000
+ctx = multiprocessing.get_context("spawn")  # pas de fork : torch n'y survit pas
 
 
 class Instance:
-    def __init__(self, modele):
-        self.modele = modele
-        self.voix = {}
+    """Un processus worker (worker.py) et son tube."""
 
-    def etat_voix(self, nom):
-        if nom not in self.voix:
-            self.voix[nom] = self.modele.get_state_for_audio_prompt(nom)
-        return self.voix[nom]
+    def __init__(self):
+        self.conn = None
+        self.proc = None
+        self.mort = False
+        self.fini = True
+        self.verrou = threading.Lock()
+
+    def demarrer(self):
+        """Lance le processus ; rend le tube a lire pour attendre « pret »."""
+        self.conn, enfant = ctx.Pipe()
+        self.proc = ctx.Process(target=boucle, args=(enfant, LANGUE, THREADS, VOIX_DEFAUT), daemon=True)
+        self.proc.start()
+        enfant.close()
+        self.mort = False
+
+    def attendre_pret(self, delai=600):
+        if not self.conn.poll(delai):
+            raise RuntimeError("worker : chargement trop long")
+        m = self.conn.recv()
+        if m[0] != "pret":
+            raise RuntimeError(m[1] if len(m) > 1 else "worker en erreur")
 
 
 def preparer():
     try:
-        import torch
-        torch.set_num_threads(THREADS)
-        from pocket_tts import TTSModel
-        for i in range(INSTANCES):
-            etat["detail"] = "chargement de l'instance %d/%d" % (i + 1, INSTANCES)
-            # Sans HF_TOKEN (jamais fourni a ce service) le depot protege est inaccessible : la bibliotheque prend
-            # alors les poids du depot sans clonage (has_voice_cloning = False). On refuse tout autre cas.
-            inst = Instance(TTSModel.load_model(language=LANGUE))
-            if getattr(inst.modele, "has_voice_cloning", True):
-                raise RuntimeError("poids avec clonage charges (un HF_TOKEN est-il present ?) : refuse")
-            inst.etat_voix(VOIX_DEFAUT)
-            list(inst.modele.generate_audio_stream(inst.etat_voix(VOIX_DEFAUT), "Bonjour."))  # prechauffage
-            libres.put(inst)
-        etat.update(etat="ready", detail="%d instances x %d threads" % (INSTANCES, THREADS))
+        instances = [Instance() for _ in range(INSTANCES)]
+        etat["detail"] = "chargement de %d instances" % INSTANCES
+        for i in instances:  # chargees en parallele (un processus chacune)
+            i.demarrer()
+        for i in instances:
+            i.attendre_pret()
+            libres.put(i)
+        etat.update(etat="ready", detail="%d instances x %d threads (processus separes)" % (INSTANCES, THREADS))
         log.info("pret : %s", etat["detail"])
     except Exception as e:  # noqa: BLE001
         log.exception("echec du demarrage")
         etat.update(etat="error", detail=str(e)[:300])
+
+
+def _remplacer(inst):
+    """Un worker est mort : on le releve en tache de fond, puis on le rend disponible."""
+    try:
+        try:
+            inst.proc.kill()
+        except Exception:  # noqa: BLE001
+            pass
+        inst.demarrer()
+        inst.attendre_pret()
+        libres.put(inst)
+        log.warning("worker relance")
+    except Exception:  # noqa: BLE001
+        log.exception("worker non relance : une instance de moins")
+
+
+def _rendre(inst):
+    if inst.mort or not inst.proc.is_alive():
+        threading.Thread(target=_remplacer, args=(inst,), daemon=True).start()
+    else:
+        libres.put(inst)
 
 
 app = FastAPI(title="tts")
@@ -107,11 +143,44 @@ class Demande(BaseModel):
     speed: float = 1.0
 
 
-def _flux_pcm(instance, nom_voix, texte, arret):
-    """Genere des blocs int16 (24 kHz mono) au fil de l'eau."""
-    for c in instance.modele.generate_audio_stream(instance.etat_voix(nom_voix), texte, stop=arret):
-        a = c.detach().cpu().numpy().reshape(-1) if hasattr(c, "detach") else np.asarray(c).reshape(-1)
-        yield (np.clip(a, -1, 1) * 32767).astype("<i2").tobytes()
+def _envoyer(inst, nom_voix, texte):
+    inst.fini = False
+    inst.conn.send(("dire", nom_voix, texte))
+
+
+def _bloc(inst):
+    """Prochain bloc int16 (24 kHz mono), ou None a la fin. Verrou : _terminer attend un bloc en cours de lecture."""
+    with inst.verrou:
+        if inst.fini:
+            return None
+        try:
+            x = inst.conn.recv()
+        except (EOFError, OSError):
+            inst.mort = inst.fini = True
+            raise HTTPException(500, "worker de synthese interrompu, reessayez")
+        if x is None:
+            inst.fini = True
+            return None
+        if isinstance(x, tuple):
+            inst.fini = True
+            raise HTTPException(500, "synthese : " + str(x[1]))
+        return x
+
+
+def _terminer(inst):
+    """Rend l'instance. Si la synthese n'est pas finie (client parti), la stoppe et vide le tube d'abord."""
+    with inst.verrou:
+        if not inst.fini:
+            try:
+                inst.conn.send(("stop",))
+                while True:
+                    x = inst.conn.recv()
+                    if x is None or isinstance(x, tuple):
+                        break
+            except (EOFError, OSError):
+                inst.mort = True
+            inst.fini = True
+    _rendre(inst)
 
 
 def _wav(pcm):
@@ -157,26 +226,35 @@ def parler(d: Demande):
     fmt = (d.response_format or "mp3").lower()
     t0 = time.time()
     inst = _prendre()
-    arret = threading.Event()
 
     if fmt == "pcm":  # flux : la lecture commence avant la fin de la synthese
-        def gen():
+        async def gen():
             premier = True
             try:
-                for bloc in _flux_pcm(inst, nom, texte, arret):
+                _envoyer(inst, nom, texte)
+                while True:
+                    bloc = await run_in_threadpool(_bloc, inst)
+                    if bloc is None:
+                        break
                     if premier:
                         log.info("premier bloc en %.2f s (%d caracteres)", time.time() - t0, len(texte))
                         premier = False
                     yield bloc
-            finally:  # fin normale, ou client parti : on stoppe la synthese et on rend l'instance
-                arret.set()
-                libres.put(inst)
+            finally:  # fin normale, client parti (annulation) ou erreur : on stoppe la synthese et on rend l'instance
+                threading.Thread(target=_terminer, args=(inst,), daemon=True).start()
         return StreamingResponse(gen(), media_type="audio/L16; rate=24000; channels=1")
 
     try:
-        pcm = b"".join(_flux_pcm(inst, nom, texte, arret))
+        _envoyer(inst, nom, texte)
+        blocs = []
+        while True:
+            bloc = _bloc(inst)
+            if bloc is None:
+                break
+            blocs.append(bloc)
+        pcm = b"".join(blocs)
     finally:
-        libres.put(inst)
+        _terminer(inst)
     if not pcm:
         raise HTTPException(500, "aucun audio genere")
     log.info("%d caracteres -> %.1f s d'audio en %.2f s", len(texte), len(pcm) / 2 / SR, time.time() - t0)

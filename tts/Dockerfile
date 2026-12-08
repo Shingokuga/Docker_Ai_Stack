@@ -17,7 +17,7 @@ RUN pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-u
 RUN useradd -u 1000 -m -s /bin/bash tts && mkdir -p /cache && chown tts /cache
 USER tts
 WORKDIR /app
-COPY --chown=tts server.py normaliser.py /app/
+COPY --chown=tts server.py normaliser.py worker.py /app/
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --retries=5 --start-period=120s CMD curl -fsS http://localhost:8000/health || exit 1
