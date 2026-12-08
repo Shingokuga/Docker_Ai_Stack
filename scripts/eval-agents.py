@@ -164,7 +164,15 @@ def dossier(api, nom, parent_id=None):
         if f.get("name") == nom and (f.get("parent_id") or None) == parent_id:
             return f["id"]
     code, rep = api.call("POST", "/api/v1/folders/", {"name": nom, "parent_id": parent_id})
-    return (rep or {}).get("id") if code == 200 else None
+    fid = (rep or {}).get("id") if code == 200 else None
+    if fid:  # meta/data a null : la barre laterale n'affiche pas les sous-dossiers (un dossier cree a la main a ces champs remplis)
+        try:
+            _sql("update folder set meta = '{\"background_image_url\":null,\"icon\":\"\"}', "
+                 "data = '{\"description\":\"\",\"model_ids\":[],\"machine_id\":null,\"working_directory\":null,\"system_prompt\":\"\",\"files\":[]}' "
+                 "where id = '%s';" % fid)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            pass
+    return fid
 
 
 def envoyer(api, modele, texte, fichiers, dossier_id, filtres=None):
