@@ -112,9 +112,9 @@ def tableau_lecons(m, rapport, precedent=None):
         panne = st.get("statut") == "ERREUR" or any(not x["ok"] and x["critere"] == "reponse terminee" for x in st.get("criteres", []))
         ic = "🔴" if panne else ("🟠" if c["echecs"] else "🟢")
         n[ic] += 1
-        lignes.append("| %s | %s | %s | %d | %d | %d s | %s |" % (
+        lignes.append("| %s | %s | %s | %d | %d | %d s | %s | %s |" % (
             ic, ea_cellule((c.get("agent") or ""), 22), ea_cellule(c["cas"].replace("err-", ""), 36), c["appels"], c["echecs"],
-            int(c.get("duree_s") or 0), ea_cellule(" · ".join(c.get("detail", [])[:2]), 110)))
+            int(c.get("duree_s") or 0), ea_cellule(" · ".join(c.get("detail", [])[:2]), 110), ea.lien(st)))
     taux = 100.0 * m["echecs"] / max(1, m["appels"])
     tete = "🟢" if not m["echecs"] else ("🟠" if taux < 15 else "🔴")
     l = ["# 📊 Erreurs d'outils — %s" % m["date"], "",
@@ -128,7 +128,7 @@ def tableau_lecons(m, rapport, precedent=None):
             "📉" if d < 0 else ("📈" if d > 0 else "➖"), precedent["date"], d, tp, taux, m["fiches"] - precedent["fiches"]), ""]
     if m["par_outil"]:
         l += ["| Outil en échec | Échecs |", "|---|:-:|"] + ["| `%s` | %d |" % (o, k) for o, k in list(m["par_outil"].items())[:8]] + [""]
-    l += ["| | Agent | Cas | Appels | Échecs | Durée | Erreur d'outil |", "|:-:|---|---|:-:|:-:|--:|---|"] + lignes
+    l += ["| | Agent | Cas | Appels | Échecs | Durée | Erreur d'outil | Conversation |", "|:-:|---|---|:-:|:-:|--:|---|:-:|"] + lignes
     return "\n".join(l)
 
 
@@ -212,9 +212,9 @@ def main():
     with open(MESURES, "w", encoding="utf-8") as f:
         json.dump(mesures, f, ensure_ascii=False, indent=1)
     print("\n" + recapitulatif(m, rapport))
-    try:  # le tableau dans Open WebUI ; les conversations d'evaluation sont effacees une fois comptees
+    try:  # le tableau dans Open WebUI ; les conversations d'evaluation sont CONSERVEES (liens dans le tableau)
         ea.publier_tableau(api, "📊 %s 🟢 %d 🟠 %d — erreurs d'outils" % (m["date"][5:], sum(1 for c in m["cas"] if not c["echecs"]), sum(1 for c in m["cas"] if c["echecs"])),
-                           tableau_lecons(m, rapport, None if a.cas else precedent), rapport.get("dossier"), ea.ids_conversations(rapport.get("cas", [])))
+                           tableau_lecons(m, rapport, None if a.cas else precedent), rapport.get("dossier"))
     except Exception as e:  # noqa: BLE001
         print("tableau non publie dans Open WebUI : %s" % e, file=sys.stderr)
     os.makedirs(os.path.join(ROOT, "data", "evals"), exist_ok=True)
