@@ -29,6 +29,10 @@ from webui_common import connect, read_env  # noqa: E402
 spec = importlib.util.spec_from_file_location("lecons", os.path.join(ROOT, "scripts", "lecons.py"))
 lecons = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(lecons)
+_sp = importlib.util.spec_from_file_location("eval_agents", os.path.join(ROOT, "scripts", "eval-agents.py"))
+ea = importlib.util.module_from_spec(_sp)
+_sp.loader.exec_module(ea)
+ea_cellule, ea_barre = ea.cellule, ea.barre
 
 MESURES = os.path.join(lecons.DOSSIER, "mesures.json")
 
@@ -99,6 +103,35 @@ def recapitulatif(m, rapport):
     return "\n".join(lignes)
 
 
+def tableau_lecons(m, rapport, precedent=None):
+    """Page de bilan Markdown : 🟢 aucune erreur d'outil, 🟠 des erreurs, 🔴 reponse en panne."""
+    statuts = {c["cas"]: c for c in (rapport or {}).get("cas", [])}
+    lignes, n = [], {"🟢": 0, "🟠": 0, "🔴": 0}
+    for c in sorted(m["cas"], key=lambda c: -c["echecs"]):
+        st = statuts.get(c["cas"], {})
+        panne = st.get("statut") == "ERREUR" or any(not x["ok"] and x["critere"] == "reponse terminee" for x in st.get("criteres", []))
+        ic = "🔴" if panne else ("🟠" if c["echecs"] else "🟢")
+        n[ic] += 1
+        lignes.append("| %s | %s | %s | %d | %d | %d s | %s |" % (
+            ic, ea_cellule((c.get("agent") or ""), 22), ea_cellule(c["cas"].replace("err-", ""), 36), c["appels"], c["echecs"],
+            int(c.get("duree_s") or 0), ea_cellule(" · ".join(c.get("detail", [])[:2]), 110)))
+    taux = 100.0 * m["echecs"] / max(1, m["appels"])
+    tete = "🟢" if not m["echecs"] else ("🟠" if taux < 15 else "🔴")
+    l = ["# 📊 Erreurs d'outils — %s" % m["date"], "",
+         "## %s %.1f %% d'appels en échec  `%s`" % (tete, taux, ea_barre(m["appels"] - m["echecs"], m["appels"])), "",
+         "| 🟢 Sans erreur | 🟠 Avec erreur(s) | 🔴 En panne | Appels d'outils | Échecs | 📚 Fiches en base |", "|:-:|:-:|:-:|:-:|:-:|:-:|",
+         "| **%d** | **%d** | **%d** | %d | **%d** | %d |" % (n["🟢"], n["🟠"], n["🔴"], m["appels"], m["echecs"], m["fiches"]), ""]
+    if precedent:
+        d = m["echecs"] - precedent["echecs"]
+        tp = 100.0 * precedent["echecs"] / max(1, precedent["appels"])
+        l += ["**%s Évolution vs passage du %s :** %+d échec(s), taux %.1f %% → %.1f %%, %+d fiche(s) en base." % (
+            "📉" if d < 0 else ("📈" if d > 0 else "➖"), precedent["date"], d, tp, taux, m["fiches"] - precedent["fiches"]), ""]
+    if m["par_outil"]:
+        l += ["| Outil en échec | Échecs |", "|---|:-:|"] + ["| `%s` | %d |" % (o, k) for o, k in list(m["par_outil"].items())[:8]] + [""]
+    l += ["| | Agent | Cas | Appels | Échecs | Durée | Erreur d'outil |", "|:-:|---|---|:-:|:-:|--:|---|"] + lignes
+    return "\n".join(l)
+
+
 def dernier(_a=None):
     ms = [x for x in charger() if not x.get("partiel")]
     if not ms:
@@ -156,7 +189,7 @@ def main():
     if a.cron:
         return cron(a)
     rapport_json = os.path.join(ROOT, "data", "evals", "lecons-%s.json" % time.strftime("%Y%m%d-%H%M%S"))
-    cmd = [sys.executable, os.path.join(ROOT, "scripts", "eval-agents.py"), "--serie", "erreurs", "--json", rapport_json]
+    cmd = [sys.executable, os.path.join(ROOT, "scripts", "eval-agents.py"), "--serie", "erreurs", "--garder", "--json", rapport_json]
     if a.cas:
         cmd += ["--cas", ",".join(x if x.startswith("err-") else "err-" + x for x in a.cas.split(","))]
     subprocess.run(cmd, cwd=ROOT)  # code de sortie ignore : aucun critere, seul le comptage compte
@@ -179,11 +212,9 @@ def main():
     with open(MESURES, "w", encoding="utf-8") as f:
         json.dump(mesures, f, ensure_ascii=False, indent=1)
     print("\n" + recapitulatif(m, rapport))
-    try:  # le meme tableau dans Open WebUI, a cote des conversations du passage
-        sp = importlib.util.spec_from_file_location("eval_agents", os.path.join(ROOT, "scripts", "eval-agents.py"))
-        ea = importlib.util.module_from_spec(sp)
-        sp.loader.exec_module(ea)
-        ea.publier_tableau(api, "Bilan erreurs d'outils — " + m["date"], recapitulatif(m, rapport) + "\n" + resume(m), rapport.get("dossier"))
+    try:  # le tableau dans Open WebUI ; les conversations d'evaluation sont effacees une fois comptees
+        ea.publier_tableau(api, "📊 %s 🟢 %d 🟠 %d — erreurs d'outils" % (m["date"][5:], sum(1 for c in m["cas"] if not c["echecs"]), sum(1 for c in m["cas"] if c["echecs"])),
+                           tableau_lecons(m, rapport, None if a.cas else precedent), rapport.get("dossier"), ea.ids_conversations(rapport.get("cas", [])))
     except Exception as e:  # noqa: BLE001
         print("tableau non publie dans Open WebUI : %s" % e, file=sys.stderr)
     os.makedirs(os.path.join(ROOT, "data", "evals"), exist_ok=True)

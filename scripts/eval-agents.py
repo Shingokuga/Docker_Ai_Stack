@@ -369,25 +369,75 @@ def confier_a_exploitant():
         return None
 
 
-def publier_tableau(api, titre, tableau, dossier_id):
-    """Cree dans le dossier du passage une conversation « Bilan » contenant le tableau, puis la confie a l'exploitant."""
+def barre(part, total, n=20):
+    plein = round(n * part / total) if total else 0
+    return "█" * plein + "░" * (n - plein)
+
+
+def cellule(texte, longueur=70):
+    return (texte or "").replace("|", "¦").replace("\n", " ").strip()[:longueur]
+
+
+def tableau_evals(rapport, debut):
+    """Page de bilan en Markdown (rendue en vrai tableau par Open WebUI) : ✅ reussi, ❌ echec, 💥 plante, ⚪ ignore."""
+    ic = {"REUSSI": "✅", "ECHEC": "❌", "ERREUR": "💥", "IGNORE": "⚪"}
+    n = {k: sum(1 for r in rapport if r.get("statut") == k) for k in ic}
+    joues = n["REUSSI"] + n["ECHEC"] + n["ERREUR"]
+    pct = round(100 * n["REUSSI"] / joues) if joues else 0
+    tete = "🟢" if joues and n["REUSSI"] == joues else ("🔴" if pct < 60 else "🟠")
+    l = ["# 📊 Bilan des évaluations — %s" % debut.strftime("%d/%m/%Y %H:%M"), "",
+         "## %s %d %% de réussite  `%s`" % (tete, pct, barre(n["REUSSI"], joues)), "",
+         "| ✅ Réussis | ❌ Échecs | 💥 Plantés | ⚪ Ignorés | Total |", "|:-:|:-:|:-:|:-:|:-:|",
+         "| **%d** | **%d** | **%d** | **%d** | %d |" % (n["REUSSI"], n["ECHEC"], n["ERREUR"], n["IGNORE"], len(rapport)), "",
+         "| | Agent | Cas | Durée | Appels d'outils | Ce qui ne va pas |", "|:-:|---|---|--:|:-:|---|"]
+    ordre = {"ERREUR": 0, "ECHEC": 1, "REUSSI": 2, "IGNORE": 3}
+    for r in sorted(rapport, key=lambda r: ordre.get(r.get("statut"), 9)):
+        pb = ""
+        if r.get("statut") == "ECHEC":
+            pb = " ; ".join(c["critere"] + (" (" + c["detail"] + ")" if c.get("detail") else "") for c in r.get("criteres", []) if not c["ok"])
+        elif r.get("statut") == "ERREUR":
+            pb = r.get("detail", "")
+        l.append("| %s | %s | %s | %s | %s | %s |" % (
+            ic.get(r.get("statut"), "?"), cellule(r.get("agent"), 24), cellule(r.get("cas"), 40),
+            ("%d s" % r["duree_s"]) if r.get("duree_s") is not None else "—", len(r.get("appels") or []) if r.get("statut") != "IGNORE" else "—",
+            cellule(pb, 110)))
+    return "\n".join(l)
+
+
+def ids_conversations(rapport):
+    """Conversations (et conversations de sous-agents) citees dans un rapport."""
+    ids = set()
+    for r in rapport:
+        for cle in ("conversation", "conversation_sous_agent"):
+            if r.get(cle):
+                ids.add(r[cle].split("/c/")[-1])
+    return ids
+
+
+def publier_tableau(api, titre, markdown, dossier_id, a_supprimer=()):
+    """Cree dans le dossier du passage UNE conversation « Bilan » (le tableau), la confie a l'exploitant, puis efface toutes les
+    autres conversations du dossier (et les conversations de sous-agents citees dans a_supprimer) : il ne reste que le tableau."""
     if not dossier_id:
         return
     mid, aid = str(uuid.uuid4()), str(uuid.uuid4())
     now = int(time.time())
     msgs = {mid: {"id": mid, "parentId": None, "childrenIds": [aid], "role": "user", "content": titre, "timestamp": now},
-            aid: {"id": aid, "parentId": mid, "childrenIds": [], "role": "assistant", "content": "```\n" + tableau + "\n```",
-                  "done": True, "timestamp": now}}
-    lst = [msgs[mid], msgs[aid]]
-    code, rep = api.call("POST", "/api/v1/chats/new", {"chat": {"title": "📊 " + titre, "models": [], "history": {"messages": msgs, "currentId": aid},
-                                                             "messages": lst, "timestamp": now * 1000}})  # sans dossier : il appartient peut-etre deja a l'exploitant
-    if code != 200:
-        info("tableau non publie (" + str(code) + ")")
+            aid: {"id": aid, "parentId": mid, "childrenIds": [], "role": "assistant", "content": markdown, "done": True, "timestamp": now}}
+    code, rep = api.call("POST", "/api/v1/chats/new", {"chat": {"title": titre, "models": [], "history": {"messages": msgs, "currentId": aid},
+                                                             "messages": [msgs[mid], msgs[aid]], "timestamp": now * 1000}})
+    if code != 200 or not (rep or {}).get("id"):
+        info("tableau non publie (" + str(code) + ") : conversations conservees")
         return
+    bilan = rep["id"].replace("'", "")
     try:
-        _sql("update chat set folder_id = '%s' where id = '%s';" % (dossier_id.replace("'", ""), (rep or {}).get("id", "").replace("'", "")))
+        _sql("update chat set folder_id = '%s' where id = '%s';" % (dossier_id.replace("'", ""), bilan))
+        autres = [x for x in _sql("select id from chat where folder_id = '%s' and id <> '%s';" % (dossier_id.replace("'", ""), bilan)).split() if x]
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         info("tableau non range dans le dossier : " + str(e)[:150])
+        return
+    for cid in set(autres) | set(a_supprimer):
+        api.call("DELETE", "/api/v1/chats/" + cid)
+    info("bilan publie ; %d conversation(s) d'evaluation effacee(s)" % len(autres))
     confier_a_exploitant()
 
 
@@ -419,6 +469,7 @@ def main():
     ap.add_argument("--cas", help="identifiants de cas, separes par des virgules")
     ap.add_argument("--json", help="fichier de resultats (defaut : data/evals/<date>.json)")
     ap.add_argument("--modele", help="rejouer les cas sur ce modele (comparaison), au lieu de l'agent du cas")
+    ap.add_argument("--garder", action="store_true", help="ne pas publier le tableau ni effacer les conversations (utilise par eval-lecons)")
     ap.add_argument("--serie", help="jouer UNIQUEMENT les cas de cette serie (ex. erreurs) ; sans cette option, les cas d'une serie sont ignores")
     args = ap.parse_args()
 
@@ -493,14 +544,15 @@ def main():
                         "reponse": (msg.get("content") or "")[:2000]})
 
     joues = len(choisis) - ignores
-    tableau = recapitulatif(rapport)
-    print("\n" + tableau)
-    publier_tableau(api, "Bilan des évaluations — " + debut.strftime("%Y-%m-%d %H:%M"), tableau + "\n%d/%d cas réussis" % (joues - echecs, joues), dossier_id)
+    print("\n" + recapitulatif(rapport))
     chemin = args.json or os.path.join(ROOT, "data", "evals", debut.strftime("%Y%m%d-%H%M%S") + ".json")
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     with open(chemin, "w", encoding="utf-8") as f:
         json.dump({"debut": debut.isoformat(), "dossier": dossier_id, "reussis": joues - echecs, "joues": joues, "ignores": ignores,
                    "cas": rapport}, f, ensure_ascii=False, indent=2)
+    if not args.garder:  # sinon (eval-lecons) l'appelant compte d'abord les erreurs dans les conversations, puis publie
+        publier_tableau(api, "📊 %s ✅ %d ❌ %d — %s" % (debut.strftime("%d/%m %H:%M"), joues - echecs, echecs, "évaluation des agents"),
+                        tableau_evals(rapport, debut), dossier_id, ids_conversations(rapport))
     print("")
     (ok if not echecs else err)("Bilan : " + str(joues - echecs) + "/" + str(joues) + " cas reussis"
                                 + (", " + str(ignores) + " ignore(s)" if ignores else "") + " — detail : " + chemin)
