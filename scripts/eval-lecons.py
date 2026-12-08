@@ -179,6 +179,13 @@ def main():
     with open(MESURES, "w", encoding="utf-8") as f:
         json.dump(mesures, f, ensure_ascii=False, indent=1)
     print("\n" + recapitulatif(m, rapport))
+    try:  # le meme tableau dans Open WebUI, a cote des conversations du passage
+        sp = importlib.util.spec_from_file_location("eval_agents", os.path.join(ROOT, "scripts", "eval-agents.py"))
+        ea = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(ea)
+        ea.publier_tableau(api, "Bilan erreurs d'outils — " + m["date"], recapitulatif(m, rapport) + "\n" + resume(m), rapport.get("dossier"))
+    except Exception as e:  # noqa: BLE001
+        print("tableau non publie dans Open WebUI : %s" % e, file=sys.stderr)
     os.makedirs(os.path.join(ROOT, "data", "evals"), exist_ok=True)
     with open(os.path.join(ROOT, "data", "evals", "dernier-recapitulatif.txt"), "w", encoding="utf-8") as f:
         f.write(recapitulatif(m, rapport) + "\n")

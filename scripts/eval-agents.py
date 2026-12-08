@@ -321,6 +321,68 @@ def juger(cas, msg, fini):
     return res, appels
 
 
+# ------------------------------------------------------------------ visibilite pour l'exploitant
+def _sql(requete):
+    r = subprocess.run(["docker", "compose", "exec", "-T", "postgres", "sh", "-c", 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d openwebui -tA'],
+                       input=requete, cwd=ROOT, capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip()[:200])
+    return r.stdout.strip()
+
+
+def confier_a_exploitant():
+    """Les evaluations tournent avec le compte de service (admin@stack.local) : l'exploitant ne verrait RIEN dans sa barre laterale.
+    On range le dossier « Evaluation des agents » (et tout ce qu'il contient) sous son compte (EVAL_PROPRIETAIRE=email, sinon le
+    premier administrateur autre que le compte de service). Renvoie l'id du dossier racine de l'exploitant, ou None."""
+    try:
+        mail = (read_env().get("EVAL_PROPRIETAIRE") or "").replace("'", "")
+        cond = "email = '%s'" % mail if mail else "role = 'admin' and email <> 'admin@stack.local'"
+        prop = _sql("select id from \"user\" where %s order by created_at limit 1;" % cond)
+        if not prop:
+            return None
+        service = _sql("select id from \"user\" where email = 'admin@stack.local';")
+        racine_s = _sql("select id from folder where name = 'Evaluation des agents' and parent_id is null and user_id = '%s' limit 1;" % service)
+        racine_p = _sql("select id from folder where name = 'Evaluation des agents' and parent_id is null and user_id = '%s' limit 1;" % prop)
+        if racine_s and not racine_p:
+            _sql("update folder set user_id = '%s' where id = '%s';" % (prop, racine_s))
+            racine_p = racine_s
+        elif racine_s and racine_p:
+            _sql("update folder set parent_id = '%s' where parent_id = '%s';" % (racine_p, racine_s))
+            _sql("delete from folder where id = '%s' and not exists (select 1 from folder where parent_id = '%s');" % (racine_s, racine_s))
+        if not racine_p:
+            return None
+        _sql("update folder set user_id = '%(p)s' where parent_id = '%(r)s';"
+             "update chat set user_id = '%(p)s' where folder_id in (select id from folder where parent_id = '%(r)s');"
+             "update chat_message set user_id = '%(p)s' where chat_id in (select id from chat where folder_id in (select id from folder where parent_id = '%(r)s'));"
+             % {"p": prop, "r": racine_p})
+        return racine_p
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        info("dossier non confie a l'exploitant : " + str(e)[:150])
+        return None
+
+
+def publier_tableau(api, titre, tableau, dossier_id):
+    """Cree dans le dossier du passage une conversation « Bilan » contenant le tableau, puis la confie a l'exploitant."""
+    if not dossier_id:
+        return
+    mid, aid = str(uuid.uuid4()), str(uuid.uuid4())
+    now = int(time.time())
+    msgs = {mid: {"id": mid, "parentId": None, "childrenIds": [aid], "role": "user", "content": titre, "timestamp": now},
+            aid: {"id": aid, "parentId": mid, "childrenIds": [], "role": "assistant", "content": "```\n" + tableau + "\n```",
+                  "done": True, "timestamp": now}}
+    lst = [msgs[mid], msgs[aid]]
+    code, rep = api.call("POST", "/api/v1/chats/new", {"chat": {"title": "📊 " + titre, "models": [], "history": {"messages": msgs, "currentId": aid},
+                                                             "messages": lst, "timestamp": now * 1000}})  # sans dossier : il appartient peut-etre deja a l'exploitant
+    if code != 200:
+        info("tableau non publie (" + str(code) + ")")
+        return
+    try:
+        _sql("update chat set folder_id = '%s' where id = '%s';" % (dossier_id.replace("'", ""), (rep or {}).get("id", "").replace("'", "")))
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        info("tableau non range dans le dossier : " + str(e)[:150])
+    confier_a_exploitant()
+
+
 # ------------------------------------------------------------------ recapitulatif
 def recapitulatif(rapport):
     """Tableau final : une ligne par cas (✅ reussi, ❌ echec, 💥 plante, ⚪ ignore) et le compte."""
@@ -423,11 +485,13 @@ def main():
                         "reponse": (msg.get("content") or "")[:2000]})
 
     joues = len(choisis) - ignores
-    print("\n" + recapitulatif(rapport))
+    tableau = recapitulatif(rapport)
+    print("\n" + tableau)
+    publier_tableau(api, "Bilan des évaluations — " + debut.strftime("%Y-%m-%d %H:%M"), tableau + "\n%d/%d cas réussis" % (joues - echecs, joues), dossier_id)
     chemin = args.json or os.path.join(ROOT, "data", "evals", debut.strftime("%Y%m%d-%H%M%S") + ".json")
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     with open(chemin, "w", encoding="utf-8") as f:
-        json.dump({"debut": debut.isoformat(), "reussis": joues - echecs, "joues": joues, "ignores": ignores,
+        json.dump({"debut": debut.isoformat(), "dossier": dossier_id, "reussis": joues - echecs, "joues": joues, "ignores": ignores,
                    "cas": rapport}, f, ensure_ascii=False, indent=2)
     print("")
     (ok if not echecs else err)("Bilan : " + str(joues - echecs) + "/" + str(joues) + " cas reussis"
