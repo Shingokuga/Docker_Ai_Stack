@@ -364,7 +364,19 @@ def lire_prompt(agent, agent_dir):
     for nom in [agent["prompt"]] + list(agent.get("prompt_extra") or []):
         with open(os.path.join(agent_dir, nom), encoding="utf-8") as f:
             morceaux.append(f.read().strip())
+    if "lecons-llm" in (agent.get("knowledge") or []):
+        morceaux.append(PIED_LECONS)
     return "\n\n".join(morceaux)
+
+
+# Ajoute a tout agent rattache a la base « Lecons pour LLM » (./stack lecons) : sans cette consigne, un agent ne pense
+# pas a la consulter (mesure du 2026-12-08 : base remplie, aucune baisse des erreurs d'outils).
+PIED_LECONS = (
+    "## Leçons déjà apprises sur les outils\n"
+    "Avant ton premier appel d'un outil que tu n'as pas encore utilisé dans cette conversation (surtout `executer_video`, "
+    "`shed_exec`, `voir_image`, le stockage, `lancer_agent`, `ask_user`), et APRÈS toute erreur d'outil, cherche son nom "
+    "dans la base de connaissances « Leçons pour LLM » : elle dit comment éviter les erreurs déjà rencontrées. "
+    "Applique la leçon avant de réessayer ; ne réessaie jamais le même appel à l'identique.")
 
 
 def ouvrir_modele_de_base(api, base_id, grants):
