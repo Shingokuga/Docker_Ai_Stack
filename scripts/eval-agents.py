@@ -331,18 +331,18 @@ def _sql(requete):
 
 
 def confier_a_exploitant():
-    """Les evaluations tournent avec le compte de service (admin@stack.local) : l'exploitant ne verrait RIEN dans sa barre laterale.
-    On range le dossier « Evaluation des agents » (et tout ce qu'il contient) sous son compte (EVAL_PROPRIETAIRE=email, sinon le
-    premier administrateur autre que le compte de service). Renvoie l'id du dossier racine de l'exploitant, ou None."""
+    """Par defaut les evaluations restent chez le compte de service (admin@stack.local). Si EVAL_PROPRIETAIRE=email est defini
+    dans .env, le dossier « Evaluation des agents » et son contenu sont ranges sous ce compte."""
+    mail = (read_env().get("EVAL_PROPRIETAIRE") or "").replace("'", "")
+    if not mail or mail == "admin@stack.local":
+        return None
     try:
-        mail = (read_env().get("EVAL_PROPRIETAIRE") or "").replace("'", "")
-        cond = "email = '%s'" % mail if mail else "role = 'admin' and email <> 'admin@stack.local'"
-        prop = _sql("select id from \"user\" where %s order by created_at limit 1;" % cond)
-        if not prop:
-            return None
+        prop = _sql("select id from \"user\" where email = '%s';" % mail)
         service = _sql("select id from \"user\" where email = 'admin@stack.local';")
         racine_s = _sql("select id from folder where name = 'Evaluation des agents' and parent_id is null and user_id = '%s' limit 1;" % service)
         racine_p = _sql("select id from folder where name = 'Evaluation des agents' and parent_id is null and user_id = '%s' limit 1;" % prop)
+        if not prop:
+            return None
         if racine_s and not racine_p:
             _sql("update folder set user_id = '%s' where id = '%s';" % (prop, racine_s))
             racine_p = racine_s
