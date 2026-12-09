@@ -1,0 +1,25 @@
+# Relais des alertes : la SEULE porte de n8n ouverte aux instances clients (reseau partage_net).
+# n8n lui-meme n'est plus joignable par les clients (ils pourraient sinon lancer vos flux ou viser sa page de connexion).
+# Ce relais n'accepte qu'un POST sur /ustack-alertes, de 16 Ko au plus, et le transmet au webhook « Alertes de la stack »
+# (workflow n8n -> Telegram). Tout le reste : 404.
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	@alerte {
+		path /ustack-alertes
+		method POST
+	}
+	handle @alerte {
+		request_body {
+			max_size 16KB
+		}
+		rewrite * /webhook/ustack-alertes
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond "non" 404
+	}
+}

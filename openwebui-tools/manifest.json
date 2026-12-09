@@ -989,7 +989,7 @@
       ],
       "type": "action",
       "valves": {
-        "WEBHOOK_URL": "http://n8n:5678/webhook/ustack-alertes",
+        "WEBHOOK_URL": "http://alertes-relais:8080/ustack-alertes",
         "INSTANCE": "env:INSTANCE_NOM",
         "URL_PUBLIQUE": "env:URL_PUBLIQUE_OI"
       },

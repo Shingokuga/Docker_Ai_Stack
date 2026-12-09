@@ -29,7 +29,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRE = os.path.join(ROOT, "data", "clients.json")
 SERVICES_PARTAGES = ["litellm", "searxng", "docling-serve", "comfyui", "kokoro", "whisper", "stt", "tts", "diarization",
-                     "studio-video", "voix-fr", "llama-vision", "bge-rerank", "n8n"]
+                     "studio-video", "voix-fr", "llama-vision", "bge-rerank"]
 # Reglages recopies du .env du proprietaire (jamais un secret : mots de passe, cles, jetons)
 RECOPIE = re.compile(r"^(TZ|WEBUI_NAME|BASE_DOMAIN|HTTPS_PORT_SUFFIX|HTTP_PORT|RESEAU_PARTAGE|KOKORO_VOICE_DEFAULT|AGENTS_EPINGLES|"
                      r"STT_URL|TTS_URL|TTS_MODEL|TTS_VOICE|WHISPER_LANGUAGE|"

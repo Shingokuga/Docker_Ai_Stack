@@ -976,10 +976,25 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
-    networks: [ai_net, partage_net]
+    # Plus sur partage_net : un administrateur d'instance cliente pourrait viser n8n (essai du 2026-12-09). Les clients
+    # n'atteignent que le relais d'alertes ci-dessous.
+    networks: [ai_net]
     logging: *default-logging
     #   mem_limit: 2g
     #   cpus: 2.0
+
+  # MARK: alertes-relais
+  # Seule porte de n8n pour les instances clients : un POST sur /ustack-alertes (signalements), rien d'autre.
+  alertes-relais:
+    image: ${IMG_CADDY:?IMG_CADDY manquant (versions.env)}
+    restart: unless-stopped
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    depends_on:
+      - n8n
+    volumes:
+      - ./caddy/alertes-relais.Caddyfile:/etc/caddy/Caddyfile:ro
+    networks: [ai_net, partage_net]
+    logging: *default-logging
 
   # MARK: n8n-worker
   # ---------------- n8n-worker (même image, mêmes env + volumes que n8n) ----------------

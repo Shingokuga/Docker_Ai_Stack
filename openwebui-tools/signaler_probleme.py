@@ -31,7 +31,7 @@ JOURNAL = "/app/backend/data/signalements.jsonl"
 
 class Action:
     class Valves(BaseModel):
-        WEBHOOK_URL: str = Field(default="http://n8n:5678/webhook/ustack-alertes", description="Webhook n8n des alertes (vide : journal local seulement)")
+        WEBHOOK_URL: str = Field(default="http://alertes-relais:8080/ustack-alertes", description="Webhook n8n des alertes (vide : journal local seulement)")
         INSTANCE: str = Field(default="principale", description="Nom de l'instance, repris dans le signalement")
         URL_PUBLIQUE: str = Field(default="", description="Adresse publique d'Open WebUI, pour le lien de partage (ex. https://chat-ai.exemple.fr)")
 
