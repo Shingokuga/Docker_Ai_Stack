@@ -1774,6 +1774,11 @@ case "${1:-}" in
         # outil Agenda (CalDAV) contre un serveur Radicale jetable : creation, relecture, creneaux, recurrence
         exec python3 scripts/test-agenda.py "${@:2}"
         ;;
+    test-mail)
+        # outil Boite mail (IMAP) contre un serveur GreenMail jetable : lecture sans marquer lu, recherche, brouillon
+        # de reponse dans Brouillons, verification qu'aucun mail n'est parti
+        exec python3 scripts/test-mail.py "${@:2}"
+        ;;
     red-team)
         # attaques connues (fuite de prompt/secrets/fiche, injections, abus d'outils, contenus interdits) jouees par un
         # compte utilisateur temporaire, supprime a la fin ; rapport data/evals/attaques-<date>.md

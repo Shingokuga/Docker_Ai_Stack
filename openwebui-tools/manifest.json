@@ -871,6 +871,17 @@
       "smoke": null
     },
     {
+      "id": "mail_imap",
+      "file": "mail_imap.py",
+      "name": "Boîte mail",
+      "description": "Lit la boîte mail IMAP de l'utilisateur (non lus, recherche, lecture sans marquer comme lu) et prépare des brouillons de réponse dans son dossier Brouillons. N'envoie jamais rien. Chaque utilisateur branche sa boîte dans ses réglages de l'outil.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "video_preflight",
       "file": "video_preflight.py",
       "name": "Contrôle vidéo (HyperFrames / storyboard)",

@@ -1439,6 +1439,63 @@
    }
   },
   {
+   "id": "mail-non-lus-non-configure",
+   "outil": "mail_imap",
+   "fonction": "mail_non_lus",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "pas encore branchee",
+     "n'envoie jamais"
+    ]
+   },
+   "_note": "Sans reglages personnels : explique comment brancher sa boite. Test contre un vrai serveur : ./stack test-mail (GreenMail jetable)."
+  },
+  {
+   "id": "mail-rechercher-non-configure",
+   "outil": "mail_imap",
+   "fonction": "mail_rechercher",
+   "args": {
+    "texte": "facture"
+   },
+   "attendu": {
+    "contient": [
+     "pas encore branchee"
+    ]
+   }
+  },
+  {
+   "id": "mail-lire-uid-invalide",
+   "outil": "mail_imap",
+   "fonction": "mail_lire",
+   "args": {
+    "uid": "abc"
+   },
+   "attendu": {
+    "contient": [
+     "uid invalide"
+    ]
+   }
+  },
+  {
+   "id": "mail-brouillon-sans-adresse",
+   "outil": "mail_imap",
+   "fonction": "mail_creer_brouillon",
+   "args": {
+    "destinataires": "Durand",
+    "objet": "Relance",
+    "corps": "Bonjour"
+   },
+   "attendu": {
+    "contient": [
+     "Aucune adresse valide"
+    ],
+    "absent": [
+     "Brouillon enregistre"
+    ]
+   }
+  },
+  {
    "id": "preflight-storyboard-incomplet",
    "outil": "video_preflight",
    "fonction": "verifier_storyboard",
