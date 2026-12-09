@@ -1171,3 +1171,111 @@
 		setTimeout(function () { prevu = false; try { installer(); } catch (e) { /* rien */ } }, 150);
 	}).observe(document.documentElement, { childList: true, subtree: true });
 })();
+
+// ------------------------------------------------------------------------------------------------
+// Vitesse de lecture des audios (x1, x1,5, x2, x3) : les reponses lues a voix haute (bouton « Lire a voix haute »),
+// les sons et les voix generes par les outils. Une pastille apparait en bas a droite PENDANT qu'un audio joue ;
+// le choix est conserve dans ce navigateur (localStorage « ustackVitesseAudio ») et reapplique a chaque lecture.
+// Tant que l'utilisateur n'a rien choisi, rien n'est modifie (le reglage « vitesse de lecture » d'Open WebUI reste
+// seul maitre). Mecanisme : HTMLMediaElement.play est enveloppe (les audios de la lecture a voix haute sont des
+// objets Audio hors page : on ne peut pas les trouver autrement). La hauteur de la voix est conservee.
+(function () {
+	'use strict';
+	if (window.__ustackVitesse) return;
+	window.__ustackVitesse = true;
+	var CLE = 'ustackVitesseAudio';
+	var CHOIX = [[1, '1×'], [1.5, '1,5×'], [2, '2×'], [3, '3×']];
+	var suivis = [];
+	var pastille = null;
+	var cache = null;
+
+	function choisie() {
+		try {
+			var v = parseFloat(localStorage.getItem(CLE));
+			return v >= 0.5 && v <= 4 ? v : null;
+		} catch (e) { return null; }
+	}
+	function appliquer(a) {
+		var v = choisie();
+		if (v === null || a.playbackRate === v) return;
+		try {
+			a.defaultPlaybackRate = v;
+			a.playbackRate = v;
+			if ('preservesPitch' in a) a.preservesPitch = true;
+		} catch (e) { /* rien */ }
+	}
+	function joue(a) { return !a.paused && !a.ended && a.readyState > 0; }
+	function actuelle() {
+		for (var i = 0; i < suivis.length; i++) if (joue(suivis[i])) return suivis[i];
+		return null;
+	}
+	function style() {
+		if (document.getElementById('ustack-vitesse-style')) return;
+		var st = document.createElement('style');
+		st.id = 'ustack-vitesse-style';
+		st.textContent = '#ustack-vitesse{position:fixed;right:18px;bottom:96px;z-index:60;display:flex;align-items:center;gap:2px;' +
+			'padding:4px 6px;border-radius:999px;background:rgba(30,30,30,.92);color:#fff;font:600 12px/1 system-ui,sans-serif;' +
+			'box-shadow:0 2px 10px rgba(0,0,0,.35);user-select:none}' +
+			'#ustack-vitesse span{opacity:.7;margin:0 4px 0 6px;font-weight:500}' +
+			'#ustack-vitesse button{border:0;background:transparent;color:inherit;font:inherit;padding:6px 8px;border-radius:999px;cursor:pointer}' +
+			'#ustack-vitesse button:hover{background:rgba(255,255,255,.15)}' +
+			'#ustack-vitesse button[aria-pressed=true]{background:#3dbb63;color:#fff}';
+		document.head.appendChild(st);
+	}
+	function peindre() {
+		var a = actuelle();
+		if (!a) {
+			if (pastille && !cache) cache = setTimeout(function () {  // delai : la lecture a voix haute enchaine des morceaux
+				cache = null;
+				if (!actuelle() && pastille) { pastille.remove(); pastille = null; }
+			}, 700);
+			return;
+		}
+		if (cache) { clearTimeout(cache); cache = null; }
+		style();
+		if (!pastille) {
+			pastille = document.createElement('div');
+			pastille.id = 'ustack-vitesse';
+			pastille.setAttribute('role', 'group');
+			pastille.setAttribute('aria-label', 'Vitesse de lecture');
+			var t = document.createElement('span');
+			t.textContent = 'Vitesse';
+			pastille.appendChild(t);
+			CHOIX.forEach(function (c) {
+				var b = document.createElement('button');
+				b.type = 'button';
+				b.setAttribute('data-v', c[0]);
+				b.textContent = c[1];
+				b.addEventListener('click', function () {
+					try { localStorage.setItem(CLE, String(c[0])); } catch (e) { /* rien */ }
+					suivis.forEach(appliquer);
+					peindre();
+				});
+				pastille.appendChild(b);
+			});
+			document.body.appendChild(pastille);
+		}
+		var courante = Math.round(a.playbackRate * 100) / 100;
+		Array.prototype.forEach.call(pastille.querySelectorAll('button'), function (b) {
+			b.setAttribute('aria-pressed', parseFloat(b.getAttribute('data-v')) === courante ? 'true' : 'false');
+		});
+	}
+	function suivre(a) {
+		if (suivis.indexOf(a) >= 0) return;
+		suivis.push(a);
+		['play', 'playing', 'pause', 'ended', 'emptied', 'ratechange'].forEach(function (n) {
+			a.addEventListener(n, function (e) {
+				if (n === 'ratechange' || n === 'playing') appliquer(a);  // Open WebUI remet sa propre vitesse a chaque morceau
+				peindre();
+			});
+		});
+		if (suivis.length > 40) suivis = suivis.filter(joue).concat([a]);  // ne pas garder les anciens objets Audio
+	}
+	var jouer = HTMLMediaElement.prototype.play;
+	HTMLMediaElement.prototype.play = function () {
+		try {
+			if (this instanceof HTMLAudioElement) { suivre(this); appliquer(this); }
+		} catch (e) { /* rien */ }
+		return jouer.apply(this, arguments);
+	};
+})();
