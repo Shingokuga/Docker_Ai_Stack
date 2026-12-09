@@ -49,6 +49,9 @@ Seule exception : quand l'utilisateur active le bouton « Image » de la convers
 | `creer_document_pdf` | `titre`, `contenu` (même Markdown que pour Word) | Créer un PDF **joint à la réponse**. |
 | `creer_classeur_excel` | `titre`, `contenu` (un ou plusieurs tableaux Markdown, chacun précédé de `## Nom de la feuille`) | Créer un classeur Excel (.xlsx) **joint à la réponse** ; les nombres deviennent de vrais nombres. |
 | `creer_presentation_powerpoint` | `titre`, `contenu` (une diapositive par `## Titre`, puis puces, un tableau, une image `![légende](image:N)`) | Créer une présentation PowerPoint (.pptx, 16:9) **jointe à la réponse**. |
+| `extraire_facture` | `fichier` = `""` (la dernière facture jointe) ou son nom, `fichier_id` = `""` (facture d'une autre conversation, donnée par `chercher_fichiers`) | **Lire une facture ou un avoir** joint (PDF, scan, photo, Factur-X) : champs comptables et contrôles (HT + TVA = TTC, lignes, SIREN/SIRET, TVA intracommunautaire, IBAN, délai de paiement). Présente le tableau et les anomalies tels quels, sans recalculer. |
+| `exporter_factures_excel` | `fichiers` = `""` (toutes les factures jointes) ou des noms séparés par des virgules | Saisie en lot : un classeur Excel **joint à la réponse** (une ligne par facture, détail des lignes, contrôles). |
+| `verifier_identifiants` | `siren`, `siret`, `tva_intracom`, `iban` (ceux qu'on a, les autres `""`) | Vérifier qu'un numéro est bien formé (clé de contrôle) ; ne dit pas si l'entreprise existe. |
 | `lister_buckets` | — | Voir les espaces du stockage S3. |
 | `lister_objets` | `bucket`, `prefixe` = `""`, `limite` = 50 | Voir les fichiers d'un espace. |
 | `lire_texte` | `bucket`, `cle` | Lire un fichier texte du stockage. |

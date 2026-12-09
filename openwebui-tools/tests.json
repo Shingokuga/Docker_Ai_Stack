@@ -1244,6 +1244,157 @@
    "_note": "Une image demandee mais absente de la conversation : le document est quand meme produit, avec un avertissement."
   },
   {
+   "id": "factures-identifiants-valides",
+   "outil": "extraction_factures",
+   "fonction": "verifier_identifiants",
+   "args": {
+    "siren": "443061841",
+    "siret": "44306184100047",
+    "tva_intracom": "FR64443061841",
+    "iban": "FR76 3000 6000 0112 3456 7890 189"
+   },
+   "attendu": {
+    "contient": [
+     "SIREN 443061841 : cle valide",
+     "SIRET 44306184100047 : cle valide",
+     "TVA FR64443061841 : cle valide",
+     "IBAN"
+    ],
+    "absent": [
+     "INVALIDE"
+    ]
+   }
+  },
+  {
+   "id": "factures-identifiants-faux",
+   "outil": "extraction_factures",
+   "fonction": "verifier_identifiants",
+   "args": {
+    "siren": "443061842",
+    "tva_intracom": "FR00443061841",
+    "iban": "FR76 3000 6000 0112 3456 7890 188"
+   },
+   "attendu": {
+    "contient": [
+     "SIREN 443061842 : INVALIDE",
+     "la cle serait 64",
+     "IBAN FR76 3000 6000 0112 3456 7890 188 : INVALIDE"
+    ]
+   }
+  },
+  {
+   "id": "factures-identifiants-vide",
+   "outil": "extraction_factures",
+   "fonction": "verifier_identifiants",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Donne au moins un numero"
+    ]
+   }
+  },
+  {
+   "id": "factures-rien",
+   "outil": "extraction_factures",
+   "fonction": "extraire_facture",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucune facture a lire"
+    ]
+   }
+  },
+  {
+   "id": "factures-facturx",
+   "outil": "extraction_factures",
+   "fonction": "extraire_facture",
+   "args": {},
+   "fixtures": {
+    "fx": "facturx.pdf"
+   },
+   "joints": [
+    "fx"
+   ],
+   "attendu": {
+    "contient": [
+     "XML Factur-X",
+     "FX-2026-0077",
+     "2880,00 €",
+     "Conseil Numerique SAS",
+     "tout est coherent"
+    ]
+   },
+   "_note": "Le XML embarque fait foi : aucune lecture par le modele, donnees exactes."
+  },
+  {
+   "id": "factures-erreurs",
+   "outil": "extraction_factures",
+   "fonction": "extraire_facture",
+   "args": {
+    "fichier": "facture-erreurs.pdf"
+   },
+   "fixtures": {
+    "fe": "facture-erreurs.pdf"
+   },
+   "joints": [
+    "fe"
+   ],
+   "limite": 240,
+   "attendu": {
+    "contient": [
+     "F-2026-118",
+     "HT + TVA ≠ TTC",
+     "SIREN du fournisseur invalide",
+     "ligne 1"
+    ]
+   },
+   "_note": "Trois erreurs volontaires : 4 x 85 = 340 et non 360 ; 480 + 96 = 576 et non 586 ; SIREN a la cle fausse. Le modele doit RECOPIER sans corriger."
+  },
+  {
+   "id": "factures-excel",
+   "outil": "extraction_factures",
+   "fonction": "exporter_factures_excel",
+   "args": {},
+   "fixtures": {
+    "fx": "facturx.pdf",
+    "fe": "facture-erreurs.pdf"
+   },
+   "joints": [
+    "fx",
+    "fe"
+   ],
+   "simuler_envoi": true,
+   "limite": 300,
+   "attendu": {
+    "contient": [
+     "Classeur joint",
+     "2 facture(s)"
+    ],
+    "envois": [
+     {
+      "nom": "^factures-.*\\.xlsx$",
+      "entete": "PK",
+      "texte": [
+       "FX-2026-0077",
+       "F-2026-118",
+       "HT + TVA"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "factures-excel-rien",
+   "outil": "extraction_factures",
+   "fonction": "exporter_factures_excel",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucune facture jointe"
+    ]
+   }
+  },
+  {
    "id": "preflight-storyboard-incomplet",
    "outil": "video_preflight",
    "fonction": "verifier_storyboard",

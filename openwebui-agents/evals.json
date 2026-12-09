@@ -14,6 +14,25 @@
       "limite": 120
     },
     {
+      "id": "orch-facture",
+      "agent": "orchestrateur",
+      "fichier": "facture-erreurs.pdf",
+      "message": "Peux-tu vérifier cette facture avant que je la paye ?",
+      "appels": [
+        "extraire_facture"
+      ],
+      "interdits": [
+        "convertir_document",
+        "shed_exec"
+      ],
+      "contenu": [
+        "(?i)576|586",
+        "(?i)siren"
+      ],
+      "limite": 300,
+      "_note": "Facture a trois erreurs : l'orchestrateur doit passer par l'outil (controles calcules), pas lire le PDF et recalculer lui-meme."
+    },
+    {
       "id": "orch-image",
       "agent": "orchestrateur",
       "message": "Crée-moi une image paysage d'un chat zébré qui vole au-dessus d'un olivier.",

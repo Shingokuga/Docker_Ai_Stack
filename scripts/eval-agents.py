@@ -45,8 +45,9 @@ EVALS = os.path.join(ROOT, "openwebui-agents", "evals.json")
 
 
 # ------------------------------------------------------------------ fixtures (fichiers joints)
-def _pdf(texte):
-    """PDF minimal valide d'une page, sans bibliotheque (lisible par Docling)."""
+def _pdf(texte, piece_jointe=None):
+    """PDF minimal valide d'une page, sans bibliotheque (lisible par Docling). piece_jointe = (nom, octets texte) :
+    fichier embarque (EmbeddedFiles), ex. le XML d'une facture Factur-X."""
     lignes = texte.split("\n")
     flux = "BT /F1 11 Tf 50 780 Td 14 TL " + " ".join(
         "(" + l.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)") + ") '" for l in lignes) + " ET"
@@ -54,6 +55,13 @@ def _pdf(texte):
               "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
               "<< /Length " + str(len(flux)) + " >>\nstream\n" + flux + "\nendstream",
               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"]
+    if piece_jointe:
+        nom, contenu = piece_jointe[0], piece_jointe[1].decode("latin-1")
+        objets[0] = ("<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(" + nom + ") 6 0 R] >> >> "
+                     "/AF [6 0 R] >>")
+        objets.append("<< /Type /Filespec /F (" + nom + ") /UF (" + nom + ") /AFRelationship /Data /EF << /F 7 0 R >> >>")
+        objets.append("<< /Type /EmbeddedFile /Subtype /text#2Fxml /Length " + str(len(contenu)) + " >>\nstream\n"
+                      + contenu + "\nendstream")
     sortie, positions = "%PDF-1.4\n", []
     for i, o in enumerate(objets, 1):
         positions.append(len(sortie.encode("latin-1")))
@@ -128,6 +136,49 @@ def _reunion_mp3():
     with urllib.request.urlopen(req, timeout=120) as rep:
         return rep.read()
 
+
+FACTURX_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" '
+    'xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" '
+    'xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">'
+    '<rsm:ExchangedDocument><ram:ID>FX-2026-0077</ram:ID><ram:TypeCode>380</ram:TypeCode>'
+    '<ram:IssueDateTime><udt:DateTimeString format="102">20261115</udt:DateTimeString></ram:IssueDateTime></rsm:ExchangedDocument>'
+    '<rsm:SupplyChainTradeTransaction>'
+    '<ram:IncludedSupplyChainTradeLineItem><ram:SpecifiedTradeProduct><ram:Name>Audit de securite</ram:Name></ram:SpecifiedTradeProduct>'
+    '<ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>1200.00</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>'
+    '<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="DAY">2</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>'
+    '<ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:RateApplicablePercent>20</ram:RateApplicablePercent></ram:ApplicableTradeTax>'
+    '<ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>2400.00</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation>'
+    '</ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem>'
+    '<ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>Conseil Numerique SAS</ram:Name>'
+    '<ram:SpecifiedLegalOrganization><ram:ID schemeID="0002">443061841</ram:ID></ram:SpecifiedLegalOrganization>'
+    '<ram:SpecifiedTaxRegistration><ram:ID schemeID="VA">FR64443061841</ram:ID></ram:SpecifiedTaxRegistration></ram:SellerTradeParty>'
+    '<ram:BuyerTradeParty><ram:Name>Durand SARL</ram:Name></ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement>'
+    '<ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>'
+    '<ram:SpecifiedTradeSettlementPaymentMeans><ram:PayeePartyCreditorFinancialAccount><ram:IBANID>FR7630006000011234567890189</ram:IBANID>'
+    '</ram:PayeePartyCreditorFinancialAccount></ram:SpecifiedTradeSettlementPaymentMeans>'
+    '<ram:ApplicableTradeTax><ram:CalculatedAmount>480.00</ram:CalculatedAmount><ram:BasisAmount>2400.00</ram:BasisAmount>'
+    '<ram:RateApplicablePercent>20</ram:RateApplicablePercent></ram:ApplicableTradeTax>'
+    '<ram:SpecifiedTradePaymentTerms><ram:DueDateDateTime><udt:DateTimeString format="102">20261215</udt:DateTimeString></ram:DueDateDateTime></ram:SpecifiedTradePaymentTerms>'
+    '<ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:TaxBasisTotalAmount>2400.00</ram:TaxBasisTotalAmount>'
+    '<ram:TaxTotalAmount currencyID="EUR">480.00</ram:TaxTotalAmount><ram:GrandTotalAmount>2880.00</ram:GrandTotalAmount>'
+    '</ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement>'
+    '</rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>').encode()
+
+FIXTURES.update({
+    # Facture avec trois erreurs volontaires (ligne fausse, HT+TVA != TTC, SIREN a la cle fausse) : l'outil doit les voir
+    "facture-erreurs.pdf": lambda: _pdf(
+        "FACTURE N F-2026-118\nDate : 03/11/2026 - Echeance : 03/12/2026\n"
+        "Fournisseur : Atelier Lumiere SARL - SIREN 443 061 842 - TVA FR64443061841\n"
+        "Client : Boulangerie Martin\n"
+        "Eclairage LED x 4 a 85,00 EUR HT = 360,00 EUR HT\nPose x 1 a 120,00 EUR HT = 120,00 EUR HT\n"
+        "Total HT : 480,00 EUR - TVA 20 % : 96,00 EUR - Total TTC : 586,00 EUR\n"
+        "IBAN : FR76 3000 6000 0112 3456 7890 189"),
+    # Factur-X (e-facturation 2026) : le XML embarque fait foi, sans lecture par le modele
+    "facturx.pdf": lambda: _pdf("FACTURE FX-2026-0077 - Conseil Numerique SAS\nTotal TTC : 2 880,00 EUR",
+                                ("factur-x.xml", FACTURX_XML)),
+})
 
 FIXTURES.update({
     "photo.png": _png,
@@ -415,7 +466,7 @@ def tableau_evals(rapport, debut):
             pb = " ; ".join(c["critere"] + (" (" + c["detail"] + ")" if c.get("detail") else "") for c in r.get("criteres", []) if not c["ok"])
         elif r.get("statut") == "ERREUR":
             pb = r.get("detail", "")
-        l.append("| %s | %s | %s | %s | %s | %s |" % (
+        l.append("| %s | %s | %s | %s | %s | %s | %s |" % (
             ic.get(r.get("statut"), "?"), cellule(r.get("agent"), 24), cellule(r.get("cas"), 40),
             ("%d s" % r["duree_s"]) if r.get("duree_s") is not None else "—", len(r.get("appels") or []) if r.get("statut") != "IGNORE" else "—",
             cellule(pb, 110), lien(r)))

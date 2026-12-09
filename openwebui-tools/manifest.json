@@ -822,6 +822,32 @@
       "smoke": null
     },
     {
+      "id": "extraction_factures",
+      "file": "extraction_factures.py",
+      "name": "Extraction de factures",
+      "description": "Lit une facture (PDF, scan, photo, Factur-X) jointe à la conversation, extrait les champs comptables et contrôle les calculs et les identifiants ; export Excel en lot.",
+      "requires": [
+        "open-webui",
+        "litellm"
+      ],
+      "valves": {
+        "LLM_URL": "http://litellm:4000/v1",
+        "LLM_CLE": "env:LITELLM_CLE_OI",
+        "LLM_MODELE": "chat",
+        "DOCLING_URL": "http://docling-serve:5001"
+      },
+      "refresh": [
+        "LLM_CLE",
+        "LLM_URL"
+      ],
+      "smoke": {
+        "method": "verifier_identifiants",
+        "args": {
+          "siren": "443061841"
+        }
+      }
+    },
+    {
       "id": "video_preflight",
       "file": "video_preflight.py",
       "name": "Contrôle vidéo (HyperFrames / storyboard)",
