@@ -156,7 +156,12 @@ def dir_documents(dossier):
 def documents_base(kb, skills_dir, index):
     if kb.get("docs_dir_racine"):  # base propre a l'installation (ex. data/lecons/valides, ecrite par ./stack lecons)
         dossier = os.path.join(ROOT, kb["docs_dir_racine"])
-        os.makedirs(dossier, exist_ok=True)
+        try:
+            os.makedirs(dossier, exist_ok=True)
+        except OSError:
+            # Instance client : data/ appartient a root (cree par Docker pour Postgres) et le dossier n'a pas pu etre cree.
+            # Une instance cliente n'a pas de lecons du proprietaire : base vide, pas d'echec.
+            return {}
         return dir_documents(dossier)
     if kb.get("docs_dir"):
         return dir_documents(os.path.join(AGENTS_DIR, kb["docs_dir"]))

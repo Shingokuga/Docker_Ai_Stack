@@ -270,6 +270,9 @@ def creer(a):
         ll.call("POST", "/key/delete", {"key_aliases": ["instance-" + nom]})
         return 1
     shutil.copy(os.path.join(ROOT, "versions.env"), os.path.join(dossier, "versions.env"))
+    # data/ doit exister AVANT le demarrage : sinon Docker le cree en root (volume de Postgres) et les scripts de
+    # l'instance (base « Lecons », agents) ne peuvent plus y ecrire.
+    os.makedirs(os.path.join(dossier, "data", "lecons", "valides"), exist_ok=True)
 
     # 3. .env du client : reglages non secrets du proprietaire + secrets PROPRES au client
     lignes = ["# Instance client « %s » — genere par ./stack client creer. Aucun secret du proprietaire." % nom,
