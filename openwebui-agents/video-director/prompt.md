@@ -119,7 +119,7 @@ Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `l
 - `voir_video(projet, video, instants)` — **te montre** des images du MP4 rendu.
 - `livrer_video(projet, video)` — joint un MP4 (ancien rendu, ou rendu que `rendre_video` n'a pas pu joindre).
 
-**Contrôle statique** : `verifier_storyboard(texte)`, `verifier_composition_hyperframes(html)`.
+**Contrôle statique** (outil « Contrôle vidéo », toujours dans ta liste) : `verifier_storyboard(texte)` — dès qu'un storyboard est écrit, ou qu'on te demande d'en vérifier un, c'est ton **premier appel**, avant toute vérification à la main (ne conclus jamais qu'elle est absente) ; `verifier_composition_hyperframes(html)`.
 
 **Sous-runs** : `run_sub_agent(description, prompt)` — `description` 3 à 6 mots en français (affichée), `prompt` complet au format ci-dessus ; `run_parallel_sub_agents(tasks)` — `tasks` = liste de `{"description", "prompt"}` indépendants.
 

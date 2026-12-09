@@ -282,6 +282,11 @@ def appels_outils(msg):
     return appels
 
 
+CONSULTATIONS = {"query_knowledge_files", "grep_knowledge_files", "search_knowledge_files", "view_knowledge_file",
+                 "list_knowledge", "list_knowledge_bases", "search_knowledge_bases", "query_knowledge_bases",
+                 "list_attached_knowledge"}
+
+
 def juger(cas, msg, fini):
     """[(critere, ok, detail)]"""
     res = []
@@ -289,7 +294,9 @@ def juger(cas, msg, fini):
     noms = [a[0] for a in appels]
     res.append(("reponse terminee", fini and not msg.get("error"),
                 "erreur : " + str(msg.get("error"))[:160] if msg.get("error") else ("" if fini else "delai depasse")))
-    inconnus = [n for n, _, s in appels if re.search(r"tool .{0,40}not found", s, re.I)]
+    # Message exact d'Open WebUI : « Error: Tool "<nom>" not found. » (le chercher partout donnait de faux echecs :
+    # une lecon de la base « Lecons pour LLM » relue par l'agent cite justement ce message).
+    inconnus = [n for n, _, s in appels if re.search(r'(?:"text": |^)"Error: Tool \\"[^"\\]{1,80}\\" not found\.?"', s)]
     res.append(("aucune fonction inexistante", not inconnus, ", ".join(inconnus)))
     for f in cas.get("appels", []):
         res.append(("appel " + f, f in noms, "appels : " + (", ".join(noms) or "aucun")))
@@ -305,8 +312,11 @@ def juger(cas, msg, fini):
             bon = any((v == "" and x == "") or (v != "" and v.lower() in x.lower()) for x in vus)
             res.append((f + "." + p + " = « " + v + " »", bon, "vu : " + (" | ".join(vus) or "pas d'appel")))
     if "max_appels" in cas:
-        res.append(("au plus " + str(cas["max_appels"]) + " appel(s)", len(appels) <= cas["max_appels"],
-                    str(len(appels)) + " : " + ", ".join(noms)))
+        # La consultation des bases de connaissances (lecons a relire avant un outil jamais utilise, prompt de
+        # l'orchestrateur) n'est pas une action : elle ne compte pas dans le plafond.
+        actions = [n for n in noms if n not in CONSULTATIONS]
+        res.append(("au plus " + str(cas["max_appels"]) + " appel(s)", len(actions) <= cas["max_appels"],
+                    str(len(actions)) + " : " + ", ".join(actions)))
     if cas.get("image"):
         images = [f for f in (msg.get("files") or []) if isinstance(f, dict) and f.get("type") == "image"]
         res.append(("image attachee a la reponse", bool(images), str(len(images)) + " image(s) dans message.files"))
