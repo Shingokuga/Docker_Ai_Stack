@@ -33,6 +33,7 @@ openwebui-ui/marque/agents/
 
 # Fichiers personnels du proprietaire (demo dirigeant, notes agents...) : jamais dans le depot
 docs/DEMO-DIRIGEANT.docx
+docs/TODO.md
 scripts/demo-dirigeant.py
 AGENTS.md
 .mtp-graft.sha256
