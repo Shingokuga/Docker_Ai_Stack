@@ -774,14 +774,23 @@
 	function ficheAccueil(boite) {
 		var cle = 'ustackFicheMasquee';
 		try { var m = Number(localStorage.getItem(cle) || 0); if (m && Date.now() - m < 7 * 864e5) return; } catch (e) { return; }
-		var url = '/api/v1/functions/id/fiche_entreprise/valves';
+		var base = '/api/v1/functions/id/fiche_entreprise/valves';
+		var url = base;
+		var perso = false;  // true : fiche PERSONNELLE d'un utilisateur non administrateur (valves utilisateur)
 		var h = { Authorization: 'Bearer ' + jeton(), 'Content-Type': 'application/json' };
-		fetch(url, { headers: h }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+		fetch(url, { headers: h }).then(function (r) {
+			if (r.ok) return r.json();
+			// Non administrateur : l'API des valves de l'installation est refusee, il a sa propre fiche (valves utilisateur).
+			perso = true; url = base + '/user';
+			return fetch(url, { headers: h }).then(function (r2) { return r2.ok ? r2.json() : null; });
+		}).then(function (v) {
 			if (!v || (v.ACTIVITE || '').trim() || (v.GLOSSAIRE || '').trim() || document.getElementById('ustack-fiche')) return;
 			var carte = el('div', '');
 			carte.id = 'ustack-fiche';
 			carte.appendChild(el('div', 'ustack-fiche-titre', 'Présentez votre entreprise à l’assistant'));
-			carte.appendChild(el('div', 'ustack-fiche-aide', 'Une fois, pour toute l’équipe : il écrira dans votre ton, connaîtra vos métiers et écrira correctement vos mots (les dictées vocales aussi).'));
+			carte.appendChild(el('div', 'ustack-fiche-aide', perso
+				? 'Une fois, pour vous : il écrira dans votre ton, connaîtra votre métier et écrira correctement vos mots. Cette fiche ne concerne que vos conversations.'
+				: 'Une fois, pour toute l’équipe : il écrira dans votre ton, connaîtra vos métiers et écrira correctement vos mots (les dictées vocales aussi).'));
 			var a = el('textarea', 'ustack-fiche-champ'); a.rows = 3; a.placeholder = 'Qui êtes-vous ? Nom, métier, clients, ton à employer (ex. « Boutique de jouets à Lyon, ton chaleureux, on vouvoie »).';
 			var g = el('textarea', 'ustack-fiche-champ'); g.rows = 3; g.placeholder = 'Mots à connaître, un par ligne, avec les écritures fautives si besoin (ex. « Lego (les go, l’ego) »).';
 			var etat = el('span', 'ustack-fiche-etat', '');
@@ -791,8 +800,8 @@
 			ok.addEventListener('click', function () {
 				if (!a.value.trim() && !g.value.trim()) { etat.textContent = 'Rien à enregistrer.'; return; }
 				ok.disabled = true; etat.textContent = 'Enregistrement…';
-				fetch(url + '/update', { method: 'POST', headers: h, body: JSON.stringify({ ACTIVITE: a.value.trim(), GLOSSAIRE: g.value.trim(), priority: v.priority || 0 }) })
-					.then(function (r) { if (!r.ok) throw new Error(r.status); etat.textContent = '✅ Enregistré. Modifiable dans Espace admin, Fonctions, Fiche entreprise.'; setTimeout(function () { carte.remove(); }, 3500); })
+				fetch(url + '/update', { method: 'POST', headers: h, body: JSON.stringify(perso ? { ACTIVITE: a.value.trim(), GLOSSAIRE: g.value.trim() } : { ACTIVITE: a.value.trim(), GLOSSAIRE: g.value.trim(), priority: v.priority || 0 }) })
+					.then(function (r) { if (!r.ok) throw new Error(r.status); etat.textContent = perso ? '✅ Enregistré.' : '✅ Enregistré. Modifiable dans Espace admin, Fonctions, Fiche entreprise.'; setTimeout(function () { carte.remove(); }, 3500); })
 					.catch(function () { ok.disabled = false; etat.textContent = 'Échec de l’enregistrement.'; });
 			});
 			// Option : parler au lieu d'ecrire. Micro -> transcription (service stt, via Open WebUI) -> agent interne

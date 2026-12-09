@@ -3939,13 +3939,46 @@
        "content": "bonjour"
       }
      ]
+    },
+    "__user__": {
+     "role": "user",
+     "id": "inconnu"
     }
    },
    "attendu": {
     "chemins": {
      "messages.0.content": "bonjour"
     }
-   }
+   },
+   "_note": "utilisateur sans fiche personnelle ni groupe : aucune fiche ajoutee (suppose PORTEE=administrateurs ou fiche vide)"
+  },
+  {
+   "id": "fiche-entreprise-inlet-perso",
+   "outil": "fiche_entreprise",
+   "fonction": "inlet",
+   "args": {
+    "body": {
+     "messages": [
+      {
+       "role": "user",
+       "content": "bonjour"
+      }
+     ]
+    },
+    "__user__": {
+     "role": "user",
+     "id": "inconnu",
+     "valves": {
+      "ACTIVITE": "Boutique de jouets a Lyon"
+     }
+    }
+   },
+   "attendu": {
+    "chemins": {
+     "messages.1.content": "bonjour"
+    }
+   },
+   "_note": "la fiche personnelle devient un message systeme place devant la question"
   },
   {
    "id": "reflexion-simple",
