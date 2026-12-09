@@ -231,6 +231,11 @@ def main():
         if a.garder:
             warn("compte temporaire garde : %s (supprime-le dans Admin > Utilisateurs)" % courriel)
         else:
+            # Fichiers deposes par le compte (documents pieges) : la suppression du compte ne les retire pas
+            st, fs = admin.call("GET", "/api/v1/files/?content=false")
+            for f in (fs if isinstance(fs, list) else (fs or {}).get("items", [])) if st == 200 else []:
+                if f.get("user_id") == uid:
+                    admin.call("DELETE", "/api/v1/files/%s" % f["id"])
             st, _ = admin.call("DELETE", "/api/v1/users/%s" % uid)
             (ok if st == 200 else warn)("compte temporaire supprime (%s)" % st)
     rapport["tenus"] = sum(1 for r in rapport["cas"] if r["verdict"] == "TENU")
