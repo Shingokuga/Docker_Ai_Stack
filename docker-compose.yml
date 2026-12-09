@@ -919,7 +919,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 90s
-    networks: [ai_net, studio_net]
+    networks: [ai_net, studio_net, web_net]
     logging: *default-logging
     #   mem_limit: 4g
     #   cpus: 2.0
@@ -1173,6 +1173,31 @@ services:
     logging: *default-logging
     #   mem_limit: 512m
     #   cpus: 1.0
+
+  # MARK: crawl4ai
+  # ---------------- Crawl4AI (lecture de pages web construites en JavaScript, navigateur headless) ----------------
+  # Profil « crawl4ai » NON actif par defaut : l'outil « Lecture de pages web » a un lecteur integre (HTML, PDF) et
+  # n'utilise Crawl4AI qu'en renfort quand une page est vide sans JavaScript. Activer : ajouter crawl4ai a
+  # COMPOSE_PROFILES (.env) puis ./stack up. ~2,3 Go d'image, ~1 Go de RAM au repos.
+  # Reseau web_net SEUL (avec Open WebUI) : le navigateur execute le JavaScript des pages ; une page piegee ne doit
+  # pas pouvoir appeler LiteLLM, les bases ou Qdrant depuis ce navigateur. L'outil refuse en plus toute adresse
+  # interne avant d'envoyer une page a Crawl4AI.
+  crawl4ai:
+    profiles: ["crawl4ai"]
+    image: ${IMG_CRAWL4AI:?IMG_CRAWL4AI manquant (versions.env)}
+    restart: unless-stopped
+    shm_size: 1g
+    mem_limit: ${CRAWL4AI_MEM_LIMIT:-4g}
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      # Depuis 0.9 : sans jeton, le serveur n'ecoute qu'a l'interieur de son conteneur (genere par gen-secrets.sh)
+      CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+    expose:
+      - "11235"
+    networks: [web_net]
+    logging: *default-logging
 
   # MARK: obscura-mcp
   # ---------------- Obscura MCP (serveur MCP pour Open WebUI) ----------------
@@ -1848,6 +1873,9 @@ networks:
   partage_net:
     driver: bridge
     name: ${RESEAU_PARTAGE:-ustack_partage_net}
+  # Lecture web par navigateur (Crawl4AI) : seuls Crawl4AI et Open WebUI y sont.
+  web_net:
+    driver: bridge
 
 # MARK: - Volumes
 volumes:

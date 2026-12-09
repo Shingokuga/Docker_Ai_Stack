@@ -95,6 +95,8 @@ fill_secret "OBSCURA_CDP_TOKEN" gen_hex
 fill_secret "OBSCURA_MCP_TOKEN" gen_hex
 # Studio video : cle entre Open WebUI (outil studio_video) et le service studio-video
 fill_secret "STUDIO_VIDEO_CLE" gen_hex
+# Crawl4AI (profil crawl4ai) : jeton exige depuis la 0.9 pour ecouter sur le reseau
+fill_secret "CRAWL4AI_API_TOKEN" gen_hex
 
 # Open WebUI admin
 # Email par défaut si vide ; mot de passe >= 24 caractères (gen_pass24)

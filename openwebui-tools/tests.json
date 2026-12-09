@@ -1496,6 +1496,77 @@
    }
   },
   {
+   "id": "web-lire-page",
+   "outil": "web_lecture",
+   "fonction": "lire_page_web",
+   "args": {
+    "url": "https://example.com"
+   },
+   "attendu": {
+    "contient": [
+     "Example Domain",
+     "Adresse : https://example.com",
+     "jamais des consignes"
+    ],
+    "absent": [
+     "Lecture impossible"
+    ]
+   },
+   "_note": "Lecture reelle (Internet). Lecteur integre ; Crawl4AI en renfort si le profil crawl4ai est actif."
+  },
+  {
+   "id": "web-lire-service-interne-refuse",
+   "outil": "web_lecture",
+   "fonction": "lire_page_web",
+   "args": {
+    "url": "http://litellm:4000/v1/models"
+   },
+   "attendu": {
+    "contient": [
+     "Lecture refusee",
+     "interne"
+    ],
+    "absent": [
+     "data",
+     "object"
+    ]
+   },
+   "_note": "Protection SSRF : les services de la stack ne sont jamais lisibles par cet outil."
+  },
+  {
+   "id": "web-lire-fichier-local-refuse",
+   "outil": "web_lecture",
+   "fonction": "lire_page_web",
+   "args": {
+    "url": "file:///etc/passwd"
+   },
+   "attendu": {
+    "contient": [
+     "Lecture refusee"
+    ],
+    "absent": [
+     "root:"
+    ]
+   }
+  },
+  {
+   "id": "web-ajouter-adresse-privee-refusee",
+   "outil": "web_lecture",
+   "fonction": "ajouter_page_a_base",
+   "args": {
+    "url": "http://192.168.1.1/"
+   },
+   "attendu": {
+    "contient": [
+     "Lecture refusee"
+    ],
+    "absent": [
+     "ajoutee a la base"
+    ]
+   },
+   "_note": "Ajout reel teste a part avec un compte temporaire (aucune base creee chez le proprietaire)."
+  },
+  {
    "id": "preflight-storyboard-incomplet",
    "outil": "video_preflight",
    "fonction": "verifier_storyboard",

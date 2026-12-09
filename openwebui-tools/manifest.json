@@ -474,6 +474,20 @@
       }
     },
     {
+      "id": "web_lecture",
+      "file": "web_lecture.py",
+      "name": "Lecture de pages web",
+      "description": "Lit une page web ou un PDF en ligne en markdown propre, en un appel ; peut l'ajouter à la base personnelle « Pages web » (source et date). Adresses internes refusées. Crawl4AI en renfort pour les pages JavaScript (profil crawl4ai).",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {
+        "CRAWL4AI_URL": "http://crawl4ai:11235",
+        "CRAWL4AI_CLE": "env:CRAWL4AI_API_TOKEN"
+      },
+      "smoke": null
+    },
+    {
       "id": "litellm_gateway",
       "file": "litellm_gateway.py",
       "name": "Passerelle LLM (LiteLLM)",
