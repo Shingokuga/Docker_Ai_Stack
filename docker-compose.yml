@@ -1630,7 +1630,8 @@ services:
       COMFYUI_URL: http://comfyui:8188
       PORTE_MAX_ATTENTE: ${COMFYUI_PORTE_MAX_ATTENTE:-4}
     volumes:
-      - ${DATA_DIR:-./data}/comfyui-porte/cles.json:/data/cles.json:ro
+      # le DOSSIER est monte (pas le fichier) : ./stack client remplace cles.json par un nouveau fichier a chaque changement
+      - ${DATA_DIR:-./data}/comfyui-porte:/data:ro
       - ${DATA_DIR:-./data}/comfyui-porte/registre:/registre
     read_only: true
     cap_drop: [ALL]

@@ -249,7 +249,11 @@ async def file_attente(request):
 
 
 async def stats(request):
-    return web.json_response({"system": {"os": "linux"}, "devices": []})
+    """Version et carte seulement (l'outil etat_comfyui les affiche) : ni RAM de la machine, ni chemins, ni arguments."""
+    s, d = await comfy_json(request.app["session"], "/system_stats")
+    d = d or {}
+    gpu = [{k: x.get(k) for k in ("name", "vram_total", "vram_free")} for x in d.get("devices") or []]
+    return web.json_response({"system": {"comfyui_version": (d.get("system") or {}).get("comfyui_version")}, "devices": gpu}, status=s)
 
 
 async def transmettre_get(request):
@@ -309,6 +313,7 @@ def creer_app():
     app.router.add_post("/upload/image", televerser)
     app.router.add_get("/queue", file_attente)
     app.router.add_get("/system_stats", stats)
+    app.router.add_get("/api/system_stats", stats)
     app.router.add_get("/object_info", transmettre_get)
     app.router.add_get("/object_info/{noeud}", transmettre_get)
     app.router.add_get("/ws", ws)
