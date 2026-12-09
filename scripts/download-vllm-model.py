@@ -36,6 +36,15 @@ def arch_machine():
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CTX_PAR_DEFAUT = 32768
 REQUETES_PAR_DEFAUT = 3
+# Palier XL (RTX PRO 6000 96 Go, 6000D 85,6 Go...) : reglage mesure le 2026-12-09 (scripts/bench-variantes.py, variante 17).
+# Qwen4 + SGLang, 10 requetes simultanees, contexte 262 144, 59 % de la carte (ComfyUI garde le reste : sa charge
+# la plus lourde, la video MiniMax, monte a ~31 Go). Le cache KV est un pool commun (744 000 tokens a 85,6 Go) :
+# l estimation « contexte x requetes » de vram_requise_go ne s applique pas ici.
+XL_VRAM_MIN_GO = 80.0
+XL_CTX = 262144
+XL_SEQS = 10
+XL_PART = 0.59
+XL_REPO = "RadixArk/Qwen4-35B-A3B-NVFP4"
 
 
 def info(m):
@@ -351,6 +360,17 @@ def main():
         if vram_requise_go(repo_conserve, args.ctx, args.seqs) <= vram * p:
             repo, ctx, part = repo_conserve, args.ctx, p
             info("Modele deja choisi dans .env conserve : %s" % conserve)
+    # Palier XL : carte >= 80 Go avec ComfyUI. Contexte et simultanes choisis par le client (.env) sont respectes ;
+    # les valeurs par defaut du depot (32 768 / 3) sont remplacees par celles du palier.
+    xl = comfyui and vram >= XL_VRAM_MIN_GO and compatible(XL_REPO, arch) and repo in (None, XL_REPO)
+    if xl:
+        repo = XL_REPO
+        ctx = args.ctx if args.ctx > CTX_PAR_DEFAUT else XL_CTX
+        seqs_env = lire_env("VLLM_MAX_NUM_SEQS", "").strip()
+        args.seqs = int(seqs_env) if seqs_env.isdigit() and int(seqs_env) != REQUETES_PAR_DEFAUT else XL_SEQS
+        manuel = part_manuelle()
+        part = manuel if manuel and abs(manuel - 0.6) > 1e-9 else XL_PART  # 0,6 = valeur par defaut du depot
+        info("Palier XL (%.0f Go) : Qwen4, %d requetes simultanees, contexte %d, %.0f %% de la carte" % (vram, args.seqs, ctx, part * 100))
     if repo is None:
         repo, ctx, part = choisir(vram, args.ctx, args.seqs, comfyui, arch=arch)
     info("Architecture : %s" % arch)
@@ -361,7 +381,10 @@ def main():
 
     spec = MODELS[repo]
     info("Modele retenu : %s (%.1f Go sur disque, %.1f Go en VRAM, contexte %d, %d requetes concurrentes)" % (repo, spec["poids_go"], spec["vram_go"], ctx, args.seqs))
-    info("VRAM requise : %.1f Go / budget %.1f Go (%.1f %% de la carte)" % (vram_requise_go(repo, ctx, args.seqs), vram * part, part * 100))
+    if xl:
+        info("Budget vLLM : %.1f Go (%.1f %% de la carte) ; cache KV commun a toutes les requetes (mesure : ~744 000 tokens a 85,6 Go)" % (vram * part, part * 100))
+    else:
+        info("VRAM requise : %.1f Go / budget %.1f Go (%.1f %% de la carte)" % (vram_requise_go(repo, ctx, args.seqs), vram * part, part * 100))
     if args.dry_run:
         return 0
     # --select : on ecrit la configuration sans telecharger les poids.
@@ -371,13 +394,17 @@ def main():
     if rc == 0:
         ecrire_env("VLLM_MODEL_DIR", spec["dir"])
         ecrire_env("VLLM_FAMILY", spec["family"])
-        if ctx != args.ctx:
+        if ctx < args.ctx:
             warn("Contexte demande %d tokens trop grand pour cette carte : %d retenu (modele %s). "
                  "Pour un autre compromis, ajustez VLLM_MAX_MODEL_LEN dans .env." % (args.ctx, ctx, spec["dir"]))
         ecrire_env("VLLM_MAX_MODEL_LEN", str(ctx))
         # Les deux parts (vLLM / ComfyUI) sont ecrites ensemble : elles doivent toujours faire 1,0.
         # Un reglage manuel de VLLM_GPU_MEMORY_UTIL dans le .env est respecte s il est compatible.
-        util, part_comfyui, avert = decider_util(part if part > 0.6 else 0.6, part_manuelle())
+        if xl:
+            ecrire_env("VLLM_MAX_NUM_SEQS", str(args.seqs))
+            util, part_comfyui, avert = part, round(1.0 - part, 3), None
+        else:
+            util, part_comfyui, avert = decider_util(part if part > 0.6 else 0.6, part_manuelle())
         if avert:
             warn(avert)
         ecrire_env("VLLM_GPU_MEMORY_UTIL", "%.3f" % util)
