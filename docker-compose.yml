@@ -1615,6 +1615,34 @@ services:
 
 
 # MARK: - Génération d'images
+  # MARK: comfyui-porte
+  # Porte de ComfyUI pour les instances clientes : cle par client (data/comfyui-porte/cles.json, ecrit par ./stack client),
+  # chaque client ne voit que ses travaux et ses images, file d'attente limitee par client. Voir comfyui-porte/server.py.
+  comfyui-porte:
+    build:
+      context: ./comfyui-porte
+    image: ustack-comfyui-porte:1
+    profiles: ["comfyui"]
+    restart: unless-stopped
+    depends_on:
+      - comfyui
+    environment:
+      COMFYUI_URL: http://comfyui:8188
+      PORTE_MAX_ATTENTE: ${COMFYUI_PORTE_MAX_ATTENTE:-4}
+    volumes:
+      - ${DATA_DIR:-./data}/comfyui-porte/cles.json:/data/cles.json:ro
+      - ${DATA_DIR:-./data}/comfyui-porte/registre:/registre
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8188/porte/sante',timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    networks: [ai_net, partage_net]
+    logging: *default-logging
+
   # MARK: comfyui
   # ---------------- ComfyUI (génération d'images) ----------------
   # Image communautaire yanwk/comfyui-boot : ComfyUI est installé dans /root/ComfyUI
@@ -1695,7 +1723,9 @@ services:
       timeout: 10s
       retries: 15
       start_period: 120s
-    networks: [ai_net, partage_net]
+    # Plus sur partage_net (essai du 2026-12-09 : un client lisait les travaux et images des autres) : les instances
+    # clientes passent par comfyui-porte (une cle par client). Vos utilisateurs internes le joignent toujours en direct.
+    networks: [ai_net]
     logging: *default-logging
     #   mem_limit: 16g
     #   cpus: 4.0

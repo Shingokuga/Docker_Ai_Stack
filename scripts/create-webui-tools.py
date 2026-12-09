@@ -168,12 +168,14 @@ def login(base, email, password):
 
 
 def resolve(valeur, env, active, manifest):
-    """env:VAR | tpl:...{VAR}... | special:health | litteral"""
+    """env:VAR | env:VAR?defaut | tpl:...{VAR}... | special:health | litteral"""
     if valeur == "special:health":
         svc = {lab: url for name, (lab, url) in manifest["health_services"].items() if name in active}
         return json.dumps(svc)
     if valeur.startswith("env:"):
-        return env.get(valeur[4:], "")
+        # env:VAR  ou  env:VAR?defaut (valeur par defaut si la variable est absente ou vide du .env)
+        nom, _, defaut = valeur[4:].partition("?")
+        return env.get(nom) or defaut
     if valeur.startswith("tpl:"):
         out = valeur[4:]
         for k, v in env.items():
@@ -250,7 +252,7 @@ def configurer_generation_images(api, env, problemes):
         return
     connexion = {
         "id": IMAGE_CONNECTION_ID, "name": "MiniMax H3 Image (ComfyUI)", "type": "comfyui",
-        "url": env.get("COMFYUI_BASE_URL") or "http://comfyui:8188", "key": "",
+        "url": env.get("COMFYUI_BASE_URL") or "http://comfyui:8188", "key": env.get("COMFYUI_PORTE_KEY") or "",
         "config": {"enable": True, "auth_type": "none",
                    "capabilities": {"image_generation": True, "image_edit": edition},
                    "model_ids": [], "size": "1024x1024",

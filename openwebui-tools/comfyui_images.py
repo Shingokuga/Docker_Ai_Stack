@@ -335,7 +335,8 @@ async def _attacher_au_message(octets, type_contenu, nom, request, user, chat_id
 
 class Tools:
     class Valves(BaseModel):
-        BASE_URL: str = Field(default="http://comfyui:8188", description="URL interne de ComfyUI")
+        BASE_URL: str = Field(default="http://comfyui:8188", description="URL interne de ComfyUI (instance cliente : la porte comfyui-porte)")
+        API_KEY: str = Field(default="", description="Cle de la porte ComfyUI (instance cliente ; vide chez le proprietaire, qui joint ComfyUI en direct)")
         URL_PUBLIQUE: str = Field(default="https://images.local", description="Adresse de ComfyUI vue par le navigateur (pour afficher l'image)")
         ATTENTE_MAX: int = Field(default=300, description="Temps maximal d'attente d'une image (secondes)")
         MODERATION: bool = Field(default=True, description="Moderation des demandes avant generation (obligatoire en usage commercial)")
@@ -347,6 +348,10 @@ class Tools:
 
     def __init__(self):
         self.valves = self.Valves()
+
+    def _entetes(self) -> dict:
+        cle = (self.valves.API_KEY or "").strip()
+        return {"Authorization": "Bearer " + cle} if cle else {}
 
     async def generer_image(
         self,
@@ -394,7 +399,7 @@ class Tools:
         base = self.valves.BASE_URL.rstrip("/")
         await statut(EN_COURS)
         try:
-            async with httpx.AsyncClient(timeout=30.0) as c:
+            async with httpx.AsyncClient(headers=self._entetes(), timeout=30.0) as c:
                 debut = time.monotonic()
                 for tentative in range(2):  # 2e essai seulement si la carte manquait de memoire
                     r = await c.post(base + "/prompt", json={"prompt": wf, "client_id": str(uuid.uuid4())})
@@ -535,7 +540,7 @@ class Tools:
         base = self.valves.BASE_URL.rstrip("/")
         await statut("Votre image est en cours de modification…")
         try:
-            async with httpx.AsyncClient(timeout=60.0) as c:
+            async with httpx.AsyncClient(headers=self._entetes(), timeout=60.0) as c:
                 noms = []
                 for i, (nom, octets, ct) in enumerate(choix, 1):
                     r = await c.post(base + "/upload/image", data={"type": "input", "overwrite": "true"},
@@ -605,7 +610,7 @@ class Tools:
         :return: Un resume, ou un message d'erreur.
         """
         try:
-            async with httpx.AsyncClient(timeout=15.0) as c:
+            async with httpx.AsyncClient(headers=self._entetes(), timeout=15.0) as c:
                 r = await c.get(self.valves.BASE_URL.rstrip("/") + "/api/system_stats")
                 r.raise_for_status()
                 d = r.json()

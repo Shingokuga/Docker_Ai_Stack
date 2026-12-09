@@ -305,7 +305,8 @@ async def _joindre(request, user: dict, octets: bytes, nom: str, mime: str, chat
 
 class Tools:
     class Valves(BaseModel):
-        BASE_URL: str = Field(default="http://comfyui:8188", description="URL interne de ComfyUI")
+        BASE_URL: str = Field(default="http://comfyui:8188", description="URL interne de ComfyUI (instance cliente : la porte comfyui-porte)")
+        API_KEY: str = Field(default="", description="Cle de la porte ComfyUI (instance cliente ; vide chez le proprietaire, qui joint ComfyUI en direct)")
         URL_PUBLIQUE: str = Field(default="https://images.local", description="Adresse de ComfyUI vue par le navigateur (repli : lien vers le clip)")
         ATTENTE_MAX: int = Field(default=1800, description="Temps maximal d'attente d'un clip (secondes) : chargement des modeles, 8 etapes, decodage")
         MEGAPIXELS: float = Field(default=0.4, description="Taille de l'image en megapixels (0,4 = 768x432 en 16:9 ; au-dela, beaucoup plus lent)")
@@ -317,6 +318,10 @@ class Tools:
 
     def __init__(self):
         self.valves = self.Valves()
+
+    def _entetes(self) -> dict:
+        cle = (self.valves.API_KEY or "").strip()
+        return {"Authorization": "Bearer " + cle} if cle else {}
 
     async def generer_clip(
         self,
@@ -386,7 +391,7 @@ class Tools:
         base = self.valves.BASE_URL.rstrip("/")
         await statut("Creation du clip en cours (plusieurs minutes)...")
         try:
-            async with httpx.AsyncClient(timeout=60.0) as c:
+            async with httpx.AsyncClient(headers=self._entetes(), timeout=60.0) as c:
                 nom_image = None
                 if octets_image:
                     nom_o, donnees, ct = octets_image
@@ -478,7 +483,7 @@ class Tools:
         """
         base = self.valves.BASE_URL.rstrip("/")
         try:
-            async with httpx.AsyncClient(timeout=15.0) as c:
+            async with httpx.AsyncClient(headers=self._entetes(), timeout=15.0) as c:
                 r = await c.get(base + "/object_info/MiniMaxH3ImageToVideo")
                 r.raise_for_status()
                 q = await c.get(base + "/queue")

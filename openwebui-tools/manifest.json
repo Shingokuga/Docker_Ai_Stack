@@ -670,7 +670,8 @@
         "comfyui"
       ],
       "valves": {
-        "BASE_URL": "http://comfyui:8188",
+        "BASE_URL": "env:COMFYUI_BASE_URL?http://comfyui:8188",
+        "API_KEY": "env:COMFYUI_PORTE_KEY",
         "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}",
         "MODERATION": "True",
         "MODERATION_URL": "http://litellm:4000/v1",
@@ -684,7 +685,9 @@
       "refresh": [
         "MODERATION",
         "MODERATION_CLE",
-        "MODERATION_URL"
+        "MODERATION_URL",
+        "BASE_URL",
+        "API_KEY"
       ]
     },
     {
@@ -697,7 +700,8 @@
       ],
       "si_env": "COMFYUI_AUDIO",
       "valves": {
-        "BASE_URL": "http://comfyui:8188",
+        "BASE_URL": "env:COMFYUI_BASE_URL?http://comfyui:8188",
+        "API_KEY": "env:COMFYUI_PORTE_KEY",
         "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}",
         "MODERATION": "True",
         "MODERATION_URL": "http://litellm:4000/v1",
@@ -711,7 +715,9 @@
       "refresh": [
         "MODERATION",
         "MODERATION_CLE",
-        "MODERATION_URL"
+        "MODERATION_URL",
+        "BASE_URL",
+        "API_KEY"
       ]
     },
     {
@@ -723,7 +729,8 @@
         "comfyui"
       ],
       "valves": {
-        "BASE_URL": "http://comfyui:8188",
+        "BASE_URL": "env:COMFYUI_BASE_URL?http://comfyui:8188",
+        "API_KEY": "env:COMFYUI_PORTE_KEY",
         "URL_PUBLIQUE": "tpl:https://images.{BASE_DOMAIN}{HTTPS_PORT_SUFFIX}",
         "MODERATION": "True",
         "MODERATION_URL": "http://litellm:4000/v1",
@@ -737,7 +744,9 @@
       "refresh": [
         "MODERATION",
         "MODERATION_CLE",
-        "MODERATION_URL"
+        "MODERATION_URL",
+        "BASE_URL",
+        "API_KEY"
       ]
     },
     {

@@ -162,6 +162,60 @@ def aligner_partages(dossier):
             f.truncate()
 
 
+PORTE_CLES = os.path.join(ROOT, "data", "comfyui-porte", "cles.json")
+
+
+def porte_cles(modifier):
+    """Lit, modifie (fonction modifier(dict)) et reecrit data/comfyui-porte/cles.json : {empreinte SHA-256 de la cle: client}.
+    La porte (comfyui-porte) relit le fichier a chaque requete : rien a redemarrer."""
+    import hashlib
+    os.makedirs(os.path.dirname(PORTE_CLES), exist_ok=True)
+    try:
+        with open(PORTE_CLES, encoding="utf-8") as f:
+            cles = json.load(f)
+    except (OSError, ValueError):
+        cles = {}
+    modifier(cles, lambda c: hashlib.sha256(c.encode()).hexdigest())
+    tmp = PORTE_CLES + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cles, f, indent=1)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, PORTE_CLES)
+
+
+def cle_porte_creer(nom):
+    """Cle ComfyUI du client (une par instance), enregistree par empreinte cote porte ; renvoie la cle en clair."""
+    cle = "porte-" + secrets.token_urlsafe(32)
+
+    def ajouter(cles, h):
+        for k in [k for k, v in cles.items() if v == nom]:
+            del cles[k]
+        cles[h(cle)] = nom
+    porte_cles(ajouter)
+    return cle
+
+
+def cle_porte_retirer(nom):
+    porte_cles(lambda cles, h: [cles.pop(k) for k in [k for k, v in cles.items() if v == nom]])
+
+
+def aligner_porte(dossier, nom):
+    """Le .env d'une instance a la cle et l'adresse de la porte ComfyUI (instances creees avant la porte comprises)."""
+    chemin = os.path.join(dossier, ".env")
+    env = lire_env(chemin)
+    lignes = []
+    if not env.get("COMFYUI_PORTE_KEY"):
+        lignes.append("COMFYUI_PORTE_KEY=" + cle_porte_creer(nom))
+    if env.get("COMFYUI_BASE_URL") != "http://comfyui-porte:8188":
+        lignes.append("COMFYUI_BASE_URL=http://comfyui-porte:8188")
+    if lignes:
+        with open(chemin, "r+", encoding="utf-8") as f:
+            contenu = [l for l in f.read().splitlines() if not l.startswith("COMFYUI_BASE_URL=")]
+            f.seek(0)
+            f.write("\n".join(contenu + lignes) + "\n")
+            f.truncate()
+
+
 def caddy_recharger():
     r = cwt.compose("exec", "-T", "caddy", "caddy", "reload", "--config", "/etc/caddy/Caddyfile")
     return r.returncode == 0
@@ -222,7 +276,8 @@ def creer(a):
               "COMPOSE_PROJECT_NAME=ustack-" + nom, "COMPOSE_FILE=docker-compose.client.yml",
               "INSTANCE_ROLE=client", "INSTANCE_NOM=" + nom, "WEBUI_URL_PUBLIC=" + url,
               "PROPRIETAIRE_DIR=" + ROOT, "SERVICES_PARTAGES=" + ",".join(SERVICES_PARTAGES),
-              "LITELLM_INSTANCE_KEY=" + cle, "POSTGRES_PASSWORD=" + secrets.token_hex(24),
+              "LITELLM_INSTANCE_KEY=" + cle, "COMFYUI_PORTE_KEY=" + cle_porte_creer(nom),
+              "COMFYUI_BASE_URL=http://comfyui-porte:8188", "POSTGRES_PASSWORD=" + secrets.token_hex(24),
               "QDRANT_API_KEY=" + secrets.token_urlsafe(32), "WEBUI_SECRET_KEY=" + secrets.token_urlsafe(32),
               "WEBUI_ADMIN_EMAIL=" + mel, "WEBUI_ADMIN_PASSWORD=" + mdp]
     deja = {l.split("=", 1)[0] for l in lignes}
@@ -304,6 +359,7 @@ def mettre_a_jour_un(nom, c):
     shutil.copy(os.path.join(ROOT, "versions.env"), os.path.join(d, "versions.env"))
     completer_requis(d)
     aligner_partages(d)
+    aligner_porte(d, nom)
     r = compose(d, "up", "-d", "--remove-orphans")
     if r.returncode == 0 and "openwebui-ui/" in sh(["git", "diff", "--name-only", avant, "HEAD"], d).stdout:
         compose(d, "restart", "open-webui")  # le dossier statique est copie au demarrage : sinon ancien loader.js
@@ -395,6 +451,7 @@ def supprimer(a):
         caddy_recharger()
     except OSError:
         pass
+    cle_porte_retirer(a.nom)
     try:
         litellm().call("POST", "/key/delete", {"key_aliases": ["instance-" + a.nom]})
     except SystemExit:

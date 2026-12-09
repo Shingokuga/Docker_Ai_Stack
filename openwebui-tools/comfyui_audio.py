@@ -400,7 +400,8 @@ async def _joindre(request, user: dict, octets: bytes, nom: str, mime: str, chat
 
 class Tools:
     class Valves(BaseModel):
-        BASE_URL: str = Field(default="http://comfyui:8188", description="URL interne de ComfyUI")
+        BASE_URL: str = Field(default="http://comfyui:8188", description="URL interne de ComfyUI (instance cliente : la porte comfyui-porte)")
+        API_KEY: str = Field(default="", description="Cle de la porte ComfyUI (instance cliente ; vide chez le proprietaire, qui joint ComfyUI en direct)")
         URL_PUBLIQUE: str = Field(default="https://images.local", description="Adresse de ComfyUI vue par le navigateur (pour afficher le son)")
         ATTENTE_MAX: int = Field(default=900, description="Temps maximal d'attente d'un son (secondes) : chargement des modeles, planificateur, 8 etapes")
         MODERATION: bool = Field(default=True, description="Moderation des demandes avant generation (obligatoire en usage commercial)")
@@ -415,6 +416,10 @@ class Tools:
     def __init__(self):
         self.valves = self.Valves()
 
+    def _entetes(self) -> dict:
+        cle = (self.valves.API_KEY or "").strip()
+        return {"Authorization": "Bearer " + cle} if cle else {}
+
     async def _generer(self, wf: dict, genre: str, graine: int, __event_emitter__, __request__, __user__,
                        __chat_id__, __message_id__, __metadata__) -> str:
         """Envoie le workflow a ComfyUI, attend le fichier audio, le joint au message. Renvoie le texte du resultat."""
@@ -425,7 +430,7 @@ class Tools:
         base = self.valves.BASE_URL.rstrip("/")
         await statut("Envoi a ComfyUI (" + genre + ")...")
         try:
-            async with httpx.AsyncClient(timeout=60.0) as c:
+            async with httpx.AsyncClient(headers=self._entetes(), timeout=60.0) as c:
                 r = await c.post(base + "/prompt", json={"prompt": wf, "client_id": str(uuid.uuid4())})
                 if r.status_code == 400:
                     texte = r.text[:600]
@@ -619,7 +624,7 @@ class Tools:
         }
         manquants = []
         try:
-            async with httpx.AsyncClient(timeout=15.0) as c:
+            async with httpx.AsyncClient(headers=self._entetes(), timeout=15.0) as c:
                 for dossier, noms in attendus.items():
                     r = await c.get(self.valves.BASE_URL.rstrip("/") + "/models/" + dossier)
                     r.raise_for_status()
