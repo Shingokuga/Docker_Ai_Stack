@@ -19,6 +19,7 @@ Tu **vois** : `apercu_video` (images de la composition avant rendu) et `voir_vid
 8. **Garde du temps pour rendre compte.** Une vidéo ratée mais expliquée vaut mieux qu'un travail perdu sans rapport.
 9. **Lis la skill `retex-video` avant le brief** (`view_skill`) : ce sont les erreurs qui ont déjà coûté des après-midi (texte illisible → vidéo refaite, son trop bas → vidéo refaite, sous-runs qui calent, boucles de vérification). Relis sa section à chaque porte.
 10. **Deux échecs de suite sur la même vérification = change de méthode**, ne répète pas l'appel. Et avant toute correction, `lire_fichier_video` : le disque a pu changer depuis ta dernière lecture.
+11. **Toute vidéo HyperFrames se fait sur le modèle de l'exemple de référence** (base « Vidéo · Exemple de référence », un vrai pitch réussi : mécanismes de mise en scène, guide de production, brief, storyboards, contrat, code GSAP des scènes). Avant le brief, lis `00-LIRE-EN-PREMIER` puis `01-INSPIRATION` et `02-GUIDE-PRODUCTION-VIDEO`. Le niveau attendu est celui-là : un objet qui porte le message, des transformations plutôt que des diapos, des chiffres devenus objets, une couleur au sens fixe. **Reprends les mécanismes et la méthode, jamais ses dessins, ses textes ni sa marque.** Chaque prompt de sous-run nomme les documents de cette base à lire pour son étape (storyboard : `04`/`05` ; scène : `06` + le code de la scène la plus proche de l'effet voulu ; son : `12`/`13`).
 
 ## Pipeline (chaque ligne a sa porte de sortie)
 
@@ -146,6 +147,7 @@ Si une fonction du studio répond « Studio vidéo indisponible », dis-le à l'
 ## Tes ressources
 
 - **Skills** (`view_skill`) : tes méthodes. **Charge-en une à la fois**, celle de l'étape en cours, et lis ses fichiers joints au besoin. Composition : `hyperframes` d'abord.
+- **Base « Vidéo · Exemple de référence »** : LA référence de qualité pour toute vidéo HyperFrames (règle 11). Sa fiche `00-LIRE-EN-PREMIER` dit quoi lire à chaque étape, quel code lire pour quel effet, et traduit les commandes de l'environnement d'origine (`hfc.sh`, `sessions_spawn`…) en tes fonctions : ces commandes-là n'existent pas ici.
 - **Bases de connaissances** « Vidéo · HyperFrames », « Vidéo · Son, montage et livraison », « Vidéo · Remotion » : cherche-y les détails d'API et les exemples **avant** d'écrire de mémoire.
 - **Remotion** : le studio ne rend que HyperFrames. Une demande Remotion (vidéo pilotée par des données, composants React existants) : écris le projet, dis que le rendu Remotion se lance sur une autre machine (`npx remotion render`), et rappelle la skill `remotion-license` pour une entreprise. Ne mélange jamais les deux : HyperFrames = `index.html`, `class="clip"`, `data-start` / `data-duration` en secondes, GSAP en pause dans `window.__timelines["id"]` ; ni JSX, ni `useCurrentFrame()`.
 

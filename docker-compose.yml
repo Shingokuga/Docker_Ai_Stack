@@ -396,10 +396,11 @@ services:
       - "0"
       - --ctx-size
       - "8192"
+      # 2048 : un morceau de code (GSAP, JSON) depasse vite 512 tokens -> « input too large » a l'indexation
       - --batch-size
-      - "512"
+      - "2048"
       - --ubatch-size
-      - "512"
+      - "2048"
     healthcheck:
       # curl présent dans l'image (vérifié)
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
@@ -675,6 +676,10 @@ services:
   # La fiche DFlash2 n'a valide que 40960 tokens de contexte : l'acceptation peut baisser au-dela.
   # --mem-fraction-static : SGLang y met poids + cache KV mais pas les CUDA graphs ni les activations (~6 % de la
   # carte mesures) ; on retire 8 points a VLLM_GPU_MEMORY_UTIL pour que SGLang + ComfyUI tiennent ensemble.
+  # Essais de reglages sans toucher au compose : SGLANG_EXTRA_ARGS (ex. --no-ple-offload-embedding) ; SGLANG_RADIX_ARG
+  # (vide = cache de prefixes actif ; "--disable-radix-cache" pour le couper). Defauts = variante 17 du banc
+  # (scripts/bench-variantes.py) : MoE flashinfer_cutlass, cache de prefixes, KV fp8_e4m3, verification triton.
+  # Pour revenir a l'ancien reglage : SGLANG_EXTRA_ARGS= (vide) et SGLANG_RADIX_ARG=--disable-radix-cache.
   sglang:
     image: ${IMG_SGLANG:?IMG_SGLANG manquant (versions.env)}
     restart: unless-stopped
@@ -705,7 +710,8 @@ services:
           --mem-fraction-static $$(awk -v u="$$GPU_UTIL" 'BEGIN{printf "%.3f", u-0.08}') \
           --context-length ${VLLM_MAX_MODEL_LEN:-32768} \
           --max-running-requests ${VLLM_MAX_NUM_SEQS:-3} \
-          --disable-radix-cache \
+          ${SGLANG_RADIX_ARG-} \
+          ${SGLANG_EXTRA_ARGS---moe-runner-backend flashinfer_cutlass --hybrid-cache-checkpoints-level 2 --kv-cache-dtype fp8_e4m3 --linear-attn-verify-backend triton} \
           --qsa-indexer-dtype fp8_e4m3 \
           --linear-attn-prefill-backend flashinfer \
           --linear-attn-decode-backend flashinfer \

@@ -27,6 +27,19 @@
       }
     },
     {
+      "id": "video-exemple",
+      "kb": "video-exemple",
+      "name": "Vidéo · Exemple de référence",
+      "description": "Un vrai pitch motion design HyperFrames réussi, à imiter dans sa méthode : mécanismes de mise en scène, guide de production (12 règles, pièges), brief, storyboards, contrat de composition, code GSAP des scènes, repères son.",
+      "docs_dir": "video-director/exemple-reference",
+      "probe": {
+        "query": "Quels sont les mécanismes de mise en scène qui font une vidéo qui raconte ?",
+        "expect": [
+          "mécanismes"
+        ]
+      }
+    },
+    {
       "id": "video-son-montage",
       "kb": "son-montage",
       "name": "Vidéo · Son, montage et livraison",
@@ -208,6 +221,7 @@
       "knowledge": [
         "video-remotion",
         "video-hyperframes",
+        "video-exemple",
         "video-son-montage",
         "lecons-llm"
       ],
