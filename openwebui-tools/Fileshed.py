@@ -2094,6 +2094,20 @@ shed_exec(zone="storage", cmd="some_cmd", args=["..."],
 
         return target
 
+    def _is_git_internal_path(self, path: str) -> bool:
+        """True if `path` (already stripped of a leading slash) points inside the .git directory.
+
+        Writing into .git (hooks, config, index...) in a zone that is a git repo (documents, group) lets a
+        command that is otherwise sandboxed by path/argument checks reach code execution (a hook) or disable
+        the hook neutralisation this class relies on (core.hooksPath=/dev/null, see _neutralize_git_hooks).
+        Reading .git is not blocked here (low risk, and `git log`/`git show` need it); only writes are blocked,
+        at every write choke point: shed_create_file/shed_patch_text/shed_patch_bytes/shed_rename (destination)
+        and shed_exec's own path/output-file validation (_validate_path_args), for every command except git
+        itself (git never needs a literal .git/... argument for any of its whitelisted subcommands).
+        """
+        p = path.lstrip("/")
+        return p == ".git" or p.startswith(".git/")
+
     def _validate_relative_path(
         self,
         path: str,
@@ -2311,7 +2325,50 @@ shed_exec(zone="storage", cmd="some_cmd", args=["..."],
                         {"argument": arg_str},
                         "This option allows extracting to absolute paths outside the allowed zone."
                     )
-        
+
+        # sqlite3 CLI: the same ATTACH/DETACH/LOAD_EXTENSION guard as shed_sqlite() applies here too (that
+        # guard only covered the Python wrapper, not this CLI whitelist entry). ".read FILE" and ".load FILE"
+        # run SQL/extension code from a file's CONTENT, which this validator never inspects: block them
+        # outright. The documented CSV import workflow (-cmd ".mode csv" -cmd ".import file.csv table") is
+        # unaffected.
+        if cmd == "sqlite3" and args is not None:
+            for arg in args:
+                arg_str = str(arg)
+                lowered = arg_str.strip().lower()
+                if lowered.startswith(".read") or lowered.startswith(".load"):
+                    raise StorageError(
+                        "ARGUMENT_FORBIDDEN",
+                        "sqlite3 dot-command '.read'/'.load' is forbidden",
+                        {"argument": arg_str},
+                        "'.read' executes SQL from a file's content (unchecked) and '.load' loads a native "
+                        "extension; use shed_sqlite() for queries, or -cmd '.import file.csv table' for CSV"
+                    )
+                upper = arg_str.upper()
+                for pattern in ("ATTACH", "DETACH", "LOAD_EXTENSION"):
+                    if pattern in upper:
+                        raise StorageError(
+                            "ARGUMENT_FORBIDDEN",
+                            f"sqlite3 operation '{pattern}' is not allowed for security reasons",
+                            {"argument": arg_str}
+                        )
+
+        # pandoc/magick/convert can run an arbitrary external program (or, for --lua-filter, arbitrary Lua
+        # with os.execute/io.popen - no +x bit needed at all) as part of a "conversion". chmod was removed
+        # from this whitelist precisely to stop executable content from being created in a zone (see top of
+        # file) ; these flags make that moot by executing a file without ever marking it executable.
+        if cmd in ("pandoc", "magick", "convert", "mogrify") and args is not None:
+            for arg in args:
+                arg_str = str(arg)
+                flag = arg_str.split("=", 1)[0]
+                if flag in ("--filter", "-F", "--lua-filter", "--citeproc-filter", "--script", "-script"):
+                    raise StorageError(
+                        "ARGUMENT_FORBIDDEN",
+                        f"Option '{flag}' is forbidden (runs external code)",
+                        {"argument": arg_str, "command": cmd},
+                        "pandoc --filter/--lua-filter and ImageMagick -script run arbitrary code; convert the "
+                        "document without a filter instead"
+                    )
+
         # Handle network-capable commands (ffmpeg, pandoc, convert, etc.)
         if cmd in NETWORK_CAPABLE_COMMANDS:
             self._validate_network_command(cmd, args or [])
@@ -2558,6 +2615,15 @@ shed_exec(zone="storage", cmd="some_cmd", args=["..."],
                     "Use only relative paths"
                 )
 
+            # Block writes into .git (hooks, config...) for every command except git itself.
+            if cmd != "git" and self._is_git_internal_path(arg_str):
+                raise StorageError(
+                    "PROTECTED_PATH",
+                    "Cannot target the .git directory with this command",
+                    {"command": cmd, "path": arg_str},
+                    "The .git directory is managed by the git subcommand only"
+                )
+
             # Use _validate_relative_path for standard validation + zone prefix check
             # This validates: Unicode normalization, .., and zone prefix
             self._validate_relative_path(arg_str, zone_name, allow_zone_in_path)
@@ -2724,7 +2790,33 @@ shed_exec(zone="storage", cmd="some_cmd", args=["..."],
                 )
             if "-q" not in args_str and "--quiet" not in args_str:
                 args = ["-q"] + list(args)
-        
+
+        # install defaults to mode 0755 on its target (chmod was removed from this whitelist specifically
+        # because it "allows creating executable scripts" - install's default bypasses that). Force a safe
+        # default when the caller doesn't set a mode, and reject an explicitly executable one.
+        if cmd == "install" and not any(str(a) in ("-d", "--directory") for a in args):
+            args = list(args)
+            mode_idx = next((i for i, a in enumerate(args) if str(a) in ("-m", "--mode")), None)
+            mode_val = None
+            if mode_idx is not None and mode_idx + 1 < len(args):
+                mode_val = str(args[mode_idx + 1])
+            else:
+                for a in args:
+                    a_str = str(a)
+                    if a_str.startswith("--mode="):
+                        mode_val = a_str.split("=", 1)[1]
+                    elif a_str.startswith("-m") and a_str != "-m" and len(a_str) > 2:
+                        mode_val = a_str[2:]
+            if mode_val is None:
+                args = ["-m", "644"] + args
+            elif "x" in mode_val.lower() or any(d in "1357" for d in re.sub(r"\D", "", mode_val)):
+                raise StorageError(
+                    "ARGUMENT_FORBIDDEN",
+                    f"install mode '{mode_val}' grants execute permission",
+                    {"argument": mode_val},
+                    "chmod/executable files are not allowed in Fileshed zones; use a mode without the execute bit"
+                )
+
         # Build command
         full_cmd = [cmd] + [str(a) for a in args]
         
@@ -4071,6 +4163,9 @@ Note: stdout/stderr are truncated at 50KB to prevent context overflow.
 
         self._ensure_dir(zone_root)
         path = self._validate_relative_path(path, zone_name, allow_zone_in_path)
+        if self._is_git_internal_path(path):
+            raise StorageError("PROTECTED_PATH", "Cannot write inside the .git directory",
+                               hint="The .git directory is managed by git only")
         target_path = self._resolve_chroot_path(zone_root, path)
 
         # === PERMISSION CHECK (groups) ===
@@ -4481,6 +4576,9 @@ Note: stdout/stderr are truncated at 50KB to prevent context overflow.
 
         self._ensure_dir(zone_root)
         path = self._validate_relative_path(path, zone_name, allow_zone_in_path)
+        if self._is_git_internal_path(path):
+            raise StorageError("PROTECTED_PATH", "Cannot write inside the .git directory",
+                               hint="The .git directory is managed by git only")
         target_path = self._resolve_chroot_path(zone_root, path)
 
         # === PERMISSION CHECK ===
@@ -5564,6 +5662,9 @@ class Tools:
 
             old_path = self._core._validate_relative_path(old_path, ctx.zone_name, allow_zone_in_path)
             new_path = self._core._validate_relative_path(new_path, ctx.zone_name, allow_zone_in_path)
+            if self._core._is_git_internal_path(old_path) or self._core._is_git_internal_path(new_path):
+                raise StorageError("PROTECTED_PATH", "Cannot rename into or out of the .git directory",
+                                   hint="The .git directory is managed by git only")
 
             old_target = self._core._resolve_chroot_path(ctx.zone_root, old_path)
             new_target = self._core._resolve_chroot_path(ctx.zone_root, new_path)

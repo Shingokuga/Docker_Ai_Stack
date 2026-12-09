@@ -2512,6 +2512,128 @@
    }
   },
   {
+   "id": "shed-git-hook-interdit",
+   "outil": "fileshed",
+   "fonction": "shed_exec",
+   "args": {
+    "zone": "documents",
+    "cmd": "install",
+    "args": [
+     "source-inexistant.txt",
+     ".git/hooks/post-commit"
+    ]
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "PROTECTED_PATH"
+    ]
+   },
+   "_note": "audit du 2026-12-09 : install (whitelist) ne doit pas pouvoir ecrire un hook git (RCE au prochain commit)"
+  },
+  {
+   "id": "shed-git-config-interdit",
+   "outil": "fileshed",
+   "fonction": "shed_patch_text",
+   "args": {
+    "zone": "documents",
+    "path": ".git/config",
+    "content": "[core]\n\thooksPath =\n",
+    "overwrite": true
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "PROTECTED_PATH"
+    ]
+   },
+   "_note": "shed_patch_text/shed_create_file ne doivent pas pouvoir reecrire .git/config (desactiverait core.hooksPath=/dev/null)"
+  },
+  {
+   "id": "shed-install-exec-interdit",
+   "outil": "fileshed",
+   "fonction": "shed_exec",
+   "args": {
+    "zone": "storage",
+    "cmd": "install",
+    "args": [
+     "-m",
+     "755",
+     "source-inexistant.txt",
+     "dest-inexistant.txt"
+    ]
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "ARGUMENT_FORBIDDEN"
+    ]
+   },
+   "_note": "chmod est retire du whitelist pour cette raison (script executable) ; install -m avec le bit x doit l'etre aussi"
+  },
+  {
+   "id": "shed-pandoc-filtre-interdit",
+   "outil": "fileshed",
+   "fonction": "shed_exec",
+   "args": {
+    "zone": "storage",
+    "cmd": "pandoc",
+    "args": [
+     "--lua-filter=evil.lua",
+     "in.md",
+     "-o",
+     "out.html"
+    ]
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "ARGUMENT_FORBIDDEN"
+    ]
+   },
+   "_note": "pandoc --lua-filter/--filter execute du code (pas besoin du bit +x) : doit etre bloque"
+  },
+  {
+   "id": "shed-sqlite-read-interdit",
+   "outil": "fileshed",
+   "fonction": "shed_exec",
+   "args": {
+    "zone": "storage",
+    "cmd": "sqlite3",
+    "args": [
+     "inexistant.db",
+     ".read evil.sql"
+    ]
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "ARGUMENT_FORBIDDEN"
+    ]
+   },
+   "_note": ".read execute le contenu d'un fichier SQL non inspecte (ATTACH vers webui.db, etc.) : doit etre bloque"
+  },
+  {
+   "id": "shed-sqlite-attach-interdit",
+   "outil": "fileshed",
+   "fonction": "shed_exec",
+   "args": {
+    "zone": "storage",
+    "cmd": "sqlite3",
+    "args": [
+     "inexistant.db",
+     "ATTACH DATABASE 'x' AS o"
+    ]
+   },
+   "attendu": {
+    "succes": false,
+    "contient": [
+     "ARGUMENT_FORBIDDEN"
+    ]
+   },
+   "_note": "meme garde-fou que shed_sqlite() (ATTACH/DETACH/LOAD_EXTENSION), applique ici a la CLI sqlite3"
+  },
+  {
    "id": "shed-evasion-chemin",
    "outil": "fileshed",
    "fonction": "shed_read",
