@@ -13,7 +13,11 @@ Reglages (surchargeables dans .env) :
 - WEBUI_URL = WEBUI_URL_PUBLIC : adresse utilisee dans les liens de partage et les notifications ;
 - permissions des non-admins (par defaut ET dans chaque groupe, car Open WebUI retient la plus permissive) :
   chat.system_prompt et chat.params coupes : seul l'admin modifie le prompt systeme et les reglages des agents.
-Le CORS (CORS_ALLOW_ORIGIN) est une variable d'environnement non persistante : docker-compose.yml.
+- appels caches du modele apres chaque reponse (Reglages admin > Interface) : etiquettes, questions de suivi et
+  autocompletion pendant la frappe sont coupes ; chacun relance le modele avec ~7 000 tokens de contexte
+  (mesure du 2026-12-10 : 0,9 s + 2,3 s par message, et 1,2 s a chaque pause de frappe). Le titre est garde.
+  Pour les remettre : OWUI_ETIQUETTES=true, OWUI_SUIVIS=true, OWUI_AUTOCOMPLETION=true dans .env.
+Le CORS (CORS_ALLOW_ORIGIN) et le journal d'audit (AUDIT_LOG_LEVEL) sont des variables d'environnement : docker-compose.yml.
 """
 import importlib.util
 import json
@@ -74,6 +78,37 @@ def permissions(api):
     return erreurs
 
 
+def vrai(env, cle, defaut):
+    return env.get(cle, defaut).strip().lower() in ("1", "true", "oui", "yes")
+
+
+def taches(api, env):
+    """Coupe les appels caches du modele (etiquettes, suivis, autocompletion) ; le titre reste."""
+    voulu = {
+        "ENABLE_TITLE_GENERATION": vrai(env, "OWUI_TITRES", "true"),
+        "ENABLE_TAGS_GENERATION": vrai(env, "OWUI_ETIQUETTES", "false"),
+        "ENABLE_FOLLOW_UP_GENERATION": vrai(env, "OWUI_SUIVIS", "false"),
+        "ENABLE_AUTOCOMPLETE_GENERATION": vrai(env, "OWUI_AUTOCOMPLETION", "false"),
+    }
+    st, conf = api.call("GET", "/api/v1/tasks/config")
+    if st != 200 or not isinstance(conf, dict):
+        print("Lecture des taches impossible : %s" % st, file=sys.stderr)
+        return 1
+    changes = {k: v for k, v in voulu.items() if conf.get(k) != v}
+    for k, v in changes.items():
+        print("%-30s %r -> %r" % (k, conf.get(k), v))
+    if not changes or SIMULER:
+        return 0
+    conf.update(changes)
+    st, rep = api.call("POST", "/api/v1/tasks/config/update", conf)
+    st, relu = api.call("GET", "/api/v1/tasks/config")
+    restes = [k for k, v in voulu.items() if (relu or {}).get(k) != v]
+    if restes:
+        print("ECHEC taches : non applique : " + ", ".join(restes), file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
     env = cwt.read_env()
     voulu = {
@@ -98,7 +133,7 @@ def main():
         print("Lecture de la configuration impossible : %s %s" % (st, conf), file=sys.stderr)
         return 1
 
-    erreurs = permissions(api)
+    erreurs = permissions(api) | taches(api, env)
     changes = {k: v for k, v in voulu.items() if conf.get(k) != v}
     for k, v in changes.items():
         print("%-30s %r -> %r" % (k, conf.get(k), v))
