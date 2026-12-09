@@ -3,6 +3,7 @@
  "ignores": {
   "smart_infographic.action": "Demande au moteur d'Open WebUI de generer le HTML (generate_chat_completion) : il faut une vraie requete HTTP, impossible hors du serveur. A verifier a la main.",
   "fileshed.shed_encryption_setup": "Active le chiffrement des fichiers de l'utilisateur : changement d'etat irreversible sans la cle. Le statut (shed_encryption_status) est teste.",
+  "kokoro_voice.decouper": "Fonction interne pure (decoupe d'un texte en morceaux de ~60 mots), appelee par la synthese parallele ; elle n'est pas exposee au modele. Verifiee par la synthese longue (cas kokoro) et par un controle direct hors Open WebUI.",
   "fileshed.shed_encryption_migrate": "Chiffre tous les fichiers de l'utilisateur : n'a de sens qu'apres shed_encryption_setup. Non teste pour ne pas toucher aux vrais fichiers."
  },
  "cas": [
