@@ -137,6 +137,7 @@ def main():
     ap.add_argument("--courts", type=int, default=8)
     ap.add_argument("--longs", type=int, default=2)
     ap.add_argument("--repos-s", type=int, default=30)
+    ap.add_argument("--videos", type=int, default=1, help="clips MiniMax lances en meme temps")
     a = ap.parse_args()
     B.UTIL[0] = a.util
 
@@ -181,7 +182,8 @@ def main():
     wf_img["5"]["inputs"]["prompt"] = "A bespoke oak kitchen in a bright workshop, warm light, photorealistic"
     wf_img["13"]["inputs"]["megapixels"] = 2.0
     wf_img2 = json.loads(json.dumps(wf_img)); wf_img2["7"]["inputs"]["seed"] = 99
-    jobs = [threading.Thread(target=comfy_job, args=(comfy, wf_video, "video_minimax", res)),
+    jobs = [threading.Thread(target=comfy_job, args=(comfy, CV.workflow("A calm lake at sunrise, slow camera pan, mist over the water, birds flying" if k == 0 else "A busy city street at night, rain, neon reflections, slow dolly forward", "16:9 (Widescreen)", 0.4, 10, 1234 + k, None, True), "video_minimax" + ("" if k == 0 else "_%d" % (k + 1)), res)) for k in range(a.videos)]
+    jobs += [
             threading.Thread(target=comfy_job, args=(comfy, wf_img, "image_1", res)),
             threading.Thread(target=comfy_job, args=(comfy, wf_img2, "image_2", res)),
             threading.Thread(target=rendu_hyperframes, args=(res,))]
