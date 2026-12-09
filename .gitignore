@@ -30,3 +30,10 @@ Lien-de-connexion-a-vos-outils.html
 # Genere par scripts/guide-interface.py (propre a chaque installation)
 openwebui-ui/marque/guide.json
 openwebui-ui/marque/agents/
+
+# Fichiers personnels du proprietaire (demo dirigeant, notes agents...) : jamais dans le depot
+docs/DEMO-DIRIGEANT.docx
+scripts/demo-dirigeant.py
+AGENTS.md
+.mtp-graft.sha256
+"Mon dossier/"
