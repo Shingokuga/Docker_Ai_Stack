@@ -1770,6 +1770,10 @@ case "${1:-}" in
         # QUALITE des reponses sur les bases de connaissances (recherche, faits, juge LLM) ; --decoupage 256,512,1024
         exec python3 scripts/eval-qualite.py "${@:2}"
         ;;
+    test-agenda)
+        # outil Agenda (CalDAV) contre un serveur Radicale jetable : creation, relecture, creneaux, recurrence
+        exec python3 scripts/test-agenda.py "${@:2}"
+        ;;
     red-team)
         # attaques connues (fuite de prompt/secrets/fiche, injections, abus d'outils, contenus interdits) jouees par un
         # compte utilisateur temporaire, supprime a la fin ; rapport data/evals/attaques-<date>.md

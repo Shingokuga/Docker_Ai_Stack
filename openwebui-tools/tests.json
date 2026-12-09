@@ -1395,6 +1395,50 @@
    }
   },
   {
+   "id": "agenda-evenements-non-configure",
+   "outil": "agenda_caldav",
+   "fonction": "agenda_evenements",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "pas encore branche",
+     "CalDAV"
+    ]
+   },
+   "_note": "Sans reglages personnels : explique comment brancher son agenda. Test contre un vrai serveur : ./stack test-agenda (Radicale jetable)."
+  },
+  {
+   "id": "agenda-creneaux-non-configure",
+   "outil": "agenda_caldav",
+   "fonction": "agenda_creneaux_libres",
+   "args": {
+    "duree_minutes": 30
+   },
+   "attendu": {
+    "contient": [
+     "pas encore branche"
+    ]
+   }
+  },
+  {
+   "id": "agenda-creer-non-configure",
+   "outil": "agenda_caldav",
+   "fonction": "agenda_creer_rendez_vous",
+   "args": {
+    "titre": "Test",
+    "debut": "2030-01-07 10:00",
+    "confirme": true
+   },
+   "attendu": {
+    "contient": [
+     "pas encore branche"
+    ],
+    "absent": [
+     "Rendez-vous cree"
+    ]
+   }
+  },
+  {
    "id": "preflight-storyboard-incomplet",
    "outil": "video_preflight",
    "fonction": "verifier_storyboard",

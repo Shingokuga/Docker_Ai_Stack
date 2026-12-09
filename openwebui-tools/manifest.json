@@ -860,6 +860,17 @@
       }
     },
     {
+      "id": "agenda_caldav",
+      "file": "agenda_caldav.py",
+      "name": "Agenda",
+      "description": "Lit l'agenda CalDAV de l'utilisateur (Nextcloud, iCloud, Fastmail, Infomaniak...), trouve des créneaux libres et crée des rendez-vous après confirmation. Chaque utilisateur branche son agenda dans ses réglages de l'outil.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "video_preflight",
       "file": "video_preflight.py",
       "name": "Contrôle vidéo (HyperFrames / storyboard)",
