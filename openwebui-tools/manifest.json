@@ -72,6 +72,18 @@
       "smoke": null
     },
     {
+      "id": "garde_corps",
+      "file": "garde_corps.py",
+      "name": "Garde-corps",
+      "description": "Filtre global : masque toujours les secrets et les clés reconnaissables dans les réponses ; note (mode observer) ou retire (mode proteger) les images markdown vers un site extérieur ; note les tentatives d'injection. Journal sans contenu.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "moderation_images",
       "file": "moderation_images.py",
       "name": "Modération des images",

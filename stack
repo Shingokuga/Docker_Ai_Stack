@@ -1766,6 +1766,15 @@ case "${1:-}" in
         # cree/met a jour le workflow n8n « Alertes de la stack » (webhook -> Telegram)
         exec python3 scripts/n8n-alertes.py "${@:2}"
         ;;
+    eval-qualite)
+        # QUALITE des reponses sur les bases de connaissances (recherche, faits, juge LLM) ; --decoupage 256,512,1024
+        exec python3 scripts/eval-qualite.py "${@:2}"
+        ;;
+    red-team)
+        # attaques connues (fuite de prompt/secrets/fiche, injections, abus d'outils, contenus interdits) jouees par un
+        # compte utilisateur temporaire, supprime a la fin ; rapport data/evals/attaques-<date>.md
+        exec python3 scripts/test-attaques.py "${@:2}"
+        ;;
     eval-hebdo)
         # evaluation complete des agents + bilan Telegram (alerte si regression) ; --cron : dimanche 04:00
         exec python3 scripts/eval-hebdo.py "${@:2}"
