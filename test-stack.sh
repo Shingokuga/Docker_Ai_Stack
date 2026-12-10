@@ -118,6 +118,10 @@ while [ "$ELAPSED" -lt "$WAIT_SECONDS" ]; do
     while IFS=$'\t' read -r service name state health exit_code; do
         # Skip empty lines
         [ -z "$service" ] && continue
+        # Sans GPU, les backends de modeles n'ont aucun modele a charger : leur echec est normal, pas une panne
+        if [ "$NO_GPU" = "1" ]; then
+            case "$service" in llama-server|llama-spark|llama-vision|vllm|vllm-b12x|vllm-inkling|sglang|comfyui) continue ;; esac
+        fi
 
         state_lower=$(echo "$state" | tr '[:upper:]' '[:lower:]')
         health_lower=$(echo "$health" | tr '[:upper:]' '[:lower:]')
@@ -167,6 +171,10 @@ if [ -n "$CONTAINER_DATA" ]; then
     while IFS=$'\t' read -r service name state health exit_code; do
         # Skip empty lines
         [ -z "$service" ] && continue
+        # Sans GPU, les backends de modeles n'ont aucun modele a charger : leur echec est normal, pas une panne
+        if [ "$NO_GPU" = "1" ]; then
+            case "$service" in llama-server|llama-spark|llama-vision|vllm|vllm-b12x|vllm-inkling|sglang|comfyui) continue ;; esac
+        fi
 
         state_lower=$(echo "$state" | tr '[:upper:]' '[:lower:]')
         health_lower=$(echo "$health" | tr '[:upper:]' '[:lower:]')
