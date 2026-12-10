@@ -323,6 +323,26 @@ if command -v curl >/dev/null 2>&1; then
                 continue
             fi
         fi
+        # Metabase : profil « bi » facultatif, son site Caddy existe toujours
+        if [ "$site_name" = "metabase" ] && [ "$(service_present "metabase")" -eq 0 ]; then
+            info "HTTP metabase : ignoré (profil bi non actif)"
+            continue
+        fi
+        # Battements de coeur : le site n'accepte QUE le POST du webhook, tout le reste = 404 voulu.
+        # Un 404 prouve que Caddy sert bien ce site (une panne donnerait 000 ou 502).
+        if [ "$site_name" = "parc" ]; then
+            TOTAL=$((TOTAL + 1))
+            http_code=$(curl -sk --max-time 10 --resolve "parc.${BASE_DOMAIN}:${HTTPS_PORT}:127.0.0.1" \
+                -o /dev/null -w "%{http_code}" "https://parc.${BASE_DOMAIN}/" 2>/dev/null) || http_code="000"
+            if [ "$http_code" = "404" ]; then
+                ok "HTTP parc : code $http_code (attendu : seul le POST du webhook est ouvert)"
+                PASS=$((PASS + 1))
+            else
+                fail "HTTP parc : code $http_code (attendu 404)"
+                FAIL=$((FAIL + 1))
+            fi
+            continue
+        fi
         check_http "$site_name"
     done
 

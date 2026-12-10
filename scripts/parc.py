@@ -487,7 +487,7 @@ def maj(a):
         test = "STACK_UPGRADE_ECHEC_TEST=1 " if a.echec_test else ""
         r = ssh(d, "cd %s && %s./stack upgrade" % (d["chemin"], test), timeout=3600)
         sortie = (r.stdout + r.stderr).strip()
-        print("\n".join("   " + l for l in sortie.splitlines()[-14:]))
+        print("\n".join("   " + l for l in sortie.splitlines()[-(60 if r.returncode else 14):]))
         if r.returncode != 0:
             code = 1
             print("❌ %s : echec (code %d) : code et images remis par le client" % (nom, r.returncode))
