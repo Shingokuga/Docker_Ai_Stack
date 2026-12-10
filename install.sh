@@ -6,7 +6,8 @@
 # Options :
 #   --yes          Mode sans interaction (utilise les variables d'environnement BASE_DOMAIN, ADMIN_EMAIL, ENABLE_COMFYUI, GPU_TIER)
 #   --config-only  S'arrête après la validation de la configuration (ne télécharge, ne crée et ne lance rien d'autre)
-#   --no-gpu       Force GPU_TIER=S et ne démarre que les services sans dépendance GPU
+#   --no-gpu       MODE TEST (VM sans carte graphique, jamais pour un client) : ne démarre que les services sans GPU,
+#                  et AUCUN backend de modèle (ni llama-server, ni vLLM, ni SGLang, ni ComfyUI)
 #   --skip-agents  N'indexe pas les connaissances (installation rapide ; à faire plus tard : ./stack agents)
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
@@ -334,7 +335,10 @@ while changed:
                 changed = True
                 break
 
-result = sorted(s for s in services if s not in marked)
+# Backends de modeles (llama.cpp, vLLM, SGLang, ComfyUI) : sans carte graphique ils ne servent a rien et echouent
+# au demarrage (aucun modele), meme sans reservation du GPU dans le compose.
+MODELES = {"llama-server", "llama-spark", "llama-vision", "vllm", "vllm-b12x", "vllm-inkling", "sglang", "comfyui"}
+result = sorted(s for s in services if s not in marked and s not in MODELES)
 for s in result:
     print(s)
 '
