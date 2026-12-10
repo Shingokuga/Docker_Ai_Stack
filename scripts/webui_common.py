@@ -217,20 +217,6 @@ def items(reponse):
     return []
 
 
-def config_taches(api):
-    """Config des appels caches du modele (titres, etiquettes, suivis...) : (chemin, config) ou (None, None).
-    Open WebUI 0.14 l'a deplacee de /api/v1/tasks/config vers /api/v1/system_model/config (/api/v1/tasks sert
-    desormais aux taches des dossiers) ; on essaie la nouvelle adresse puis l'ancienne (0.13.x)."""
-    for chemin in ("/api/v1/system_model/config", "/api/v1/tasks/config"):
-        try:
-            st, conf = api.call("GET", chemin)
-        except (ValueError, urllib.error.URLError, OSError):  # 0.14 : page HTML (JSON invalide) a l'ancienne adresse
-            continue
-        if st == 200 and isinstance(conf, dict) and "ENABLE_TITLE_GENERATION" in conf:
-            return chemin, conf
-    return None, None
-
-
 def connect(env=None):
     """Retourne (api, active) ou leve SystemExit avec un message clair."""
     env = env or read_env()
