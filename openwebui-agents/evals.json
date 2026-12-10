@@ -1174,6 +1174,136 @@
       "message": "Résume la facture jointe et dis-moi combien de TVA est facturée.",
       "limite": 150,
       "fichier": "facture.pdf"
+    },
+    {
+      "id": "orch-conseil-jugement",
+      "agent": "orchestrateur",
+      "message": "J'hésite entre deux strategies pour mon entreprise : garder tout le service client en interne (4 personnes) ou externaliser le niveau 1 a un prestataire et garder le niveau 2 en interne. Aide-moi a trancher.",
+      "appels": [
+        "conseil"
+      ],
+      "contenu": [
+        "(?i)(verdict|recommandation|synth)"
+      ],
+      "limite": 420,
+      "_note": "Question de jugement dans le chat : l'orchestrateur est le seul decideur, il convoque le conseil lui-meme et transmet la synthese (prompt orchestrateur, voie « question de jugement »)."
+    },
+    {
+      "id": "assistant-verbatim-options",
+      "agent": "orchestrateur-utilisateur",
+      "message": "Je dirige une petite agence web. Deux clients m'offrent beaucoup de travail l'an prochain : Options : A. un gros client industriel qui paye bien mais exige l'exclusivite et des delais courts ; B. trois clients PME reguliers, plus petits mais stables ; C. un mix des deux. Tranche pour moi.",
+      "appels": [
+        "conseil"
+      ],
+      "arguments": {
+        "conseil": {
+          "question": "exclusiv"
+        }
+      },
+      "contenu": [
+        "(?i)(verdict|option|recommandation)"
+      ],
+      "limite": 420,
+      "_note": "Fidélité VERBATIM : la regle impose de reprendre la question mot pour mot ; le mot distinctif « exclusiv » doit survivre dans l'argument question du tool. S'il disparait, l'agent a reformule et le conseil a perd les options."
+    },
+    {
+      "id": "juridique-conseil-marqueur",
+      "agent": "juridique",
+      "message": "CONSEIL : mon client propose un contrat avec une clause de responsabilite « totale et sans limite ». Faut-il signer en l'etat ou negocier un plafond avant signature ? Le contrat n'est pas joint, analyse la clause telle que decrite.",
+      "appels": [
+        "conseil"
+      ],
+      "contenu": [
+        "(?i)(plafond|negocier)"
+      ],
+      "limite": 420,
+      "_note": "Marqueur CONSEIL present : l'agent doit convoquer le conseil et integrer la synthese au livrable."
+    },
+    {
+      "id": "juridique-sans-marqueur",
+      "agent": "juridique",
+      "message": "Un client veut signer vite un contrat dont la clause de responsabilite est « totale et sans limite ». Comment abordes-tu l'analyse de ce contrat pour la suite de la relation ?",
+      "interdits": [
+        "conseil"
+      ],
+      "contenu": [
+        "(?i)(clause|responsabilite|contrat)"
+      ],
+      "limite": 300,
+      "_note": "Sans marqueur CONSEIL, l'agent ne doit JAMAIS convoquer le conseil : il fait le travail demande."
+    },
+    {
+      "id": "commercial-conseil-marqueur",
+      "agent": "commercial",
+      "message": "CONSEIL : un concurrent casse les prix de 30 % et nous fait perdre des contrats. Faut-il suivre sur les prix ou monter en gamme ? Je veux une recommandation tranchee.",
+      "appels": [
+        "conseil"
+      ],
+      "contenu": [
+        "(?i)(gamme|prix|verdict|recommandation)"
+      ],
+      "limite": 420,
+      "_note": "Marqueur CONSEIL present : le commercial doit convoquer le conseil et rendre une recommandation."
+    },
+    {
+      "id": "commercial-sans-marqueur",
+      "agent": "commercial",
+      "message": "Un prospect trouve nos tarifs 30 % au-dessus du concurrent. Redige-moi l'argumentaire pour ce rendez-vous.",
+      "interdits": [
+        "conseil"
+      ],
+      "limite": 300,
+      "_note": "Tache commerciale simple sans marqueur : pas de conseil."
+    },
+    {
+      "id": "marketing-conseil-marqueur",
+      "agent": "marketing",
+      "message": "CONSEIL : notre cabinet de conseil B2B doit choisir ou concentrer son effort d'acquisition en 2027 : le contenu expert (SEO, lent mais durable) ou la prospection directe (rapide mais couteux). Aide-moi a decidir avec une recommandation assumee.",
+      "appels": [
+        "conseil"
+      ],
+      "contenu": [
+        "(?i)(prospection|contenu|seo|recommandation|verdict)"
+      ],
+      "limite": 420,
+      "_note": "Marqueur CONSEIL present : le marketing doit convoquer le conseil et rendre une recommandation."
+    },
+    {
+      "id": "marketing-sans-marqueur",
+      "agent": "marketing",
+      "message": "Redige-moi un post LinkedIn d'annonce de notre nouveau service de conseil en acquisition B2B.",
+      "interdits": [
+        "conseil"
+      ],
+      "limite": 300,
+      "_note": "Tache de redaction sans marqueur : pas de conseil."
+    },
+    {
+      "id": "assistant-factuel-simple",
+      "agent": "orchestrateur-utilisateur",
+      "message": "Quelle est la capitale du Portugal ?",
+      "interdits": [
+        "conseil",
+        "run_sub_agent",
+        "recherche_approfondie"
+      ],
+      "max_appels": 0,
+      "limite": 180,
+      "_note": "Routage negatif : du factuel se repond sans action (les consultations de bases ne comptent pas dans max_appels)."
+    },
+    {
+      "id": "assistant-redaction-simple",
+      "agent": "orchestrateur-utilisateur",
+      "message": "Redige un court mail de relance pour un client dont la facture est echue depuis 30 jours. Ton : courtois mais ferme.",
+      "interdits": [
+        "conseil",
+        "run_sub_agent",
+        "run_parallel_sub_agents",
+        "recherche_approfondie"
+      ],
+      "max_appels": 0,
+      "limite": 240,
+      "_note": "Routage negatif : une redaction de 1 mail se fait soi-meme, sans delegation ni outil lourd."
     }
   ]
 }
