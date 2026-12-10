@@ -13,6 +13,7 @@
 #   --acces-distant=<cle.pub>  VOLONTAIRE (avec l'accord du client) : autorise la cle SSH publique de l'exploitant
 #                  (restreinte, depuis Tailscale seulement), installe le serveur SSH et Tailscale, pour les mises a jour
 #                  a distance (./stack parc maj). Retrait : bash scripts/acces-distant.sh retirer
+#   --acces-distant-serveur=<url>  avec --acces-distant : serveur Headscale de l'exploitant (cle d'inscription : TS_AUTHKEY=...)
 #   --skip-agents  N'indexe pas les connaissances (installation rapide ; à faire plus tard : ./stack agents)
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
@@ -50,6 +51,7 @@ parse_args() {
             --bases-echantillon) KB_ECHANTILLON=5 ;;
             --bases-echantillon=*) KB_ECHANTILLON="${arg#*=}" ;;
             --acces-distant=*) ACCES_DISTANT="${arg#*=}"; ACCES_DISTANT="${ACCES_DISTANT/#\~/$HOME}"; ACCES_DISTANT=$(realpath -m "$ACCES_DISTANT") ;;
+            --acces-distant-serveur=*) export TS_LOGIN_SERVER="${arg#*=}" ;;
             --acces-distant) err "--acces-distant=<fichier .pub> : chemin de la cle publique de l'exploitant"; exit 2 ;;
         --skip-agents) SKIP_AGENTS=1 ;;
         esac

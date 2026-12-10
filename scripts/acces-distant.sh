@@ -13,7 +13,7 @@
 #                               Autre voie d'acces (VPN du client, redirection de port) : ACCES_DISTANT_DEPUIS=<adresses>
 #                               (liste separee par des virgules), ou ACCES_DISTANT_DEPUIS=partout pour retirer la limite.
 # Tailscale : la machine sort vers Tailscale, aucun port n'est ouvert sur la box. TS_AUTHKEY=<cle> pour une connexion
-# sans navigateur ; ACCES_DISTANT_TAILSCALE=0 pour ne pas l'installer (autre voie d'acces).
+# sans navigateur ; TS_LOGIN_SERVER=https://hs.exemple.fr pour un serveur Headscale auto-heberge (au lieu de tailscale.com) ; ACCES_DISTANT_TAILSCALE=0 pour ne pas l'installer (autre voie d'acces).
 # Aucune cle privee n'est creee ni lue ici.
 set -euo pipefail
 
@@ -62,6 +62,7 @@ tailscale_up() {
         ok "Tailscale deja connecte"
     else
         local args=(up --hostname "ustack-$(hostname -s)")
+        [ -n "${TS_LOGIN_SERVER:-}" ] && args+=(--login-server "$TS_LOGIN_SERVER")
         [ -n "${TS_AUTHKEY:-}" ] && args+=(--authkey "$TS_AUTHKEY")
         info "connexion a Tailscale : ouvrez l'adresse affichee et connectez-vous avec le compte de l'EXPLOITANT"
         $SUDO tailscale "${args[@]}"
