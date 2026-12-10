@@ -357,7 +357,9 @@ def infos_installation(dossier, sh):
 def envoyer(url, nom, cle, donnees):
     corps = dict(donnees, nom=nom, cle=cle)
     req = urllib.request.Request(url, method="POST", data=json.dumps(corps).encode(),
-                                 headers={"Content-Type": "application/json"})
+                                 headers={"Content-Type": "application/json",
+                                          # Cloudflare refuse (erreur 1010) le « Python-urllib » par defaut
+                                          "User-Agent": "ustack-parc/1"})
     try:
         urllib.request.urlopen(req, timeout=20).read()
         return True
