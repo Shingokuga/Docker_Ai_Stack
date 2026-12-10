@@ -496,7 +496,14 @@ def maj(a):
         ssh(d, prep, timeout=600)
         # 2. mise a jour
         test = "STACK_UPGRADE_ECHEC_TEST=1 " if a.echec_test else ""
-        r = ssh(d, "cd %s && %s./stack upgrade" % (d["chemin"], test), timeout=3600)
+        # La mise a jour est conduite par le ./stack de la version CIBLE (extrait de la branche suivie), pas par celui
+        # installe chez le client : ainsi un client a une ancienne version beneficie de toutes les protections
+        # recentes (instantane + restauration, dossiers de donnees, mode sans GPU), et bash ne relit pas ./stack
+        # pendant que git le remplace. Le fichier temporaire est a la racine (le script s'y place) et supprime ensuite.
+        pilote = ('cd %(ch)s && up=$(git rev-parse --abbrev-ref --symbolic-full-name "@{u}") && '
+                  'git fetch --quiet "${up%%%%/*}" && git show "$up:stack" > .stack-maj.sh && '
+                  '%(test)sbash .stack-maj.sh upgrade; rc=$?; rm -f .stack-maj.sh; exit $rc' % {"ch": d["chemin"], "test": test})
+        r = ssh(d, pilote, timeout=3600)
         sortie = (r.stdout + r.stderr).strip()
         # le bruit de docker compose (« Container x Started ») noie les messages utiles : on ne garde que ceux-ci
         lignes = [l for l in sortie.splitlines() if not re.match(r"\s*(Container|Network|Volume|Image)\s", l)]
