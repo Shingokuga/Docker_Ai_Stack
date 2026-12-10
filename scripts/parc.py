@@ -345,7 +345,7 @@ def infos_installation(dossier, sh):
     except OSError:
         infos["derniere_sauvegarde"] = None
     try:
-        with open(os.path.join(dossier, "data", "derniere-maj.json"), encoding="utf-8") as f:
+        with open(os.path.join(dossier, ".derniere-maj.json"), encoding="utf-8") as f:
             m = json.load(f)
         infos["derniere_maj"] = {k: m.get(k) for k in ("date", "resultat", "de", "vers")}
     except (OSError, ValueError):
@@ -467,16 +467,50 @@ def maj(a):
             code = 1
             continue
         print("→ %s%s" % (nom, " (verification seulement)" if a.verifier else ""))
-        r = ssh(d, "cd %s && ./stack upgrade%s" % (d["chemin"], " --check" if a.verifier else ""), timeout=3600)
-        print("\n".join("   " + l for l in (r.stdout + r.stderr).strip().splitlines()[-12:]))
+        if a.verifier:
+            r = ssh(d, "cd %s && ./stack upgrade --check" % d["chemin"], timeout=600)
+            print("\n".join("   " + l for l in (r.stdout + r.stderr).strip().splitlines()[-12:]))
+            code |= r.returncode != 0
+            continue
+        # 1. instantane des donnees chez le client, avec le script de MA version (envoye par SSH) : la protection
+        #    ne depend pas de la version installee chez lui (un ancien ./stack upgrade ne sait pas restaurer les bases)
+        with open(os.path.join(ROOT, "scripts", "instantane-maj.sh"), encoding="utf-8") as f:
+            script = f.read()
+        r = ssh(d, "cd %s && bash -s -- creer" % d["chemin"], input=script, timeout=1800)
+        instantane = next((l.split("=", 1)[1] for l in r.stdout.splitlines() if l.startswith("INSTANTANE=")), None)
+        if r.returncode != 0 or not instantane:
+            print("❌ %s : instantane des donnees impossible, mise a jour NON lancee\n%s" % (nom, (r.stdout + r.stderr)[-600:]))
+            code = 1
+            break
+        print("   💾 instantane : %s" % instantane)
+        # 2. mise a jour
+        test = "STACK_UPGRADE_ECHEC_TEST=1 " if a.echec_test else ""
+        r = ssh(d, "cd %s && %s./stack upgrade" % (d["chemin"], test), timeout=3600)
+        sortie = (r.stdout + r.stderr).strip()
+        print("\n".join("   " + l for l in sortie.splitlines()[-14:]))
         if r.returncode != 0:
             code = 1
-            print("❌ %s : echec (code %d), retour arriere automatique cote client si la mise a jour avait commence" % (nom, r.returncode))
-            if not a.verifier:
-                print("   Les installations suivantes ne sont PAS mises a jour (une a la fois).")
-                break
+            print("❌ %s : echec (code %d) : code et images remis par le client" % (nom, r.returncode))
+            if "donnees remises a l'etat" not in sortie:
+                # ancien ./stack upgrade chez le client : il a remis les images, pas les donnees -> on les remet
+                print("   ↩️  restauration des donnees depuis l'instantane (depuis chez moi)")
+                r2 = ssh(d, "cd %s && bash -s -- restaurer %s" % (d["chemin"], instantane), input=script, timeout=1800)
+                print("\n".join("   " + l for l in (r2.stdout + r2.stderr).strip().splitlines()[-8:]))
+                if r2.returncode != 0:
+                    print("❌ %s : RESTAURATION DES DONNEES EN ECHEC : intervenir (instantane : %s)" % (nom, instantane))
+            resultat = "annulee"
         else:
             print("✅ %s" % nom)
+            resultat = "reussie"
+        # 3. trace + battement de coeur immediat : le tableau « Parc des clients » le montre aussitot
+        trace = json.dumps({"date": time.strftime("%Y-%m-%d %H:%M"), "resultat": resultat, "instantane": instantane})
+        ssh(d, "cd %s && cat > .derniere-maj.json && (python3 scripts/parc.py ping >/dev/null 2>&1 || true)" % d["chemin"],
+            input=trace, timeout=120)
+        time.sleep(2)
+        enregistrer()
+        if r.returncode != 0:
+            print("   Les installations suivantes ne sont PAS mises a jour (une a la fois).")
+            break
     return code
 
 
@@ -574,7 +608,9 @@ def main():
     p.add_argument("--chemin", default="~/Docker_stack_universelle"); p.set_defaults(f=ajouter)
     p = sp.add_parser("deployer"); p.add_argument("nom"); p.set_defaults(f=deployer)
     p = sp.add_parser("maj"); p.add_argument("noms", nargs="*"); p.add_argument("--tous", action="store_true")
-    p.add_argument("--verifier", action="store_true"); p.set_defaults(f=maj)
+    p.add_argument("--verifier", action="store_true")
+    p.add_argument("--echec-test", action="store_true", help="simule un echec apres la mise a jour (VM de test) : verifie le retour arriere complet")
+    p.set_defaults(f=maj)
     p = sp.add_parser("ping"); p.add_argument("--hotes", action="store_true"); p.add_argument("--cron", action="store_true")
     p.set_defaults(f=ping)
     sp.add_parser("enregistrer").set_defaults(f=enregistrer)

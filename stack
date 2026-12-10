@@ -1179,7 +1179,9 @@ Met cette installation a jour vers la derniere version publiee du depot :
   2. ajoute au .env les nouvelles variables de .env.example (les valeurs existantes ne bougent pas)
   3. pull des images figees dans versions.env, telechargement des modeles manquants
   4. recreation des conteneurs, redemarrage si la configuration a change
-  5. test de sante ; en cas d'echec : retour automatique a la version precedente
+  5. test de sante ; en cas d'echec : retour automatique a la version precedente, DONNEES COMPRISES
+     (si des images changent, un instantane des bases et des fichiers Open WebUI est pris juste avant
+     l'etape 4 : scripts/instantane-maj.sh, dans ~/sauvegardes-ustack/avant-maj, 3 derniers gardes)
   6. configuration complete d'Open WebUI (= ./stack openwebui --sans-test) : modele principal, outils,
      fonctions, generation d'images, agents (les bases de connaissances sont synchronisees de maniere
      incrementale : seul ce qui a change est reindexe)
@@ -1262,6 +1264,11 @@ cmd_upgrade() {
     cp .env "$backup_dir/env.snapshot" && cp versions.env "$backup_dir/versions.env.snapshot" || { echo "❌ sauvegarde impossible" >&2; return 1; }
     echo "    💾 $backup_dir (conservee jusqu'au test de sante reussi)"
 
+    local instantane="" recrees=0
+    upgrade_trace() {  # derniere mise a jour, remontee par le battement de coeur (./stack parc)
+        printf '{"date": "%s", "resultat": "%s", "de": "%s", "vers": "%s"}\n' "$(date '+%F %H:%M')" "$1" \
+            "$(git rev-parse --short "$old_head")" "$(git rev-parse --short "$new_head")" > .derniere-maj.json 2>/dev/null || true
+    }
     upgrade_rollback() {
         echo "↩️  retour a la version precedente ($(git rev-parse --short "$old_head"))"
         # un pull interrompu par un disque plein laisse des couches orphelines : on les libere d abord,
@@ -1272,7 +1279,14 @@ cmd_upgrade() {
             || echo "❌ retour arriere du code impossible (disque plein ?) : liberez de la place puis lancez : git reset --hard $old_head" >&2
         cp "$backup_dir/env.snapshot" .env \
             || echo "❌ restauration du .env impossible : copiez a la main $backup_dir/env.snapshot vers .env" >&2
+        if [ -n "$instantane" ] && [ "$recrees" -eq 1 ]; then
+            # les nouveaux conteneurs ont pu MIGRER leurs bases : l'ancienne version ne saurait pas les lire
+            echo "↩️  donnees remises a l'etat d'avant la mise a jour ($instantane)"
+            bash "$backup_dir/instantane-maj.sh" restaurer "$instantane" \
+                || echo "❌ restauration des donnees impossible : bash scripts/instantane-maj.sh restaurer $instantane" >&2
+        fi
         "${dc[@]}" up -d --remove-orphans >/dev/null 2>&1 || true
+        upgrade_trace "annulee"
         echo "❌ mise a jour annulee. Sauvegarde conservee : $backup_dir"
         return 1
     }
@@ -1365,7 +1379,21 @@ stop_inactive_backend() {
     return 0
 }
 
+    # Instantane des donnees AVANT de recreer les conteneurs : une nouvelle image peut migrer sa base sans retour.
+    if printf '%s\n' "$changed" | /usr/bin/grep -qx 'versions.env' && [ -f scripts/instantane-maj.sh ]; then
+        echo "    instantane des donnees (bases + fichiers Open WebUI, a chaud)"
+        cp scripts/instantane-maj.sh "$backup_dir/instantane-maj.sh"
+        local sortie
+        if ! sortie=$(bash scripts/instantane-maj.sh creer); then
+            echo "❌ instantane impossible : rien n'a ete recree, mise a jour annulee" >&2
+            upgrade_rollback; return 1
+        fi
+        instantane=$(printf '%s\n' "$sortie" | sed -n 's/^INSTANTANE=//p')
+        printf '%s\n' "$sortie" | /usr/bin/grep -v '^INSTANTANE=' | sed 's/^/    /'
+    fi
+
     echo "4/6 — recreation des conteneurs"
+    recrees=1
     "${dc[@]}" up -d --remove-orphans "${existing[@]}" || { upgrade_rollback; return 1; }
     stop_inactive_backend
     if printf '%s\n' "$changed" | /usr/bin/grep -qE '^(config|caddy)/'; then
@@ -1375,6 +1403,10 @@ stop_inactive_backend() {
 
     echo "5/6 — test de sante (test-stack.sh)"
     if ! ./test-stack.sh --wait "${STACK_UPDATE_WAIT:-180}"; then
+        upgrade_rollback; return 1
+    fi
+    if [ "${STACK_UPGRADE_ECHEC_TEST:-0}" = "1" ]; then  # verifier le retour arriere complet (VM de test)
+        echo "❌ echec simule (STACK_UPGRADE_ECHEC_TEST=1)" >&2
         upgrade_rollback; return 1
     fi
     rm -rf "$backup_dir"
@@ -1395,6 +1427,7 @@ stop_inactive_backend() {
         echo "    controle des boutons de la barre de saisie (./stack test-interface)"
         python3 scripts/test-interface.py || echo "    ⚠️  boutons de la barre de saisie en echec : ils restent dans « + » > Integrations ; corriger openwebui-ui/loader.js"
     fi
+    upgrade_trace "reussie"
     echo "✅ Mise a jour terminee : $(git rev-parse --short "$old_head") → $(git rev-parse --short HEAD)"
     return 0
 }
