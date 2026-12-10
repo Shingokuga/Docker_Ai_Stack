@@ -1567,6 +1567,46 @@
    "_note": "Ajout reel teste a part avec un compte temporaire (aucune base creee chez le proprietaire)."
   },
   {
+   "id": "web-recherche-approfondie",
+   "outil": "web_lecture",
+   "fonction": "recherche_approfondie",
+   "args": {
+    "question": "Quelles sont les dates d'obligation de la facturation electronique pour les PME en France ?",
+    "profondeur": 1
+   },
+   "lent": true,
+   "limite": 400,
+   "attendu": {
+    "contient": [
+     "## Sources",
+     "[1]",
+     "2027"
+    ],
+    "absent": [
+     "sans resultat exploitable",
+     "Recherche approfondie impossible",
+     "n'a pas pu etre redige"
+    ],
+    "evenements": [
+     "Recherche terminee"
+    ]
+   },
+   "_note": "Reel : SearXNG + lecture des pages + LLM (30 s a 2 min)."
+  },
+  {
+   "id": "web-recherche-approfondie-trop-courte",
+   "outil": "web_lecture",
+   "fonction": "recherche_approfondie",
+   "args": {
+    "question": "TVA"
+   },
+   "attendu": {
+    "contient": [
+     "trop courte"
+    ]
+   }
+  },
+  {
    "id": "preflight-storyboard-incomplet",
    "outil": "video_preflight",
    "fonction": "verifier_storyboard",

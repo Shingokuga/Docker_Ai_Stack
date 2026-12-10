@@ -202,6 +202,37 @@
       ]
     },
     {
+      "id": "orch-recherche-approfondie",
+      "agent": "orchestrateur",
+      "message": "Fais-moi une recherche approfondie et sourcée : quelles obligations de facturation électronique s'appliquent aux PME en France, et à quelles dates ?",
+      "appels": [
+        "recherche_approfondie"
+      ],
+      "interdits": [
+        "lancer_agent",
+        "obscura_browser_navigate"
+      ],
+      "contenu": [
+        "\\[1\\]",
+        "(?i)2027"
+      ],
+      "limite": 400,
+      "_note": "Question a croiser : l'outil de recherche approfondie (rapport source), pas une simple recherche ni le navigateur."
+    },
+    {
+      "id": "orch-lire-page",
+      "agent": "orchestrateur",
+      "message": "Lis cette page et résume-la en 3 points : https://fr.wikipedia.org/wiki/Facture_%C3%A9lectronique",
+      "appels": [
+        "lire_page_web"
+      ],
+      "interdits": [
+        "obscura_browser_navigate",
+        "recherche_approfondie"
+      ],
+      "_note": "Lire une adresse donnee : lecture directe en un appel, pas le navigateur (reserve a voir ou agir)."
+    },
+    {
       "id": "orch-fichiers",
       "agent": "orchestrateur",
       "message": "Montre-moi l'arborescence de mes fichiers.",
