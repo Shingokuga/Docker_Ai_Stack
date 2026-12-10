@@ -1179,6 +1179,8 @@
 // Tant que l'utilisateur n'a rien choisi, rien n'est modifie (le reglage « vitesse de lecture » d'Open WebUI reste
 // seul maitre). Mecanisme : HTMLMediaElement.play est enveloppe (les audios de la lecture a voix haute sont des
 // objets Audio hors page : on ne peut pas les trouver autrement). La hauteur de la voix est conservee.
+// Bouton PAUSE / REPRENDRE dans la meme pastille (Open WebUI n'offre que « arreter ») : utile pour un long texte lu a
+// voix haute (conduite, interruption). La pastille reste affichee pendant la pause (✕ pour la fermer).
 (function () {
 	'use strict';
 	if (window.__ustackVitesse) return;
@@ -1188,6 +1190,7 @@
 	var suivis = [];
 	var pastille = null;
 	var cache = null;
+	var enPause = null;  // l'audio que l'utilisateur a mis en pause avec notre bouton
 
 	function choisie() {
 		try {
@@ -1209,6 +1212,11 @@
 		for (var i = 0; i < suivis.length; i++) if (joue(suivis[i])) return suivis[i];
 		return null;
 	}
+	function visible() {
+		var a = actuelle();
+		if (a) return a;
+		return enPause && !enPause.ended ? enPause : null;
+	}
 	function style() {
 		if (document.getElementById('ustack-vitesse-style')) return;
 		var st = document.createElement('style');
@@ -1223,11 +1231,11 @@
 		document.head.appendChild(st);
 	}
 	function peindre() {
-		var a = actuelle();
+		var a = visible();
 		if (!a) {
 			if (pastille && !cache) cache = setTimeout(function () {  // delai : la lecture a voix haute enchaine des morceaux
 				cache = null;
-				if (!actuelle() && pastille) { pastille.remove(); pastille = null; }
+				if (!visible() && pastille) { pastille.remove(); pastille = null; }
 			}, 700);
 			return;
 		}
@@ -1238,6 +1246,22 @@
 			pastille.id = 'ustack-vitesse';
 			pastille.setAttribute('role', 'group');
 			pastille.setAttribute('aria-label', 'Vitesse de lecture');
+			var bp = document.createElement('button');
+			bp.type = 'button';
+			bp.setAttribute('data-pause', '1');
+			bp.addEventListener('click', function () {
+				var c = actuelle();
+				if (c) {  // en lecture -> pause
+					enPause = c;
+					try { c.pause(); } catch (e) { /* rien */ }
+				} else if (enPause) {  // en pause -> reprise
+					var e2 = enPause;
+					enPause = null;
+					try { var r = e2.play(); if (r && r.catch) r.catch(function () { /* rien */ }); } catch (e) { /* rien */ }
+				}
+				peindre();
+			});
+			pastille.appendChild(bp);
 			var t = document.createElement('span');
 			t.textContent = 'Vitesse';
 			pastille.appendChild(t);
@@ -1253,10 +1277,28 @@
 				});
 				pastille.appendChild(b);
 			});
+			var bx = document.createElement('button');
+			bx.type = 'button';
+			bx.setAttribute('aria-label', 'Fermer');
+			bx.title = 'Fermer (la lecture reste en pause)';
+			bx.textContent = '✕';
+			bx.style.opacity = '.6';
+			bx.addEventListener('click', function () {
+				if (!actuelle()) enPause = null;
+				if (pastille) { pastille.remove(); pastille = null; }
+			});
+			pastille.appendChild(bx);
 			document.body.appendChild(pastille);
 		}
+		var bpause = pastille.querySelector('button[data-pause]');
+		if (bpause) {
+			var lit = !!actuelle();
+			bpause.textContent = lit ? '⏸ Pause' : '▶ Reprendre';
+			bpause.setAttribute('aria-label', lit ? 'Mettre la lecture en pause' : 'Reprendre la lecture');
+			bpause.style.background = lit ? 'transparent' : '#3dbb63';
+		}
 		var courante = Math.round(a.playbackRate * 100) / 100;
-		Array.prototype.forEach.call(pastille.querySelectorAll('button'), function (b) {
+		Array.prototype.forEach.call(pastille.querySelectorAll('button[data-v]'), function (b) {
 			b.setAttribute('aria-pressed', parseFloat(b.getAttribute('data-v')) === courante ? 'true' : 'false');
 		});
 	}
@@ -1266,6 +1308,8 @@
 		['play', 'playing', 'pause', 'ended', 'emptied', 'ratechange'].forEach(function (n) {
 			a.addEventListener(n, function (e) {
 				if (n === 'ratechange' || n === 'playing') appliquer(a);  // Open WebUI remet sa propre vitesse a chaque morceau
+				if (enPause && ((n === 'playing' && a !== enPause) || ((n === 'ended' || n === 'emptied') && a === enPause))) enPause = null;
+				if (n === 'playing' && a === enPause) enPause = null;
 				peindre();
 			});
 		});
