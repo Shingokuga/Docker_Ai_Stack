@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process';
 import { readdirSync, existsSync } from 'node:fs';
 
-const { URL_OI, JWT } = process.env;
+const { URL_OI, JWT, SANS_IMAGE } = process.env;  // SANS_IMAGE=1 : VM sans GPU, pas de ComfyUI ni de bouton Image
 const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
 const resultat = (ok, nom, detail = '') => console.log(JSON.stringify({ ok, nom, detail }));
 
@@ -59,22 +59,24 @@ try {
 	resultat(pose, 'rangee de boutons posee sous la zone de saisie', pose ? '' : 'structure de la page changee ? (#input-menu-button, div.self-end)');
 	await attendre(1500); // /api/models a repondu : seuls les boutons dont le filtre existe restent visibles
 	const visibles = await ev(`[...document.querySelectorAll('[data-ustack]')].filter(b => b.style.display !== 'none').map(b => b.dataset.ustack)`);
-	const attendus = ['image', 'document', 'web', 'code'];
+	const attendus = SANS_IMAGE ? ['document', 'web', 'code'] : ['image', 'document', 'web', 'code'];
 	const manquants = attendus.filter((k) => !visibles.includes(k));
 	resultat(manquants.length === 0, 'boutons visibles', visibles.join(', ') + (manquants.length ? ' ; manquent : ' + manquants.join(', ') : ''));
 
 	const deborde = await ev(`(function () { var z = document.getElementById('ustack-boutons').parentNode; return z.scrollWidth > z.clientWidth + 1 ? z.scrollWidth + ' > ' + z.clientWidth : ''; })()`);
 	resultat(!deborde, 'rangee entierement visible (fenetre de 1400 px)', deborde ? 'deborde : ' + deborde + ' px' : '');
 
-	// Menu Image : 4 formats, choix Paysage
-	await ev(`document.querySelector('[data-ustack="image"]').click(), 1`);
-	await attendre(300);
-	const items = await ev(`[...document.querySelectorAll('#ustack-menu button')].map(b => b.textContent)`);
-	resultat(items.length === 4, 'menu Image : formats', items.join(', '));
-	await ev(`[...document.querySelectorAll('#ustack-menu button')].filter(b => /Paysage/.test(b.textContent))[0].click(), 1`);
-	await attendre(200);
-	const libelle = await ev(`document.querySelector('[data-ustack="image"]').textContent.trim()`);
-	resultat(/16:9/.test(libelle), 'Image paysage allume', libelle);
+	// Menu Image : 4 formats, choix Paysage (sans GPU : pas de bouton Image, controle ignore)
+	if (!SANS_IMAGE) {
+		await ev(`document.querySelector('[data-ustack="image"]').click(), 1`);
+		await attendre(300);
+		const items = await ev(`[...document.querySelectorAll('#ustack-menu button')].map(b => b.textContent)`);
+		resultat(items.length === 4, 'menu Image : formats', items.join(', '));
+		await ev(`[...document.querySelectorAll('#ustack-menu button')].filter(b => /Paysage/.test(b.textContent))[0].click(), 1`);
+		await attendre(200);
+		const libelle = await ev(`document.querySelector('[data-ustack="image"]').textContent.trim()`);
+		resultat(/16:9/.test(libelle), 'Image paysage allume', libelle);
+	}
 
 	// Raccourci Alt+Maj+W : Recherche web
 	await ev(`(document.getElementById('chat-input') || document.body).focus(), 1`);
@@ -96,7 +98,7 @@ try {
 	const envoye = await Promise.race([corps, attendre(8000).then(() => null)]);
 	let ids = [];
 	try { ids = JSON.parse(envoye).filter_ids || []; } catch { /* rien */ }
-	resultat(ids.includes('bouton_image_paysage') && ids.includes('bouton_recherche_web'), 'filter_ids ajoutes a l\'envoi', ids.join(', ') || 'aucun');
+	resultat((SANS_IMAGE || ids.includes('bouton_image_paysage')) && ids.includes('bouton_recherche_web'), 'filter_ids ajoutes a l\'envoi', ids.join(', ') || 'aucun');
 	await attendre(300);
 	const eteints = await ev(`[...document.querySelectorAll('[data-ustack]')].every(b => b.getAttribute('aria-pressed') !== 'true')`);
 	resultat(eteints, 'boutons eteints apres l\'envoi');

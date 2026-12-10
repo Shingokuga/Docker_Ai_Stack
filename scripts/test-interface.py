@@ -44,7 +44,10 @@ def main():
     if subprocess.run(["docker", "image", "inspect", img], capture_output=True).returncode != 0:
         print("Telechargement de %s (une fois)..." % img)
         subprocess.run(["docker", "pull", "-q", img], check=True)
+    # Sans GPU (VM de test) : pas de ComfyUI, donc pas de bouton Image ; ses controles sont ignores, pas en echec
+    sans_image = "1" if env.get("NO_GPU") == "1" else ""
     p = subprocess.run(["docker", "run", "--rm", "--network", reseau, "-e", "URL_OI=http://open-webui:8080", "-e", "JWT",
+                        "-e", "SANS_IMAGE=" + sans_image,
                         "-v", os.path.join(ROOT, "scripts", "test-interface.mjs") + ":/test.mjs:ro", img, "node", "/test.mjs"],
                        env=dict(os.environ, JWT=jwt), capture_output=True, text=True, timeout=300)
     controles = []
