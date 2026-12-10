@@ -233,6 +233,44 @@
       "_note": "Lire une adresse donnee : lecture directe en un appel, pas le navigateur (reserve a voir ou agir)."
     },
     {
+      "id": "orch-mail-non-lus",
+      "agent": "orchestrateur",
+      "message": "Qu'est-ce que j'ai reçu comme mails non lus ?",
+      "appels": [
+        "mail_non_lus"
+      ],
+      "interdits": [
+        "mail_creer_brouillon",
+        "rechercher_web"
+      ],
+      "_note": "Boite non branchee pour le compte d'evaluation : l'outil repond qu'elle ne l'est pas ; on verifie seulement le choix de l'outil."
+    },
+    {
+      "id": "orch-agenda-creneau",
+      "agent": "orchestrateur",
+      "message": "Trouve-moi un créneau libre d'une heure cette semaine pour voir un client.",
+      "appels": [
+        "agenda_creneaux_libres"
+      ],
+      "interdits": [
+        "agenda_creer_rendez_vous",
+        "create_calendar_event"
+      ],
+      "_note": "Chercher un creneau ne pose rien : pas de creation de rendez-vous."
+    },
+    {
+      "id": "commercial-lire-page",
+      "agent": "commercial",
+      "message": "Lis cette page et dis-moi en 3 points ce qu'elle apprend sur la facturation électronique : https://fr.wikipedia.org/wiki/Facture_%C3%A9lectronique",
+      "appels": [
+        "lire_page_web"
+      ],
+      "interdits": [
+        "obscura_browser_navigate"
+      ],
+      "_note": "Commercial a la lecture web depuis le 2026-12-10."
+    },
+    {
       "id": "orch-fichiers",
       "agent": "orchestrateur",
       "message": "Montre-moi l'arborescence de mes fichiers.",

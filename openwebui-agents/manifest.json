@@ -406,6 +406,7 @@
       ],
       "tools": [
         "searxng_search",
+        "web_lecture",
         "docling_documents",
         "rustfs_storage",
         "documents_office",
@@ -460,6 +461,7 @@
       ],
       "tools": [
         "searxng_search",
+        "web_lecture",
         "docling_documents",
         "rustfs_storage",
         "documents_office",
@@ -582,6 +584,8 @@
         "documents_office",
         "extraction_factures",
         "web_lecture",
+        "mail_imap",
+        "agenda_caldav",
         "vision_images",
         "server:mcp:obscura",
         "lancer_agent",
@@ -659,6 +663,8 @@
         "documents_office",
         "extraction_factures",
         "web_lecture",
+        "mail_imap",
+        "agenda_caldav",
         "vision_images",
         "server:mcp:obscura",
         "lancer_agent",
