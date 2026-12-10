@@ -9,6 +9,8 @@
     ./stack parc maj --verifier          en SSH : ./stack upgrade --check (rien n'est modifie)
     ./stack parc ping [--hotes]          envoie le battement de coeur (cron : --cron) ; --hotes = aussi mes clients heberges
     ./stack parc workflow                cree/met a jour le workflow n8n « Parc des installations »
+    ./stack parc enregistrer             copie l'etat dans Postgres (bi.parc_*) pour le tableau Metabase « Parc des clients »
+                                          (fait aussi par ping --hotes, donc toutes les 5 minutes sur mon serveur)
 
 Principe : chaque installation envoie toutes les 5 minutes un battement de coeur (nom, version, services en panne,
 utilisateurs actifs sur 30 jours, disque) au webhook n8n public /webhook/ustack-parc, avec SA cle. AUCUN secret et
@@ -27,6 +29,7 @@ import subprocess
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -138,7 +141,8 @@ if (!ko.length && (prev.ko || []).length) out.push('services retablis');
 if (prev.silence) out.push('repond de nouveau');
 if (Number(b.disque_pct) >= 90 && !(prev.disque_alerte)) out.push('disque plein a ' + b.disque_pct + ' %');
 sd.parc[nom] = { version: String(b.version || ''), services_total: b.services_total, ko, utilisateurs: b.utilisateurs,
-  actifs_30j: actifs, disque_pct: b.disque_pct, vu: Date.now(), silence: false, seuils: atteints, disque_alerte: Number(b.disque_pct) >= 90 };
+  actifs_30j: actifs, disque_pct: b.disque_pct, vu: Date.now(), silence: false, seuils: atteints, disque_alerte: Number(b.disque_pct) >= 90,
+  infos: (b.infos && typeof b.infos === 'object' && !Array.isArray(b.infos)) ? b.infos : {} };
 return out.map(t => ({ json: { texte: 'Parc « ' + nom + ' » : ' + t } }));
 """
 
@@ -308,7 +312,45 @@ def collecter(dossier):
         donnees.update(utilisateurs=None, actifs_30j=None)
     u = shutil.disk_usage(dossier)
     donnees["disque_pct"] = round(100 * u.used / u.total)
+    donnees["infos"] = infos_installation(dossier, sh)
     return donnees
+
+
+def infos_installation(dossier, sh):
+    """Details pour le tableau de bord du parc : versions, GPU, derniere sauvegarde, derniere mise a jour.
+    Rien de secret, aucun contenu : des versions, des nombres et des dates."""
+    infos = {}
+    r = sh("git", "rev-parse", "--abbrev-ref", "HEAD")
+    infos["branche"] = r.stdout.strip() or None
+    env = lire_env(os.path.join(dossier, "versions.env"))
+    img = env.get("IMG_OPENWEBUI", "")
+    infos["open_webui"] = img.split(":", 1)[1].split("@")[0] if ":" in img else None
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.used,memory.total,temperature.gpu,utilization.gpu",
+                            "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=20)
+        gpus = []
+        for l in r.stdout.strip().splitlines():
+            n, mu, mt, te, ut = [x.strip() for x in l.split(",")]
+            gpus.append({"nom": n, "vram_pct": round(100 * float(mu) / float(mt)) if float(mt) else None,
+                         "temp": int(float(te)), "util_pct": int(float(ut))})
+        infos["gpu"] = gpus or None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        infos["gpu"] = None
+    env_l = lire_env(os.path.join(dossier, ".env"))
+    sauv = os.path.expanduser(env_l.get("SAUVEGARDES_DIR") or "~/sauvegardes-ustack")
+    try:
+        quot = os.path.join(sauv, "quotidiennes")
+        noms = sorted(d for d in os.listdir(quot) if os.path.isdir(os.path.join(quot, d)))
+        infos["derniere_sauvegarde"] = noms[-1] if noms else None
+    except OSError:
+        infos["derniere_sauvegarde"] = None
+    try:
+        with open(os.path.join(dossier, "data", "derniere-maj.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        infos["derniere_maj"] = {k: m.get(k) for k in ("date", "resultat", "de", "vers")}
+    except (OSError, ValueError):
+        infos["derniere_maj"] = None
+    return infos
 
 
 def envoyer(url, nom, cle, donnees):
@@ -345,6 +387,8 @@ def ping(a):
         for nom, d in registre().items():
             if d["type"] in ("serveur", "heberge") and os.path.isdir(d.get("chemin", "")):
                 ok &= envoyer(url, nom, d["cle"], collecter(d["chemin"]))
+        time.sleep(2)  # laisser n8n enregistrer les battements
+        ok &= enregistrer() == 0  # tableau de bord « Parc des clients » (Metabase)
     elif env.get("PARC_URL") and env.get("PARC_CLE") and env.get("PARC_NOM"):
         ok = envoyer(env["PARC_URL"], env["PARC_NOM"], env["PARC_CLE"], collecter(ROOT))
     else:
@@ -373,12 +417,30 @@ def ajouter(a):
     return 0
 
 
+def url_publique():
+    """Adresse ou les installations des clients envoient leur battement de coeur : PARC_URL_PUBLIQUE, sinon
+    parc.<domaine public> deduit de WEBUI_URL_PUBLIC (chat-ai.exemple.fr -> parc.exemple.fr), sinon parc.<BASE_DOMAIN>
+    si ce n'est pas un domaine local. Jamais parc.local : un client ne peut pas le joindre."""
+    env = lire_env()
+    if env.get("PARC_URL_PUBLIQUE"):
+        return env["PARC_URL_PUBLIQUE"]
+    hote = urllib.parse.urlparse(env.get("WEBUI_URL_PUBLIC", "")).hostname or ""
+    domaine = hote.split(".", 1)[1] if hote.count(".") >= 2 else ""
+    if not domaine and env.get("BASE_DOMAIN", "local") not in ("local", "localhost", ""):
+        domaine = env["BASE_DOMAIN"]
+    return "https://parc.%s/webhook/ustack-parc" % domaine if domaine else None
+
+
 def deployer(a):
     d = registre().get(a.nom)
     if not d or d["type"] != "local":
         print("❌ installation locale inconnue : %s" % a.nom, file=sys.stderr)
         return 1
-    url = lire_env().get("PARC_URL_PUBLIQUE") or "https://parc.%s/webhook/ustack-parc" % (lire_env().get("BASE_DOMAIN") or "consulting-ai.eu")
+    url = url_publique()
+    if not url:
+        print("❌ adresse publique du parc inconnue : mettre PARC_URL_PUBLIQUE dans le .env "
+              "(ex. https://parc.consulting-ai.eu/webhook/ustack-parc)", file=sys.stderr)
+        return 1
     ch = d["chemin"]
     script = (
         'cd %(ch)s || exit 3; for kv in "PARC_URL=%(url)s" "PARC_NOM=%(nom)s" "PARC_CLE=%(cle)s"; do k=${kv%%%%=*}; '
@@ -418,6 +480,90 @@ def maj(a):
     return code
 
 
+# ---------------------------------------------------------------- tableau de bord (Metabase, schema bi)
+
+PARC_DDL = """
+CREATE SCHEMA IF NOT EXISTS bi;
+CREATE TABLE IF NOT EXISTS bi.parc_etat (
+    nom text PRIMARY KEY, type text, etat text, version text, branche text, open_webui text,
+    services_total int, services_ko text, utilisateurs int, actifs_30j int, disque_pct int,
+    gpu text, vram_pct int, gpu_temp int, derniere_sauvegarde text, derniere_maj text,
+    vu timestamptz, enregistre_le timestamptz NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS bi.parc_historique (
+    nom text NOT NULL, vu timestamptz NOT NULL, etat text, version text, open_webui text, services_ko text,
+    actifs_30j int, disque_pct int, vram_pct int, gpu_temp int, PRIMARY KEY (nom, vu));
+COMMENT ON TABLE bi.parc_etat IS 'Dernier etat de chaque installation (./stack parc enregistrer, battements de coeur)';
+COMMENT ON TABLE bi.parc_historique IS 'Un battement de coeur par ligne (sans contenu, sans secret)';
+DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'metabase_lecture') THEN
+  GRANT USAGE ON SCHEMA bi TO metabase_lecture;
+  GRANT SELECT ON bi.parc_etat, bi.parc_historique TO metabase_lecture; END IF; END $$;
+"""
+
+
+def sql_val(v):
+    if v is None:
+        return "NULL"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return str(v)
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def psql_litellm(sql):
+    r = subprocess.run(["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", "exec", "-T", "postgres",
+                        "sh", "-c", 'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d litellm'],
+                       cwd=ROOT, input=sql, capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip()[-400:])
+
+
+def enregistrer(_a=None):
+    """Copie l'etat du parc (n8n) dans Postgres (bi.parc_etat + bi.parc_historique) pour Metabase."""
+    reponse = etat_distant()
+    if reponse is None:
+        print("❌ etat des battements indisponible (n8n arrete ou workflow absent : ./stack parc workflow)", file=sys.stderr)
+        return 1
+    etat, maintenant = reponse.get("parc", {}), reponse.get("maintenant", time.time() * 1000)
+    lignes = [PARC_DDL]
+    for nom, d in sorted(registre().items()):
+        e = etat.get(nom)
+        if not e:
+            lignes.append("INSERT INTO bi.parc_etat (nom, type, etat) VALUES (%s, %s, 'jamais vu') ON CONFLICT (nom) DO "
+                          "UPDATE SET type = EXCLUDED.type, etat = EXCLUDED.etat, enregistre_le = now();"
+                          % (sql_val(nom), sql_val(d["type"])))
+            continue
+        silence = e.get("silence") or maintenant - e["vu"] > SILENCE_MIN * 60000
+        ko = ", ".join(e.get("ko") or [])
+        etat_txt = "silence" if silence else ("panne" if ko else "ok")
+        inf = e.get("infos") or {}
+        g = (inf.get("gpu") or [{}])[0] or {}
+        m = inf.get("derniere_maj") or {}
+        maj = ("%s le %s" % (m.get("resultat"), m.get("date"))) if m.get("resultat") else None
+        vu = "to_timestamp(%s)" % (e["vu"] / 1000.0)
+        v = {"nom": nom, "type": d["type"], "etat": etat_txt, "version": e.get("version"), "branche": inf.get("branche"),
+             "open_webui": inf.get("open_webui"), "services_total": e.get("services_total"), "services_ko": ko or None,
+             "utilisateurs": e.get("utilisateurs"), "actifs_30j": e.get("actifs_30j"), "disque_pct": e.get("disque_pct"),
+             "gpu": g.get("nom"), "vram_pct": g.get("vram_pct"), "gpu_temp": g.get("temp"),
+             "derniere_sauvegarde": inf.get("derniere_sauvegarde"), "derniere_maj": maj}
+        cols = list(v) + ["vu"]
+        vals = [sql_val(x) for x in v.values()] + [vu]
+        lignes.append("INSERT INTO bi.parc_etat (%s) VALUES (%s) ON CONFLICT (nom) DO UPDATE SET %s, enregistre_le = now();"
+                      % (", ".join(cols), ", ".join(vals), ", ".join("%s = EXCLUDED.%s" % (c, c) for c in cols if c != "nom")))
+        if not silence:
+            h = ["nom", "etat", "version", "open_webui", "services_ko", "actifs_30j", "disque_pct", "vram_pct", "gpu_temp"]
+            lignes.append("INSERT INTO bi.parc_historique (%s, vu) VALUES (%s, %s) ON CONFLICT DO NOTHING;"
+                          % (", ".join(h), ", ".join(sql_val(v[k]) for k in h), vu))
+    lignes.append("DELETE FROM bi.parc_etat WHERE nom NOT IN (%s);" % (", ".join(sql_val(n) for n in registre()) or "''"))
+    lignes.append("DELETE FROM bi.parc_historique WHERE vu < now() - interval '400 days';")
+    try:
+        psql_litellm("\n".join(lignes))
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        print("❌ enregistrement dans Postgres impossible : %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.set_defaults(f=tableau)
@@ -431,6 +577,7 @@ def main():
     p.add_argument("--verifier", action="store_true"); p.set_defaults(f=maj)
     p = sp.add_parser("ping"); p.add_argument("--hotes", action="store_true"); p.add_argument("--cron", action="store_true")
     p.set_defaults(f=ping)
+    sp.add_parser("enregistrer").set_defaults(f=enregistrer)
     a = ap.parse_args()
     return a.f(a)
 

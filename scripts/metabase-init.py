@@ -21,6 +21,7 @@ ou euros par heure de calcul : electricite + amortissement du GPU).
   ./stack bi --refaire                                 (recree le tableau de bord et ses questions)
 """
 import argparse
+import importlib.util
 import json
 import os
 import subprocess
@@ -171,6 +172,42 @@ TEXTE = ("**Usage, coût et échecs de l'IA** — une ligne de LiteLLM par appel
          "`./stack bi --tarif-tokens chat=0.052/0.31`, ou euros par heure de calcul avec `--tarif`).")
 
 
+TABLEAU_PARC = "Parc des clients"
+TEXTE_PARC = ("**Parc des clients** — une ligne par installation (mon serveur, mes clients hébergés, les installations "
+              "chez les clients). Mis à jour toutes les 5 minutes par les battements de cœur (`./stack parc`) : versions, "
+              "services en panne, utilisateurs actifs, disque, GPU, dernière sauvegarde et dernière mise à jour. "
+              "Aucun contenu de conversation, aucun secret. Silence = plus de nouvelles depuis 15 minutes.")
+VU = "round(extract(epoch FROM now() - vu) / 60)"
+QUESTIONS_PARC = [
+    ("parc_total", "Installations", "scalar", "SELECT count(*) AS \"Installations\" FROM bi.parc_etat", {}, (0, 1, 6, 3)),
+    ("parc_alerte", "En alerte (panne, silence, jamais vu)", "scalar",
+     "SELECT count(*) AS \"En alerte\" FROM bi.parc_etat WHERE etat <> 'ok'", {}, (6, 1, 6, 3)),
+    ("parc_actifs", "Utilisateurs actifs (30 jours, tout le parc)", "scalar",
+     "SELECT coalesce(sum(actifs_30j), 0) AS \"Actifs\" FROM bi.parc_etat", {}, (12, 1, 6, 3)),
+    ("parc_locaux", "Installations chez les clients", "scalar",
+     "SELECT count(*) AS \"Chez les clients\" FROM bi.parc_etat WHERE type = 'local'", {}, (18, 1, 6, 3)),
+    ("parc_etat", "État du parc", "table",
+     "SELECT CASE etat WHEN 'ok' THEN '🟢 ok' WHEN 'panne' THEN '🟠 panne' WHEN 'silence' THEN '🔴 silence' "
+     "ELSE '⚪ ' || etat END AS \"État\", nom AS \"Installation\", type AS \"Type\", " + VU + " AS \"Vu il y a (min)\", "
+     "version AS \"Version\", branche AS \"Branche\", open_webui AS \"Open WebUI\", coalesce(services_ko, '') AS \"En panne\", "
+     "actifs_30j AS \"Actifs 30 j\", utilisateurs AS \"Comptes\", disque_pct AS \"Disque %\", gpu AS \"GPU\", "
+     "vram_pct AS \"VRAM %\", gpu_temp AS \"GPU °C\", derniere_sauvegarde AS \"Dernière sauvegarde\", "
+     "derniere_maj AS \"Dernière mise à jour\" FROM bi.parc_etat ORDER BY (etat = 'ok'), nom", {}, (0, 4, 24, 7)),
+    ("parc_actifs_courbe", "Utilisateurs actifs par installation", "line",
+     "SELECT date_trunc('hour', vu) AS \"Heure\", nom AS \"Installation\", max(actifs_30j) AS \"Actifs\" "
+     "FROM bi.parc_historique WHERE vu >= now() - interval '30 days' GROUP BY 1, 2 ORDER BY 1",
+     {"graph.dimensions": ["Heure", "Installation"], "graph.metrics": ["Actifs"]}, (0, 11, 12, 6)),
+    ("parc_disque", "Disque utilisé par installation (%)", "line",
+     "SELECT date_trunc('hour', vu) AS \"Heure\", nom AS \"Installation\", max(disque_pct) AS \"Disque %\" "
+     "FROM bi.parc_historique WHERE vu >= now() - interval '30 days' GROUP BY 1, 2 ORDER BY 1",
+     {"graph.dimensions": ["Heure", "Installation"], "graph.metrics": ["Disque %"]}, (12, 11, 12, 6)),
+    ("parc_incidents", "Pannes vues (7 jours)", "table",
+     "SELECT nom AS \"Installation\", services_ko AS \"En panne\", min(vu) AS \"Depuis\", max(vu) AS \"Jusqu'à\", "
+     "count(*) AS \"Battements\" FROM bi.parc_historique WHERE etat <> 'ok' AND vu >= now() - interval '7 days' "
+     "GROUP BY 1, 2 ORDER BY 3 DESC", {}, (0, 17, 24, 5)),
+]
+
+
 class Metabase:
     def __init__(self, base):
         self.base, self.session = base.rstrip("/"), None
@@ -202,6 +239,46 @@ def liste(r):
     return r.get("data", []) if isinstance(r, dict) else (r or [])
 
 
+def creer_tableau(mb, col, db, nom, texte, questions, refaire):
+    """Cree (ou reprend) un tableau de bord et ses questions. Retourne (id, {titre: id de carte}) ou None."""
+    st, tableaux = mb.appel("GET", "/api/dashboard/?f=all")
+    existant = next((d for d in liste(tableaux) if d.get("name") == nom and d.get("collection_id") == col["id"]
+                     and not d.get("archived")), None)
+    if existant and not refaire:
+        info("tableau « %s » deja present (--refaire pour le recreer)" % nom)
+        st, detail = mb.appel("GET", "/api/dashboard/%d" % existant["id"])
+        return existant["id"], {dc["card"]["name"]: dc["card_id"] for dc in (detail.get("dashcards") or []) if dc.get("card_id")}
+    if existant:
+        st, detail = mb.appel("GET", "/api/dashboard/%d" % existant["id"])
+        for dc in detail.get("dashcards") or []:
+            if dc.get("card_id"):
+                mb.appel("PUT", "/api/card/%d" % dc["card_id"], {"archived": True})
+        mb.appel("PUT", "/api/dashboard/%d" % existant["id"], {"archived": True})
+    cartes, dashcards = {}, [{"id": -1, "card_id": None, "row": 0, "col": 0, "size_x": 24, "size_y": 2,
+                              "parameter_mappings": [],
+                              "visualization_settings": {"virtual_card": {"name": None, "display": "text",
+                                                                           "visualization_settings": {},
+                                                                           "dataset_query": {}, "archived": False},
+                                                         "text": texte}}]
+    for i, (cle, titre, aff, sql, reglages, (x, y, l, h)) in enumerate(questions):
+        st, carte = mb.appel("POST", "/api/card", {
+            "name": titre, "display": aff, "visualization_settings": reglages, "collection_id": col["id"],
+            "dataset_query": {"type": "native", "native": {"query": sql, "template-tags": {}}, "database": db["id"]}})
+        if st != 200:
+            erreur("question « %s » : %s %s" % (titre, st, str(carte)[:300]))
+            return None
+        cartes[titre] = carte["id"]
+        dashcards.append({"id": -(i + 2), "card_id": carte["id"], "row": y + 1, "col": x, "size_x": l, "size_y": h,
+                          "parameter_mappings": [], "visualization_settings": {}})
+    st, t = mb.appel("POST", "/api/dashboard", {"name": nom, "collection_id": col["id"], "description": "Cree par ./stack bi"})
+    st, r = mb.appel("PUT", "/api/dashboard/%d" % t["id"], {"dashcards": dashcards})
+    if st != 200:
+        erreur("mise en page du tableau « %s » : %s %s" % (nom, st, str(r)[:300]))
+        return None
+    ok("tableau de bord « %s » : %d questions" % (nom, len(questions)))
+    return t["id"], cartes
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tarif", action="append", default=[], help="modele=euros_par_heure_de_calcul")
@@ -228,6 +305,10 @@ def main():
     if psql(pg, u, "postgres", "SELECT 1 FROM pg_database WHERE datname = 'metabase'") != "1":
         psql(pg, u, "postgres", "CREATE DATABASE metabase OWNER metabase")
     psql(pg, u, "litellm", VUE)
+    spec = importlib.util.spec_from_file_location("parc", os.path.join(ROOT, "scripts", "parc.py"))
+    parc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(parc)
+    psql(pg, u, "litellm", parc.PARC_DDL)  # tables du parc (remplies par ./stack parc toutes les 5 min)
     psql(pg, u, "litellm", "GRANT CONNECT ON DATABASE litellm TO metabase_lecture; "
                            "GRANT USAGE ON SCHEMA bi TO metabase_lecture; "
                            "GRANT SELECT ON ALL TABLES IN SCHEMA bi TO metabase_lecture; "
@@ -320,45 +401,14 @@ def main():
     if not col:
         st, col = mb.appel("POST", "/api/collection", {"name": COLLECTION, "color": "#509EE3",
                                                        "description": "Tableaux de bord de la stack (crees par ./stack bi)"})
-    st, tableaux = mb.appel("GET", "/api/dashboard/?f=all")
-    existant = next((d for d in liste(tableaux) if d.get("name") == TABLEAU and d.get("collection_id") == col["id"]
-                     and not d.get("archived")), None)
-    if existant and not a.refaire:
-        info("tableau de bord deja present (--refaire pour le recreer)")
-        tableau_id = existant["id"]
-        st, detail = mb.appel("GET", "/api/dashboard/%d" % tableau_id)
-        cartes = {dc["card"]["name"]: dc["card_id"] for dc in (detail.get("dashcards") or []) if dc.get("card_id")}
-    else:
-        if existant:
-            st, detail = mb.appel("GET", "/api/dashboard/%d" % existant["id"])
-            for dc in detail.get("dashcards") or []:
-                if dc.get("card_id"):
-                    mb.appel("PUT", "/api/card/%d" % dc["card_id"], {"archived": True})
-            mb.appel("PUT", "/api/dashboard/%d" % existant["id"], {"archived": True})
-        cartes, dashcards = {}, [{"id": -1, "card_id": None, "row": 0, "col": 0, "size_x": 24, "size_y": 2,
-                                  "parameter_mappings": [],
-                                  "visualization_settings": {"virtual_card": {"name": None, "display": "text",
-                                                                               "visualization_settings": {},
-                                                                               "dataset_query": {}, "archived": False},
-                                                             "text": TEXTE}}]
-        for i, (cle, titre, aff, sql, reglages, (x, y, l, h)) in enumerate(QUESTIONS):
-            st, carte = mb.appel("POST", "/api/card", {
-                "name": titre, "display": aff, "visualization_settings": reglages, "collection_id": col["id"],
-                "dataset_query": {"type": "native", "native": {"query": sql, "template-tags": {}}, "database": db["id"]}})
-            if st != 200:
-                erreur("question « %s » : %s %s" % (titre, st, str(carte)[:300]))
-                return 1
-            cartes[titre] = carte["id"]
-            dashcards.append({"id": -(i + 2), "card_id": carte["id"], "row": y + 1, "col": x, "size_x": l, "size_y": h,
-                              "parameter_mappings": [], "visualization_settings": {}})
-        st, t = mb.appel("POST", "/api/dashboard", {"name": TABLEAU, "collection_id": col["id"],
-                                                    "description": "Cree par ./stack bi"})
-        tableau_id = t["id"]
-        st, r = mb.appel("PUT", "/api/dashboard/%d" % tableau_id, {"dashcards": dashcards})
-        if st != 200:
-            erreur("mise en page du tableau de bord : %s %s" % (st, str(r)[:300]))
+    cartes, liens = {}, []
+    for nom_tableau, texte, questions in ((TABLEAU, TEXTE, QUESTIONS), (TABLEAU_PARC, TEXTE_PARC, QUESTIONS_PARC)):
+        r = creer_tableau(mb, col, db, nom_tableau, texte, questions, a.refaire)
+        if r is None:
             return 1
-        ok("tableau de bord « %s » : %d questions" % (TABLEAU, len(QUESTIONS)))
+        tableau_id, c = r
+        cartes.update(c)
+        liens.append((nom_tableau, tableau_id))
 
     # ---------------------------------------------------------------- 3. Verification
     echecs = 0
@@ -374,8 +424,9 @@ def main():
     domaine = env.get("BASE_DOMAIN", "local")
     print()
     (ok if not echecs else erreur)("%d question(s) en echec sur %d" % (echecs, len(cartes)))
-    info("ouvrir : https://metabase.%s/dashboard/%d (compte %s, mot de passe METABASE_ADMIN_PASSWORD du .env)"
-         % (domaine, tableau_id, env["WEBUI_ADMIN_EMAIL"]))
+    for nom_tableau, tableau_id in liens:
+        info("« %s » : https://metabase.%s/dashboard/%d" % (nom_tableau, domaine, tableau_id))
+    info("compte %s, mot de passe METABASE_ADMIN_PASSWORD du .env" % env["WEBUI_ADMIN_EMAIL"])
     return 1 if echecs else 0
 
 
