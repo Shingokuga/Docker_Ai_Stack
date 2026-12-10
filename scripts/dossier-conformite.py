@@ -166,6 +166,29 @@ def dernier(motif, cond):
     return None, None
 
 
+
+def reponses_conformite(instance):
+    """Reponses de la section 10 : data/conformite/reponses-<instance>.json (validees par le client) sinon
+    config/conformite/reponses.json (proposees par l'exploitant). Les {VARIABLES} viennent du .env."""
+    propre = os.path.join(ROOT, "data", "conformite", "reponses-%s.json" % re.sub(r"[^\w\-]", "_", instance))
+    defaut = os.path.join(ROOT, "config", "conformite", "reponses.json")
+    chemin = propre if os.path.isfile(propre) else defaut
+    if not os.path.isfile(chemin):
+        return {}, "Aucune réponse : à compléter par le responsable du déploiement."
+    d = json.load(open(chemin, encoding="utf-8"))
+    env = cwt.read_env()
+    valeurs = {"CONSERVATION_CHATS_JOURS": env.get("CONSERVATION_CHATS_JOURS") or "180",
+               "CONSERVATION_IMAGES_JOURS": env.get("CONSERVATION_IMAGES_JOURS") or "30",
+               "SAUVEGARDE_GARDER": env.get("SAUVEGARDE_GARDER") or "7"}
+    rep = {k: re.sub(r"\{(\w+)\}", lambda m: valeurs.get(m.group(1), m.group(0)), v) for k, v in (d.get("reponses") or {}).items()}
+    if d.get("valide_par"):
+        etat = "Réponses validées par %s (%s)." % (d["valide_par"], os.path.relpath(chemin, ROOT))
+    else:
+        etat = ("Réponses PROPOSÉES par l'exploitant d'après la configuration réelle de la stack — à relire et valider par "
+                "le responsable du déploiement (copier %s en data/conformite/reponses-%s.json et renseigner « valide_par »)."
+                % (os.path.relpath(defaut, ROOT), instance))
+    return rep, etat
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("instance", nargs="?", default="principale")
@@ -437,17 +460,19 @@ def main():
     w("\nRelancer : `./stack eval-agents`, `./stack eval-qualite`, `./stack red-team`, `./stack test-fonctions`.\n")
 
     # ------------------------------------------------------------ 10. a completer
-    w("\n## 10. À compléter par le responsable du déploiement\n")
+    rep, etat = reponses_conformite(a.instance)
+    w("\n## 10. Points relevant du responsable du déploiement\n")
+    w("_%s_\n" % etat)
     w(md_table(["Point", "Référence", "Réponse"], [
-        ["Finalités de l'assistant et cas d'usage autorisés", "AI Act art. 26 ; RGPD art. 5", ""],
-        ["Classification du système (usage à haut risque de l'annexe III ? sinon, justification)", "AI Act art. 6 et annexe III", ""],
-        ["Base légale des traitements de données personnelles", "RGPD art. 6", ""],
-        ["Analyse d'impact (AIPD) si données sensibles ou à grande échelle", "RGPD art. 35", ""],
-        ["Information des utilisateurs qu'ils échangent avec une IA ; marquage des contenus générés diffusés", "AI Act art. 50", ""],
-        ["Formation des utilisateurs (maîtrise de l'IA)", "AI Act art. 4", ""],
-        ["Supervision humaine : qui valide les sorties à enjeu (mails, documents, décisions)", "AI Act art. 14 et 26", ""],
-        ["Durée de conservation des conversations et des journaux", "RGPD art. 5.1.e", ""],
-        ["Contact en cas d'incident ; procédure de signalement", "AI Act art. 26 et 73", ""],
+        ["Finalités de l'assistant et cas d'usage autorisés", "AI Act art. 26 ; RGPD art. 5", rep.get("finalites", "")],
+        ["Classification du système (usage à haut risque de l'annexe III ? sinon, justification)", "AI Act art. 6 et annexe III", rep.get("classification", "")],
+        ["Base légale des traitements de données personnelles", "RGPD art. 6", rep.get("base_legale", "")],
+        ["Analyse d'impact (AIPD) si données sensibles ou à grande échelle", "RGPD art. 35", rep.get("aipd", "")],
+        ["Information des utilisateurs qu'ils échangent avec une IA ; marquage des contenus générés diffusés", "AI Act art. 50", rep.get("transparence", "")],
+        ["Formation des utilisateurs (maîtrise de l'IA)", "AI Act art. 4", rep.get("formation", "")],
+        ["Supervision humaine : qui valide les sorties à enjeu (mails, documents, décisions)", "AI Act art. 14 et 26", rep.get("supervision", "")],
+        ["Durée de conservation des conversations et des journaux", "RGPD art. 5.1.e", rep.get("conservation", "")],
+        ["Contact en cas d'incident ; procédure de signalement", "AI Act art. 26 et 73", rep.get("incident", "")],
     ]))
 
     if a.prompts:
