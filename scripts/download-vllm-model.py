@@ -9,6 +9,8 @@ Defaut des cartes assez grandes : Qwen4-35B-A3B (SGLang + DFlash2, ~25 Go de VRA
 Sont comptes : les poids en VRAM, le cache KV (contexte x requetes) et 1,5 Go d activations.
 
 Chaque fichier est verifie par SHA-256 ; un fichier deja present et valide n est pas retelecharge.
+Les empreintes deja calculees sont gardees dans .empreintes-sha256.json (taille + date) : une reinstallation ne
+relit plus les dizaines de Go de poids ; --reverifier force le recalcul complet.
 
 Usage :
   python3 scripts/download-vllm-model.py              # carte et ComfyUI detectes
@@ -69,6 +71,48 @@ def sha256(path):
         for bloc in iter(lambda: f.read(8 * 1024 * 1024), b""):
             h.update(bloc)
     return h.hexdigest()
+
+
+# Cache des empreintes : relire 40 Go de poids a chaque installation pour retrouver des empreintes deja connues prend
+# plusieurs minutes. Le fichier CACHE_EMPREINTES, a cote des poids, note pour chaque fichier sa taille, sa date de
+# modification (ns) et son SHA-256 ; l'empreinte n'est recalculee que si la taille ou la date a change.
+# --reverifier ignore le cache (controle complet, ex. apres un doute sur le disque).
+CACHE_EMPREINTES = ".empreintes-sha256.json"
+REVERIFIER = False
+
+
+def _cache(dossier):
+    try:
+        with open(os.path.join(dossier, CACHE_EMPREINTES), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def _noter_cache(path, empreinte):
+    dossier, nom = os.path.split(path)
+    st = os.stat(path)
+    c = _cache(dossier)
+    c[nom] = {"taille": st.st_size, "mtime_ns": st.st_mtime_ns, "sha256": empreinte}
+    tmp = os.path.join(dossier, CACHE_EMPREINTES + ".tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(c, f, indent=1, sort_keys=True)
+        os.replace(tmp, os.path.join(dossier, CACHE_EMPREINTES))
+    except OSError:
+        pass  # dossier en lecture seule : on recalculera la prochaine fois
+
+
+def sha256_cache(path):
+    """SHA-256 d'un fichier, lu dans le cache si le fichier n'a pas change depuis le dernier calcul."""
+    dossier, nom = os.path.split(path)
+    st = os.stat(path)
+    e = _cache(dossier).get(nom)
+    if not REVERIFIER and e and e.get("taille") == st.st_size and e.get("mtime_ns") == st.st_mtime_ns and e.get("sha256"):
+        return e["sha256"]
+    empreinte = sha256(path)
+    _noter_cache(path, empreinte)
+    return empreinte
 
 
 def lire_env(key, defaut=""):
@@ -160,7 +204,7 @@ def telecharger(url, dest, attendu, taille):
     # Telecharge un fichier et verifie son SHA-256 (reprend si partiel).
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     if os.path.isfile(dest):
-        if os.path.getsize(dest) == taille and sha256(dest) == attendu:
+        if os.path.getsize(dest) == taille and sha256_cache(dest) == attendu:
             return True
         os.remove(dest)
     part = dest + ".part"
@@ -175,6 +219,7 @@ def telecharger(url, dest, attendu, taille):
         os.remove(part)
         return False
     os.replace(part, dest)
+    _noter_cache(dest, attendu)  # verifie a l'instant : inutile de le relire a la prochaine installation
     return True
 
 
@@ -188,7 +233,7 @@ def deja_la(dest, attendu, taille, sha_alternatif=None):
     """
     if not (os.path.isfile(dest) and os.path.getsize(dest) == taille):
         return False
-    s = sha256(dest)
+    s = sha256_cache(dest)
     return s == attendu or (sha_alternatif is not None and s == sha_alternatif)
 
 
@@ -328,7 +373,10 @@ def main():
     ap.add_argument("--all", action="store_true", help="telecharge tous les modeles (tests)")
     ap.add_argument("--dry-run", action="store_true", help="indique le modele retenu, sans telecharger ni ecrire")
     ap.add_argument("--select", action="store_true", help="choisit le modele et ecrit le .env, sans telecharger")
+    ap.add_argument("--reverifier", action="store_true", help="recalcule toutes les empreintes (ignore le cache)")
     args = ap.parse_args()
+    global REVERIFIER
+    REVERIFIER = args.reverifier
 
     data_dir = lire_env("DATA_DIR", "./data")
     if not os.path.isabs(data_dir):
