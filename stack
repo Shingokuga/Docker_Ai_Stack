@@ -1161,7 +1161,10 @@ while changed:
                 changed = True
                 break
 
-result = sorted(s for s in services if s not in marked)
+# Backends de modeles (llama.cpp, vLLM, SGLang, ComfyUI) : sans carte graphique ils ne servent a rien et echouent
+# au demarrage (aucun modele), meme s'ils ne reservent pas le GPU dans le compose.
+MODELES = {"llama-server", "llama-spark", "llama-vision", "vllm", "vllm-b12x", "vllm-inkling", "sglang", "comfyui"}
+result = sorted(s for s in services if s not in marked and s not in MODELES)
 for s in result:
     print(s)
 '
