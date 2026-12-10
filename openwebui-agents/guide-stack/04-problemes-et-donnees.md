@@ -13,6 +13,11 @@ Sous chaque réponse, le drapeau « Signaler un problème » prévient l'adminis
 - L'administrateur ne peut pas lire vos conversations : elles ne lui sont visibles que si vous les partagez ou les joignez à un signalement.
 - Évitez d'envoyer des données sensibles (numéro de sécurité sociale, IBAN, numéro de carte bancaire, données de santé). Un avertissement s'affiche si l'assistant en détecte dans votre message ou un document.
 - Vos conversations ne servent pas à entraîner un modèle.
+- Tout tourne sur les serveurs de l'entreprise (ou de son prestataire) : le modèle d'IA est installé localement, vos messages et documents ne sont pas envoyés à OpenAI, Google ou un autre fournisseur d'IA. Seules les recherches web (bouton Recherche web) partent sur internet, sous forme de mots-clés.
+- Vous parlez à une intelligence artificielle : elle peut se tromper ou inventer. Relisez avant d'utiliser une réponse, surtout les chiffres, les références juridiques et tout texte destiné à être publié.
+- L'assistant propose, vous décidez : il n'envoie aucun mail (brouillons seulement), ne pose un rendez-vous qu'après votre accord et ne supprime un fichier que sur votre demande.
+- Durée de conservation : conversations supprimées après 6 mois sans activité (sauf épinglées), images créées après 30 jours, sauvegardes gardées 28 jours au plus.
+- Pour exercer vos droits (accès, suppression de vos données) ou signaler un incident, adressez-vous au référent de votre entreprise ou à l'administrateur.
 
 ## Questions fréquentes
 - **Comment changer la langue de l'interface ?** Menu de votre profil (en bas à gauche) > Paramètres > Général > Langue.

@@ -133,7 +133,7 @@
       "id": "guide-stack",
       "kb": "guide",
       "name": "Guide d'utilisation",
-      "description": "Guide d'utilisation de l'espace de travail : boutons, modèles de demandes, agents, fichiers, images, erreurs, données personnelles.",
+      "description": "Guide d'utilisation de l'espace de travail : boutons, modèles de demandes, agents, fichiers, images, erreurs, données personnelles, branchement de la boîte mail et de l'agenda.",
       "docs_dir": "guide-stack",
       "probe": {
         "query": "Comment retrouver mes images créées ?",

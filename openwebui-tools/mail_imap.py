@@ -175,8 +175,8 @@ class Tools:
         DOSSIER_BROUILLONS: str = Field(default="", description="Dossier des brouillons (vide = detection automatique)")
         SIGNATURE: str = Field(default="", description="Signature ajoutee a la fin des brouillons")
 
-    NON_CONFIGURE = ("La boite mail n'est pas encore branchee. Dis a l'utilisateur : menu Outils (en bas de la zone de "
-                     "saisie) > Boite mail > roue dentee, puis serveur IMAP, identifiant et mot de passe d'application. "
+    NON_CONFIGURE = ("La boite mail n'est pas encore branchee. Dis a l'utilisateur : menu + > Outils (zone de "
+                     "saisie) > Boite mail > icone reglages (Vannes), puis serveur IMAP, identifiant et mot de passe d'application. "
                      "L'outil lit et prepare des brouillons ; il n'envoie jamais rien.")
 
     def __init__(self):

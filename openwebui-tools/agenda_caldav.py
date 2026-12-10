@@ -270,8 +270,8 @@ class Tools:
             raise ValueError("l'adresse de l'agenda doit commencer par https://")
         return Calendrier(url, ident, mdp, self.valves.DELAI)
 
-    NON_CONFIGURE = ("Ton agenda n'est pas encore branche. Dis a l'utilisateur : menu Outils (icone en bas de la zone de "
-                     "saisie) > Agenda > roue dentee, puis renseigner l'adresse CalDAV, l'identifiant et un mot de passe "
+    NON_CONFIGURE = ("Ton agenda n'est pas encore branche. Dis a l'utilisateur : menu + > Outils (zone de "
+                     "saisie) > Agenda > icone reglages (Vannes), puis renseigner l'adresse CalDAV, l'identifiant et un mot de passe "
                      "d'application (Nextcloud, iCloud, Fastmail, Infomaniak...). Google Agenda et Outlook ne "
                      "fonctionnent pas en CalDAV : il faut passer par une automatisation n8n.")
 
