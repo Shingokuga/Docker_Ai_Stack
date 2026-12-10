@@ -14,7 +14,8 @@ Prerequis : profil « bi » actif (COMPOSE_PROFILES=...,bi puis ./stack up) et s
 3. Verification : chaque question est executee ; code 1 si l'une echoue.
 
 Les modeles locaux ne coutent rien a l'appel : le cout estime vient de bi.tarifs (euros par million de tokens en
-entree / en sortie, et euros par heure de calcul pour les modeles locaux : electricite + amortissement du GPU).
+entree / en sortie — par defaut le prix public du meme modele chez son editeur, ce que le client paierait en API —
+ou euros par heure de calcul : electricite + amortissement du GPU).
   ./stack bi --tarif chat=0.35 --tarif bge-m3=0.05     (euros par heure de calcul)
   ./stack bi --tarif-tokens gpt-5=1.25/10              (euros par million de tokens entree/sortie)
   ./stack bi --refaire                                 (recree le tableau de bord et ses questions)
@@ -166,7 +167,8 @@ QUESTIONS = [
 ]
 TEXTE = ("**Usage, coût et échecs de l'IA** — une ligne de LiteLLM par appel, sans aucun contenu de conversation. "
          "« Client » = alias de la clé LiteLLM (une clé par instance client). Coût estimé = tarifs de `bi.tarifs` "
-         "(modèles locaux : euros par heure de calcul ; `./stack bi --tarif chat=0.35`).")
+         "(par défaut : prix public du modèle au million de tokens, ex. Qwen4-35B-A3B chez Alibaba Cloud 0,06 $ / 0,36 $ ; "
+         "`./stack bi --tarif-tokens chat=0.052/0.31`, ou euros par heure de calcul avec `--tarif`).")
 
 
 class Metabase:
