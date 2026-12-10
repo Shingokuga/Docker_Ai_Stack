@@ -1,13 +1,15 @@
 """
 title: Retenir cette réponse
 author: Stack Universelle AI
-version: 1.0.0
-description: Bouton sous chaque réponse : enregistre la réponse dans la base personnelle « Mes réponses retenues », que l'assistant peut ensuite consulter (bonnes réponses, procédures, modèles validés).
+version: 1.1.0
+description: Bouton sous chaque réponse : enregistre la réponse dans la base personnelle « Mes réponses retenues », que l'assistant peut ensuite consulter (bonnes réponses, procédures, modèles validés). Chaque note garde sa provenance (conversation, modèle, date) ; une note de même titre devient une révision, l'ancienne n'est jamais écrasée.
 """
 
 # Action globale. La base appartient a l'utilisateur (creee a la premiere utilisation, privee). Appels a l'API
 # d'Open WebUI en interne avec un jeton de 2 minutes au nom de l'utilisateur : il ne peut rien faire de plus que ce
 # qu'il fait deja depuis l'interface.
+# Provenance : chaque note porte la conversation d'origine, le modele et la date. Une note de meme titre ne remplace
+# jamais la precedente (elle reste dans la base) : la nouvelle est marquee « revision N », la plus recente fait foi.
 
 import asyncio
 import re
@@ -72,9 +74,12 @@ class Action:
                 return
             titre = ((rep.get("value") if isinstance(rep, dict) else rep) or "").strip()[:100]
         titre = titre or (precedent[:60] or "Réponse retenue")
-        nom_fichier = re.sub(r"[^\w\- ]+", "", titre).strip().replace(" ", "-")[:60] or "reponse"
-        nom_fichier += "-" + time.strftime("%Y%m%d-%H%M") + ".md"
-        contenu = "# " + titre + "\n\n" + ("Question : " + precedent + "\n\n" if precedent else "") + texte + "\n"
+        prefixe = re.sub(r"[^\w\- ]+", "", titre).strip().replace(" ", "-")[:60] or "reponse"
+        nom_fichier = prefixe + "-" + time.strftime("%Y%m%d-%H%M%S") + ".md"
+        chat_id = str(body.get("chat_id") or "")
+        source = "- Source : %s · modèle : %s · retenue le %s" % (
+            ("conversation /c/" + chat_id) if chat_id and not chat_id.startswith("local") else "conversation",
+            body.get("model") or "?", time.strftime("%d/%m/%Y à %H:%M"))
 
         try:
             from open_webui.models.auths import Auths
@@ -103,6 +108,18 @@ class Action:
                         "access_grants": []})
                     r.raise_for_status()
                     kid = r.json()["id"]
+                # Revision : notes deja retenues sous le meme titre (jamais modifiees ni supprimees)
+                anciennes = 0
+                r = await c.get(base + "/api/v1/knowledge/" + kid + "/files")
+                if r.status_code == 200:
+                    fl = r.json()
+                    fl = fl.get("items", []) if isinstance(fl, dict) else fl
+                    noms = [(f.get("filename") or (f.get("meta") or {}).get("name") or "") for f in fl or []]
+                    anciennes = sum(1 for n in noms if re.fullmatch(re.escape(prefixe) + r"-\d{8}-\d{4,6}\.md", n))
+                revision = ("\n- Révision %d de cette note : les versions précédentes restent dans la base ; en cas de "
+                            "différence, la plus récente fait foi." % (anciennes + 1)) if anciennes else ""
+                contenu = ("# " + titre + "\n\n" + source + revision + "\n\n"
+                           + ("Question : " + precedent + "\n\n" if precedent else "") + texte + "\n")
                 r = await c.post(base + "/api/v1/files/", files={"file": (nom_fichier, contenu.encode("utf-8"), "text/markdown")})
                 r.raise_for_status()
                 fid = r.json()["id"]

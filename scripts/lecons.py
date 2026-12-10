@@ -6,7 +6,15 @@
     ./stack lecons --simuler          affiche seulement les echecs reperes (aucun appel au LLM, rien n'est ecrit)
     ./stack lecons valider            relit les propositions une par une (o = garder, n = refuser, p = plus tard)
                                       puis met la base de connaissances « Leçons pour LLM » a jour
+    ./stack lecons liste              lecons validees : reference, outil, revision, provenance
+    ./stack lecons retirer <ref> [--raison "..."]   retire une lecon (archivee, jamais effacee)
     ./stack lecons --cron             pose le cron de nuit (03 h 50, apres la sauvegarde)
+
+Provenance et revisions : chaque lecon validee porte sa provenance (date ou l'echec a ete repere, nombre
+d'occurrences, date de validation, reference, numero de revision). Une nouvelle lecon sur un outil qui en a deja
+n'ecrase rien en silence : les lecons existantes sont montrees, l'administrateur choisit d'AJOUTER ou de REMPLACER ;
+une lecon remplacee ou retiree part dans valides/lecons-retirees.md avec la raison, et chaque decision est notee
+dans valides/historique.jsonl.
 
 Source : UNIQUEMENT les conversations (table chat_message d'Open WebUI) : les appels d'outils et leurs resultats, jamais
 le texte que les utilisateurs et le modele s'echangent. Un « echec » = un outil qui renvoie une erreur OU un refus
@@ -33,6 +41,11 @@ DOSSIER = os.environ.get("USTACK_LECONS_DIR") or os.path.join(ROOT, "data", "lec
 PROPOSITIONS = os.path.join(DOSSIER, "propositions")
 VALIDES = os.path.join(DOSSIER, "valides")
 FICHIER_VALIDE = os.path.join(VALIDES, "lecons-llm.md")
+ARCHIVE = os.path.join(VALIDES, "lecons-retirees.md")
+HISTORIQUE = os.path.join(VALIDES, "historique.jsonl")
+ENTETE = ("# Leçons pour LLM\n\nErreurs d'appels d'outils déjà rencontrées et comment les corriger. "
+          "Chaque leçon a été relue et validée par l'administrateur ; sa provenance indique quand l'erreur a été "
+          "repérée et validée. En cas de doute entre deux leçons, la révision la plus récente fait foi.\n\n")
 VUS = os.path.join(DOSSIER, "vus.json")
 NOM_BASE = os.environ.get("USTACK_LECONS_BASE") or "Leçons pour LLM"
 MAX_FICHES = 25
@@ -324,7 +337,7 @@ def en_attente():
             for bloc in re.split(r"(?=<!-- sig:)", f.read()):
                 m = re.match(r"<!-- sig:(\w+) ", bloc)
                 if m and vus.get(m.group(1)) == "attente":
-                    fiches.append((m.group(1), bloc.strip()))
+                    fiches.append((m.group(1), bloc.strip(), nom[:-3]))
     return fiches
 
 
@@ -349,6 +362,87 @@ def synchroniser_base():
     return cwa.sync_kb(api, kid, NOM_BASE, {"lecons-llm.md": (data, hashlib.sha256(data).hexdigest())})
 
 
+def lire_valides():
+    """(entete, [lecons]) ; lecon = {ref, titre, outil, revision, texte}. Les lecons anterieures au suivi n'ont pas de
+    reference ecrite : la leur est l'empreinte de leur titre (stable)."""
+    if not os.path.exists(FICHIER_VALIDE):
+        return ENTETE, []
+    with open(FICHIER_VALIDE, encoding="utf-8") as f:
+        txt = f.read()
+    i = txt.find("\n## ")
+    entete, corps = (txt[:i + 1], txt[i + 1:]) if i >= 0 else (txt, "")
+    lecons = []
+    for b in re.split(r"(?m)^(?=## )", corps):
+        if not b.strip().startswith("## "):
+            continue
+        titre = b.splitlines()[0][3:].strip()
+        ref = re.search(r"réf\. (\w{6,16})", b)
+        rev = re.search(r"révision (\d+)", b)
+        outil = re.search(r"\*\*Outil\*\* : `([^`]+)`", b)
+        lecons.append({"ref": ref.group(1) if ref else hashlib.sha256(titre.encode()).hexdigest()[:12], "titre": titre,
+                       "outil": outil.group(1) if outil else "", "revision": int(rev.group(1)) if rev else 1,
+                       "provenance": bool(ref), "texte": b.rstrip() + "\n"})
+    return entete or ENTETE, lecons
+
+
+def ecrire_valides(entete, lecons):
+    os.makedirs(VALIDES, exist_ok=True)
+    tmp = FICHIER_VALIDE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(entete.rstrip() + "\n\n" + "\n".join(l["texte"] for l in lecons))
+    os.replace(tmp, FICHIER_VALIDE)
+
+
+def noter(action, **champs):
+    os.makedirs(VALIDES, exist_ok=True)
+    with open(HISTORIQUE, "a", encoding="utf-8") as f:
+        f.write(json.dumps(dict({"date": time.strftime("%Y-%m-%dT%H:%M:%S"), "action": action}, **champs), ensure_ascii=False) + "\n")
+
+
+def archiver(lecon, raison):
+    os.makedirs(VALIDES, exist_ok=True)
+    neuf = not os.path.exists(ARCHIVE)
+    with open(ARCHIVE, "a", encoding="utf-8") as f:
+        if neuf:
+            f.write("# Leçons retirées ou remplacées\n\nConservées pour l'historique ; elles ne sont plus données au modèle.\n\n")
+        f.write("<!-- retiree le %s : %s -->\n%s\n" % (time.strftime("%Y-%m-%d"), raison, lecon["texte"]))
+
+
+def provenance(sig, meta, date_prop, revision, remplace=None):
+    n = re.search(r"n=(\d+)", meta)
+    r = re.search(r"resolu=(\d+)", meta)
+    d = "%s/%s/%s" % (date_prop[8:10], date_prop[5:7], date_prop[:4]) if re.match(r"\d{4}-\d\d-\d\d", date_prop) else date_prop
+    return ("- **Provenance** : erreur repérée le %s dans les conversations (%s occurrence(s), %s corrigée(s) dans la "
+            "foulée) · validée le %s · réf. %s · révision %d%s"
+            % (d, n.group(1) if n else "?", r.group(1) if r else "?", time.strftime("%d/%m/%Y"), sig, revision,
+               (" (remplace réf. %s)" % remplace) if remplace else ""))
+
+
+def decider(lecon_outil, existantes):
+    """Choix de l'administrateur : ('o'|'n'|'p'|'q'|'r', lecon remplacee ou None)."""
+    if existantes:
+        print("Leçon(s) déjà validée(s) pour l'outil « %s » :" % lecon_outil)
+        for i, l in enumerate(existantes, 1):
+            print("  %d. %s  (réf. %s, révision %d)" % (i, l["titre"], l["ref"], l["revision"]))
+        invite = "Garder cette leçon ? [o]ui en plus / [r]emplacer une leçon existante / [n]on / [p]lus tard / [q]uitter : "
+        choix = ("o", "r", "n", "p", "q")
+    else:
+        invite = "Garder cette leçon ? [o]ui / [n]on / [p]lus tard / [q]uitter : "
+        choix = ("o", "n", "p", "q")
+    while True:
+        r = input(invite).strip().lower()[:1]
+        if r in choix:
+            break
+    if r != "r":
+        return r, None
+    if len(existantes) == 1:
+        return "r", existantes[0]
+    while True:
+        k = input("Numéro de la leçon remplacée (1-%d) : " % len(existantes)).strip()
+        if k.isdigit() and 1 <= int(k) <= len(existantes):
+            return "r", existantes[int(k) - 1]
+
+
 def valider(_a):
     if not sys.stdin.isatty():
         print("❌ validation interactive : lancez ./stack lecons valider dans un terminal.", file=sys.stderr)
@@ -358,31 +452,68 @@ def valider(_a):
         print("Aucune leçon en attente.")
         return 0
     vus, gardees = charger_vus(), 0
-    os.makedirs(VALIDES, exist_ok=True)
-    for i, (sig, bloc) in enumerate(fiches, 1):
-        corps = re.sub(r"^<!--.*?-->\n", "", bloc, flags=re.S)
+    for i, (sig, bloc, date_prop) in enumerate(fiches, 1):
+        meta = (re.match(r"^<!--(.*?)-->", bloc, flags=re.S) or re.match("", "")).group(0)
+        corps = re.sub(r"^<!--.*?-->\n", "", bloc, flags=re.S).rstrip()
+        outil = (re.search(r"\*\*Outil\*\* : `([^`]+)`", corps) or re.search(r"outil=(\S+)", meta) or re.match("", "")).group(0)
+        outil = re.sub(r"^.*?`|`$|^outil=", "", outil)
+        entete, lecons = lire_valides()
+        existantes = [l for l in lecons if outil and l["outil"] == outil]
         print("\n──── %d/%d ────\n%s\n" % (i, len(fiches), corps))
-        while True:
-            r = input("Garder cette leçon ? [o]ui / [n]on / [p]lus tard / [q]uitter : ").strip().lower()[:1]
-            if r in ("o", "n", "p", "q"):
-                break
+        r, ancienne = decider(outil, existantes)
         if r == "q":
             break
         if r == "p":
             continue
-        vus[sig] = "valide" if r == "o" else "refuse"
-        if r == "o":
-            neuf = not os.path.exists(FICHIER_VALIDE)
-            with open(FICHIER_VALIDE, "a", encoding="utf-8") as f:
-                if neuf:
-                    f.write("# Leçons pour LLM\n\nErreurs d'appels d'outils déjà rencontrées et comment les corriger. "
-                            "Chaque leçon a été relue et validée par l'administrateur.\n\n")
-                f.write(corps + "\n\n")
+        if r == "n":
+            vus[sig] = "refuse"
+            noter("refusee", ref=sig, outil=outil)
+        else:
+            revision = ancienne["revision"] + 1 if ancienne else 1
+            texte = corps + "\n" + provenance(sig, meta, date_prop, revision, ancienne["ref"] if ancienne else None) + "\n"
+            nouvelle = {"ref": sig, "titre": corps.splitlines()[0][3:].strip(), "outil": outil, "revision": revision, "texte": texte}
+            if ancienne:
+                archiver(ancienne, "remplacee par la reference %s" % sig)
+                lecons = [nouvelle if l["ref"] == ancienne["ref"] else l for l in lecons]
+                noter("remplacee", ref=sig, outil=outil, remplace=ancienne["ref"], revision=revision)
+            else:
+                lecons.append(nouvelle)
+                noter("validee", ref=sig, outil=outil, revision=revision)
+            ecrire_valides(entete, lecons)
+            vus[sig] = "valide"
             gardees += 1
         sauver_vus(vus)
     if gardees:
         print("\nMise à jour de la base « %s »…" % NOM_BASE)
         print("✅ base à jour" if synchroniser_base() else "⚠️ base non mise à jour : relancer ./stack lecons valider ou ./stack agents")
+    return 0
+
+
+def liste(_a):
+    _, lecons = lire_valides()
+    if not lecons:
+        print("Aucune leçon validée.")
+        return 0
+    for l in lecons:
+        print("%-12s  %-26s r%d  %s%s" % (l["ref"], l["outil"][:26], l["revision"], l["titre"][:80],
+                                          "" if l["provenance"] else "  (antérieure au suivi)"))
+    print("\n%d leçon(s) ; retirer : ./stack lecons retirer <réf> --raison \"...\"" % len(lecons))
+    return 0
+
+
+def retirer(a):
+    entete, lecons = lire_valides()
+    cible = [l for l in lecons if l["ref"] == a.ref]
+    if not cible:
+        print("❌ aucune leçon de référence %s (voir ./stack lecons liste)" % a.ref, file=sys.stderr)
+        return 1
+    raison = a.raison or "retiree par l'administrateur"
+    archiver(cible[0], raison)
+    ecrire_valides(entete, [l for l in lecons if l["ref"] != a.ref])
+    noter("retiree", ref=a.ref, outil=cible[0]["outil"], raison=raison)
+    print("✅ leçon %s retirée (archivée dans %s)" % (a.ref, os.path.relpath(ARCHIVE, ROOT)))
+    if not a.sans_synchro:
+        print("✅ base à jour" if synchroniser_base() else "⚠️ base non mise à jour : relancer ./stack agents")
     return 0
 
 
@@ -397,13 +528,22 @@ def cron(_a):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("commande", nargs="?", choices=["valider"])
+    ap.add_argument("commande", nargs="?", choices=["valider", "liste", "retirer"])
+    ap.add_argument("ref", nargs="?", help="reference de la lecon (retirer)")
+    ap.add_argument("--raison", default="")
+    ap.add_argument("--sans-synchro", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--jours", type=int, default=1)
     ap.add_argument("--simuler", action="store_true")
     ap.add_argument("--cron", action="store_true")
     a = ap.parse_args()
     if a.cron:
         return cron(a)
+    if a.commande == "retirer":
+        if not a.ref:
+            ap.error("retirer : donner la reference (./stack lecons liste)")
+        return retirer(a)
+    if a.commande == "liste":
+        return liste(a)
     return valider(a) if a.commande == "valider" else analyser(a)
 
 
