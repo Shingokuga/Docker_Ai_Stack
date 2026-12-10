@@ -1774,6 +1774,11 @@ case "${1:-}" in
         # outil Agenda (CalDAV) contre un serveur Radicale jetable : creation, relecture, creneaux, recurrence
         exec python3 scripts/test-agenda.py "${@:2}"
         ;;
+    dossier-conformite)
+        # registre de conformite (AI Act, RGPD) d'une instance : modeles et ou ils tournent, agents (empreinte des
+        # prompts), outils, garde-fous, volumes, journaux, evaluations ; data/conformite/<instance>-<date>.md/.docx
+        exec python3 scripts/dossier-conformite.py "${@:2}"
+        ;;
     bi)
         # tableaux de bord Metabase (profil bi) : usage, cout estime et echecs de l'IA par client (cle LiteLLM) et par
         # modele, sans contenu de conversation ; --tarif modele=euros_par_heure ; --refaire
