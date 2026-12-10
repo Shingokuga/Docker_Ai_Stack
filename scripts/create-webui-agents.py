@@ -169,6 +169,22 @@ def documents_base(kb, skills_dir, index):
 
 
 # ------------------------------------------------------------------ bases de connaissances
+def echantillon(docs, nom):
+    """KB_ECHANTILLON=<pourcentage> (.env, VM de test : install.sh --bases-echantillon) : n'indexer qu'une part fixe
+    des documents de chaque base (au moins 1, toujours les memes : ordre alphabetique). Sans GPU, l'indexation
+    complete prend pres d'une heure. Jamais chez un client : ses agents perdraient l'essentiel de leurs sources."""
+    try:
+        pct = float(read_env().get("KB_ECHANTILLON") or 0)
+    except ValueError:
+        pct = 0
+    if not docs or pct <= 0 or pct >= 100:
+        return docs
+    garder = sorted(docs)[:max(1, int(round(len(docs) * pct / 100.0)))]
+    info("« " + nom + " » : echantillon de test " + str(len(garder)) + "/" + str(len(docs)) + " documents (KB_ECHANTILLON="
+         + str(int(pct) if pct == int(pct) else pct) + " %)")
+    return {f: docs[f] for f in garder}
+
+
 def find_kb(api, name):
     for chemin in ("/api/v1/knowledge/search?query=" + urllib.parse.quote(name), "/api/v1/knowledge/"):
         code, rep = api.call("GET", chemin)
@@ -634,7 +650,7 @@ def main():
                     kb_ids[kid] = existant
                 continue
             kb = kb_defs[kid]
-            docs = documents_base(kb, skills_dir, index)
+            docs = echantillon(documents_base(kb, skills_dir, index), kb["name"])
             if args.no_knowledge:
                 existant = find_kb(api, kb["name"])
                 if existant:

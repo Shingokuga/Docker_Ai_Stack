@@ -8,6 +8,8 @@
 #   --config-only  S'arrête après la validation de la configuration (ne télécharge, ne crée et ne lance rien d'autre)
 #   --no-gpu       MODE TEST (VM sans carte graphique, jamais pour un client) : ne démarre que les services sans GPU,
 #                  et AUCUN backend de modèle (ni llama-server, ni vLLM, ni SGLang, ni ComfyUI)
+#   --bases-echantillon[=N]  MODE TEST : n'indexe que N % (defaut 5) des documents de chaque base de connaissances
+#                  (KB_ECHANTILLON dans .env, garde aussi par ./stack upgrade). Avec --no-gpu : installation bien plus rapide.
 #   --skip-agents  N'indexe pas les connaissances (installation rapide ; à faire plus tard : ./stack agents)
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
@@ -17,6 +19,7 @@ err() { echo "❌ $*" >&2; }
 YES_MODE=0
 CONFIG_ONLY=0
 NO_GPU=0
+KB_ECHANTILLON=""
 SKIP_AGENTS=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE:-$0}")" && pwd)"
 ORIG_ARGS=("$@")
@@ -40,6 +43,8 @@ parse_args() {
             --yes) YES_MODE=1 ;;
             --config-only) CONFIG_ONLY=1 ;;
             --no-gpu) NO_GPU=1 ;;
+            --bases-echantillon) KB_ECHANTILLON=5 ;;
+            --bases-echantillon=*) KB_ECHANTILLON="${arg#*=}" ;;
         --skip-agents) SKIP_AGENTS=1 ;;
         esac
     done
@@ -559,6 +564,7 @@ create_env() {
     set_env LANGFUSE_INIT_USER_EMAIL "$ADMIN_EMAIL"
     set_env GPU_TIER "$GPU_TIER"
     set_env NO_GPU "$NO_GPU"
+    [ -n "${KB_ECHANTILLON:-}" ] && set_env KB_ECHANTILLON "$KB_ECHANTILLON"
     set_env LLM_BACKEND "$LLM_BACKEND"
     if [ "$LLM_BACKEND" = "vllm" ]; then
         set_env LLM_API_BASE "http://vllm:8000/v1"
