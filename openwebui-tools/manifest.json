@@ -75,12 +75,15 @@
       "id": "garde_corps",
       "file": "garde_corps.py",
       "name": "Garde-corps",
-      "description": "Filtre global : masque toujours les secrets et les clés reconnaissables dans les réponses ; note (mode observer) ou retire (mode proteger) les images markdown vers un site extérieur ; note les tentatives d'injection. Journal sans contenu.",
+      "description": "Filtre global : masque toujours les secrets et les clés reconnaissables dans les réponses ; retire (mode proteger, par defaut) ou note seulement (mode observer) les images markdown vers un site extérieur ; note les tentatives d'injection. Journal sans contenu.",
       "requires": [
         "open-webui"
       ],
       "type": "filter",
-      "valves": {},
+      "valves": {
+        "MODE": "proteger",
+        "DOMAINES_AUTORISES": ""
+      },
       "smoke": null
     },
     {

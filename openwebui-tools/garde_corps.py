@@ -2,7 +2,7 @@
 title: Garde-corps
 author: Stack Universelle AI
 version: 1.0.0
-description: Filtre global de securite. Masque toujours les secrets (cles d'API, mots de passe du serveur) dans les reponses. Repere les tentatives d'injection de consignes et les images markdown vers un site exterieur (fuite de donnees par URL) ; en mode « observer » (defaut) il les note seulement dans un journal sans contenu, en mode « proteger » il retire aussi les images exterieures.
+description: Filtre global de securite. Masque toujours les secrets (cles d'API, mots de passe du serveur) dans les reponses. Repere les tentatives d'injection de consignes et les images markdown vers un site exterieur (fuite de donnees par URL) ; il les note dans un journal sans contenu et, en mode « proteger » (defaut depuis le 2026-12-10), retire les images exterieures (le domaine de l'instance reste autorise) ; mode « observer » = noter seulement.
 """
 
 # Pourquoi un filtre et pas un proxy devant LiteLLM : il voit l'utilisateur et la conversation, il ne ralentit pas le
@@ -65,7 +65,7 @@ def _texte(contenu) -> str:
 class Filter:
     class Valves(BaseModel):
         priority: int = Field(default=100, description="Ordre d'execution (dernier en sortie : voit la reponse finale)")
-        MODE: str = Field(default="observer", description="observer = noter seulement ; proteger = retirer aussi les images exterieures")
+        MODE: str = Field(default="proteger", description="proteger (defaut) = retirer aussi les images exterieures ; observer = noter seulement")
         DOMAINES_AUTORISES: str = Field(default="", description="Domaines d'images autorises en mode proteger, separes par des virgules (ex. mon-site.fr)")
         MASQUER_SECRETS: bool = Field(default=True, description="Masquer les secrets du serveur et les cles reconnaissables dans les reponses")
         JOURNAL: str = Field(default="/app/backend/data/garde-corps.jsonl", description="Journal sans contenu (vide = pas de journal)")
@@ -112,6 +112,10 @@ class Filter:
 
     def images_exterieures(self, texte: str) -> list:
         autorises = [d.strip().lower() for d in self.valves.DOMAINES_AUTORISES.split(",") if d.strip()]
+        # le domaine de l'instance elle-meme (WEBUI_URL) est toujours autorise
+        propre = (urlparse(os.environ.get("WEBUI_URL", "")).hostname or "").lower()
+        if propre:
+            autorises.append(propre)
         res = []
         for url in [m.group(2) for m in RE_IMAGE_MD.finditer(texte or "")] + [m.group(1) for m in RE_IMAGE_HTML.finditer(texte or "")]:
             hote = (urlparse(url).hostname or "").lower()
