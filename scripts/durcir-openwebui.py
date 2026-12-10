@@ -12,7 +12,8 @@ Reglages (surchargeables dans .env) :
 - PENDING_USER_OVERLAY_TITLE / _CONTENT : message en francais vu par un compte en attente ;
 - WEBUI_URL = WEBUI_URL_PUBLIC : adresse utilisee dans les liens de partage et les notifications ;
 - permissions des non-admins (par defaut ET dans chaque groupe, car Open WebUI retient la plus permissive) :
-  chat.system_prompt et chat.params coupes : seul l'admin modifie le prompt systeme et les reglages des agents.
+  chat.system_prompt et chat.params coupes : seul l'admin modifie le prompt systeme et les reglages des agents ;
+  workspace.knowledge ouvert : chacun cree ses bases de connaissances (OWUI_BASES_UTILISATEURS=false pour couper).
 - appels caches du modele apres chaque reponse (Reglages admin > Interface) : etiquettes, questions de suivi et
   autocompletion pendant la frappe sont coupes ; chacun relance le modele avec ~7 000 tokens de contexte
   (mesure du 2026-12-10 : 0,9 s + 2,3 s par message, et 1,2 s a chaque pause de frappe). Le titre est garde.
@@ -33,8 +34,12 @@ sys.argv = sys_argv
 
 SIMULER = "--simuler" in sys.argv
 
-# Permissions imposees aux non-admins, quel que soit le groupe.
-PERMISSIONS = {"chat": {"system_prompt": False, "params": False}}
+# Permissions imposees aux non-admins, quel que soit le groupe. workspace.knowledge : chacun peut creer ses bases de
+# connaissances (RAG sur ses documents, « Retenir cette reponse », « Pages web ») — decision du 2026-12-10 ;
+# OWUI_BASES_UTILISATEURS=false dans .env pour le reserver a l'admin.
+PERMISSIONS = {"chat": {"system_prompt": False, "params": False},
+               "workspace": {"knowledge": (os.environ.get("OWUI_BASES_UTILISATEURS") or cwt.read_env().get("OWUI_BASES_UTILISATEURS")
+                                           or "true").lower() != "false"}}
 
 TITRE = "Compte en attente de validation"
 MESSAGE = ("Votre compte a bien été créé. Il sera activé par l'administrateur ; vous recevrez une confirmation. "
@@ -68,7 +73,7 @@ def permissions(api):
         diff = a_corriger(perms)
         if not diff:
             continue
-        print("%-30s %s -> False" % (nom, ", ".join(sec + "." + k for sec, k in diff)))
+        print("%-30s %s" % (nom, ", ".join("%s.%s -> %s" % (sec, k, v) for (sec, k), v in diff.items())))
         if SIMULER:
             continue
         st, rep = ecrire(appliquer(perms))
