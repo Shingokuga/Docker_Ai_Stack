@@ -18,6 +18,7 @@ Reglages (surchargeables dans .env) :
   autocompletion pendant la frappe sont coupes ; chacun relance le modele avec ~7 000 tokens de contexte
   (mesure du 2026-12-10 : 0,9 s + 2,3 s par message, et 1,2 s a chaque pause de frappe). Le titre est garde.
   Pour les remettre : OWUI_ETIQUETTES=true, OWUI_SUIVIS=true, OWUI_AUTOCOMPLETION=true dans .env.
+- indexation par lots : RAG_EMBEDDING_BATCH_SIZE=32 passages par requete, RAG_EMBEDDING_CONCURRENT_REQUESTS=4.
 Le CORS (CORS_ALLOW_ORIGIN) et le journal d'audit (AUDIT_LOG_LEVEL) sont des variables d'environnement : docker-compose.yml.
 """
 import importlib.util
@@ -114,6 +115,32 @@ def taches(api, env):
     return 0
 
 
+def embeddings(api, env):
+    """Indexation : par defaut Open WebUI envoie UN passage par requete et sans limite de requetes simultanees ;
+    une grosse indexation inonde LiteLLM (2026-12-06 : 10 800 requetes en une heure, 4 400 refusees). On envoie
+    des lots (RAG_EMBEDDING_BATCH_SIZE, 32) et au plus RAG_EMBEDDING_CONCURRENT_REQUESTS requetes a la fois (4 =
+    emplacements du serveur bge-embed)."""
+    voulu = {"RAG_EMBEDDING_BATCH_SIZE": int(env.get("RAG_EMBEDDING_BATCH_SIZE", "32")),
+             "RAG_EMBEDDING_CONCURRENT_REQUESTS": int(env.get("RAG_EMBEDDING_CONCURRENT_REQUESTS", "4"))}
+    st, conf = api.call("GET", "/api/v1/retrieval/embedding")
+    if st != 200 or not isinstance(conf, dict):
+        print("Lecture des reglages d'indexation impossible : %s" % st, file=sys.stderr)
+        return 1
+    diff = {k: v for k, v in voulu.items() if conf.get(k) != v}
+    for k, v in diff.items():
+        print("%-30s %r -> %r" % (k, conf.get(k), v))
+    if not diff or SIMULER:
+        return 0
+    conf.update(diff)
+    st, rep = api.call("POST", "/api/v1/retrieval/embedding/update", conf)
+    st2, relu = api.call("GET", "/api/v1/retrieval/embedding")
+    restes = [k for k, v in voulu.items() if (relu or {}).get(k) != v]
+    if st != 200 or restes:
+        print("ECHEC reglages d'indexation : %s %s" % (st, str(rep)[:200]), file=sys.stderr)
+        return 1
+    return 0
+
+
 def main():
     env = cwt.read_env()
     voulu = {
@@ -138,7 +165,7 @@ def main():
         print("Lecture de la configuration impossible : %s %s" % (st, conf), file=sys.stderr)
         return 1
 
-    erreurs = permissions(api) | taches(api, env)
+    erreurs = permissions(api) | taches(api, env) | embeddings(api, env)
     changes = {k: v for k, v in voulu.items() if conf.get(k) != v}
     for k, v in changes.items():
         print("%-30s %r -> %r" % (k, conf.get(k), v))
