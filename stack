@@ -1392,6 +1392,19 @@ stop_inactive_backend() {
         printf '%s\n' "$sortie" | /usr/bin/grep -v '^INSTANTANE=' | sed 's/^/    /'
     fi
 
+    # dossiers de donnees des services d'une version plus recente que l'installation (ex. stt, tts) : install.sh les
+    # prepare pour l'utilisateur 1000, pas Docker (il les creerait en root -> « PermissionError » au demarrage)
+    local data_abs img_pg d
+    data_abs=$(cd "$(env_file_value .env DATA_DIR || echo ./data)" 2>/dev/null && pwd) || data_abs=""
+    img_pg=$(env_file_value versions.env IMG_POSTGRES || echo "")
+    if [ -n "$data_abs" ] && [ -n "$img_pg" ]; then
+        for d in stt tts; do
+            [ "$(stat -c %u "$data_abs/$d" 2>/dev/null || echo absent)" = "1000" ] && continue
+            docker run --rm --user 0 --entrypoint sh -v "$data_abs:/data" "$img_pg" \
+                -c "mkdir -p /data/$d && chown 1000:1000 /data/$d" >/dev/null 2>&1 || true
+        done
+    fi
+
     echo "4/6 — recreation des conteneurs"
     recrees=1
     "${dc[@]}" up -d --remove-orphans "${existing[@]}" || { upgrade_rollback; return 1; }
