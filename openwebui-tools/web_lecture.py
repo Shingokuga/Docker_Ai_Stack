@@ -197,6 +197,32 @@ def pdf_vers_texte(octets: bytes, max_pages: int = 60) -> tuple:
     return titre, "\n\n".join(pages)
 
 
+
+async def recherche_exa(cle: str, requete: str, n: int = 8, periode: str = "", timeout: float = 25.0) -> list:
+    """Repli quand SearXNG ne renvoie rien (moteurs bloques) : API Exa (mode « lite », ~0,004 $ la recherche).
+    La requete part chez Exa (service americain) : seulement si une cle EXA_API_KEY est renseignee."""
+    if not cle:
+        return []
+    corps = {"query": requete, "type": "lite", "numResults": max(1, min(int(n), 20)), "contents": {"highlights": True}}
+    jours = {"day": 1, "week": 7, "month": 31, "year": 366}.get(periode or "")
+    if jours:
+        from datetime import datetime, timedelta, timezone
+        corps["startPublishedDate"] = (datetime.now(timezone.utc) - timedelta(days=jours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.post("https://api.exa.ai/search", json=corps, headers={"x-api-key": cle})
+            r.raise_for_status()
+            sortie = []
+            for x in r.json().get("results") or []:
+                if not (x.get("url") or "").startswith("http"):
+                    continue
+                extrait = " ".join(x.get("highlights") or []) or (x.get("text") or "")
+                sortie.append({"title": x.get("title") or "", "url": x["url"], "content": extrait.strip()[:300],
+                               "publishedDate": x.get("publishedDate") or "", "engine": "exa (repli)"})
+            return sortie
+    except (httpx.HTTPError, ValueError):
+        return []
+
 class Tools:
     class Valves(BaseModel):
         MOTEUR: str = Field(default="auto", description="auto = lecteur integre, Crawl4AI si la page est vide (JavaScript) ; integre ; crawl4ai")
@@ -211,6 +237,7 @@ class Tools:
                                 description="Navigateur annonce aux sites")
         # Recherche approfondie
         SEARXNG_URL: str = Field(default="http://searxng:8080", description="SearXNG interne")
+        EXA_CLE: str = Field(default="", description="Cle API Exa : repli quand SearXNG ne renvoie rien. Vide = pas de repli")
         LLM_URL: str = Field(default="http://litellm:4000/v1", description="Passerelle OpenAI-compatible (LiteLLM)")
         LLM_CLE: str = Field(default="", description="Cle LiteLLM de l'instance")
         LLM_MODELE: str = Field(default="chat", description="Modele qui planifie, lit et redige")
@@ -466,9 +493,11 @@ class Tools:
                 pages = [x for x in (r.json().get("results") or [])
                          if x.get("category") in ("general", "web", "news", "science", "it", None)
                          and (x.get("url") or "").startswith("http")]
-                return [{"titre": x.get("title") or "", "url": x["url"], "extrait": (x.get("content") or "")[:300]} for x in pages[:n]]
         except (httpx.HTTPError, ValueError):
-            return []
+            pages = []
+        if not pages:
+            pages = await recherche_exa(self.valves.EXA_CLE, requete, n)
+        return [{"titre": x.get("title") or "", "url": x["url"], "extrait": (x.get("content") or "")[:300]} for x in pages[:n]]
 
     async def _requetes(self, question: str, notes: str = "", deja: list = ()) -> list:
         if notes:

@@ -508,7 +508,7 @@ engines:
   - name: bing
     engine: bing
     shortcut: bi
-    disabled: true
+    # active le 2026-12-10 : google, brave, duckduckgo et startpage bloques depuis l'IP du serveur
 
   - name: bing images
     engine: bing_images
@@ -1954,6 +1954,8 @@ engines:
     shortcut: sp
     startpage_categ: web
     categories: [general, web]
+    # coupe le 2026-12-10 : « parsing error » systematique (le site a change de format)
+    disabled: true
 
   - name: startpage news
     engine: startpage
@@ -2106,7 +2108,7 @@ engines:
   - name: yahoo
     engine: yahoo
     shortcut: yh
-    disabled: true
+    # active le 2026-12-10 : google, brave, duckduckgo et startpage bloques depuis l'IP du serveur
 
   - name: yahoo news
     engine: yahoo_news

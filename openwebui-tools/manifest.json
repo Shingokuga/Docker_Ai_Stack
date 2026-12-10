@@ -463,7 +463,8 @@
         "searxng"
       ],
       "valves": {
-        "BASE_URL": "http://searxng:8080"
+        "BASE_URL": "http://searxng:8080",
+        "EXA_CLE": "env:EXA_API_KEY"
       },
       "smoke": {
         "method": "rechercher_web",
@@ -487,7 +488,8 @@
         "SEARXNG_URL": "http://searxng:8080",
         "LLM_URL": "http://litellm:4000/v1",
         "LLM_CLE": "env:LITELLM_CLE_OI",
-        "LLM_MODELE": "chat"
+        "LLM_MODELE": "chat",
+        "EXA_CLE": "env:EXA_API_KEY"
       },
       "smoke": null
     },

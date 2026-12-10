@@ -14,12 +14,38 @@ from pydantic import BaseModel, Field
 CATEGORIES = ("general", "web", "news", "images", "videos", "science", "it", "files", "music", "social media", "map")
 PERIODES = ("", "day", "week", "month", "year")
 
+async def recherche_exa(cle: str, requete: str, n: int = 8, periode: str = "", timeout: float = 25.0) -> list:
+    """Repli quand SearXNG ne renvoie rien (moteurs bloques) : API Exa (mode « lite », ~0,004 $ la recherche).
+    La requete part chez Exa (service americain) : seulement si une cle EXA_API_KEY est renseignee."""
+    if not cle:
+        return []
+    corps = {"query": requete, "type": "lite", "numResults": max(1, min(int(n), 20)), "contents": {"highlights": True}}
+    jours = {"day": 1, "week": 7, "month": 31, "year": 366}.get(periode or "")
+    if jours:
+        from datetime import datetime, timedelta, timezone
+        corps["startPublishedDate"] = (datetime.now(timezone.utc) - timedelta(days=jours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.post("https://api.exa.ai/search", json=corps, headers={"x-api-key": cle})
+            r.raise_for_status()
+            sortie = []
+            for x in r.json().get("results") or []:
+                if not (x.get("url") or "").startswith("http"):
+                    continue
+                extrait = " ".join(x.get("highlights") or []) or (x.get("text") or "")
+                sortie.append({"title": x.get("title") or "", "url": x["url"], "content": extrait.strip()[:300],
+                               "publishedDate": x.get("publishedDate") or "", "engine": "exa (repli)"})
+            return sortie
+    except (httpx.HTTPError, ValueError):
+        return []
+
 
 class Tools:
     class Valves(BaseModel):
         BASE_URL: str = Field(default="http://searxng:8080", description="URL interne de SearXNG")
         TIMEOUT: float = Field(default=25.0, description="Delai maximal d'une recherche (secondes)")
         MAX_RESULTATS: int = Field(default=10, description="Nombre maximal de resultats renvoyes au modele")
+        EXA_CLE: str = Field(default="", description="Cle API Exa : repli quand SearXNG ne renvoie rien (pages web seulement). Vide = pas de repli")
 
     class UserValves(BaseModel):
         LANGUE: str = Field(default="fr", description="Langue preferee des resultats (fr, en, de...)")
@@ -65,22 +91,25 @@ class Tools:
             params["time_range"] = periode
 
         await self._statut(__event_emitter__, "Recherche : " + requete, False)
+        erreur = ""
+        data = {}
         try:
             async with httpx.AsyncClient(timeout=self.valves.TIMEOUT) as client:
                 r = await client.get(self.valves.BASE_URL.rstrip("/") + "/search", params=params)
                 r.raise_for_status()
                 data = r.json()
         except httpx.HTTPError as e:
-            await self._statut(__event_emitter__, "Recherche impossible", True)
-            return "Erreur SearXNG : " + str(e) + ". Verifie que le service searxng est demarre, puis reessaie."
+            erreur = "Erreur SearXNG : " + str(e) + ". Verifie que le service searxng est demarre, puis reessaie."
         except ValueError:
-            await self._statut(__event_emitter__, "Reponse illisible", True)
-            return "Erreur SearXNG : reponse non JSON (le format json est peut-etre desactive dans settings.yml)."
+            erreur = "Erreur SearXNG : reponse non JSON (le format json est peut-etre desactive dans settings.yml)."
 
         resultats = data.get("results", [])[:nombre]
+        if not resultats and self.valves.EXA_CLE and categorie in ("web", "general", "news", "science", "it"):
+            await self._statut(__event_emitter__, "Moteurs indisponibles : recherche de secours (Exa)", False)
+            resultats = await recherche_exa(self.valves.EXA_CLE, requete, nombre, periode, self.valves.TIMEOUT)
         await self._statut(__event_emitter__, str(len(resultats)) + " resultat(s)", True)
         if not resultats:
-            return "Aucun resultat pour '" + requete + "'. Reformule avec d'autres mots-cles."
+            return erreur or ("Aucun resultat pour '" + requete + "'. Reformule avec d'autres mots-cles.")
 
         lignes = []
         reponses = data.get("answers") or []
