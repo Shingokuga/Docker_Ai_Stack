@@ -1189,6 +1189,7 @@ final_summary() {
         [suivi-ia]="Langfuse Monitoring"
         [admin]="Portainer Admin"
         [documents]="Documents (Docling)"
+        [metabase]="Tableaux de bord (Metabase)"
         [api]="API LiteLLM"
         [stockage]="Console S3 (RustFS)"
         [certificat]="Certificat racine"

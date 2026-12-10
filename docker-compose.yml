@@ -1670,7 +1670,7 @@ services:
   # ---------------- Metabase (tableaux de bord : usage, cout et echecs de l'IA par client et par modele) ----------------
   # Profil « bi » NON actif par defaut. Activer : ajouter bi a COMPOSE_PROFILES (.env), ./stack up, puis
   # ./stack bi (cree la base de Metabase, le schema « bi » de vues sans contenu de conversation, le compte en
-  # lecture seule, le compte administrateur et le tableau de bord). Interface : https://tableaux.<BASE_DOMAIN>.
+  # lecture seule, le compte administrateur et le tableau de bord). Interface : https://metabase.<BASE_DOMAIN> (reseau local, non expose).
   # Aucun envoi vers Metabase (suivi d'usage, verification des mises a jour) : tout est coupe ci-dessous.
   metabase:
     profiles: ["bi"]

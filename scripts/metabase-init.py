@@ -372,7 +372,7 @@ def main():
     domaine = env.get("BASE_DOMAIN", "local")
     print()
     (ok if not echecs else erreur)("%d question(s) en echec sur %d" % (echecs, len(cartes)))
-    info("ouvrir : https://tableaux.%s/dashboard/%d (compte %s, mot de passe METABASE_ADMIN_PASSWORD du .env)"
+    info("ouvrir : https://metabase.%s/dashboard/%d (compte %s, mot de passe METABASE_ADMIN_PASSWORD du .env)"
          % (domaine, tableau_id, env["WEBUI_ADMIN_EMAIL"]))
     return 1 if echecs else 0
 
