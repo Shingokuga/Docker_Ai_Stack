@@ -1327,6 +1327,7 @@ cmd_upgrade() {
     # studio-video (et voix-fr si son profil est actif) : idem, versions figees dans versions.env. 1re fois : ~15 min.
     local a_construire=(studio-video)
     [[ ",$(env_file_value .env COMPOSE_PROFILES || echo "")," == *,voix-fr,* ]] && a_construire+=(voix-fr)
+    [[ ",$(env_file_value .env COMPOSE_PROFILES || echo "")," == *,crawl4ai,* ]] && a_construire+=(crawl4ai-reseau)
     if ! "${dc[@]}" build "${a_construire[@]}" >/dev/null 2>&1; then
         echo "❌ construction de ${a_construire[*]} impossible (relancer : ./stack build ${a_construire[*]})" >&2
         upgrade_rollback; return 1

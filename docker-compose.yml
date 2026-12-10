@@ -1194,9 +1194,31 @@ services:
       TZ: ${TZ:-Europe/Paris}
       # Depuis 0.9 : sans jeton, le serveur n'ecoute qu'a l'interieur de son conteneur (genere par gen-secrets.sh)
       CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+    # Reseau porte par crawl4ai-reseau (pare-feu de sortie) : pas d'acces au reseau local ni aux conteneurs.
+    network_mode: "service:crawl4ai-reseau"
+    depends_on:
+      crawl4ai-reseau:
+        condition: service_started
+        restart: true
+    logging: *default-logging
+
+  # Porte le reseau de crawl4ai (nom « crawl4ai » sur web_net) et refuse toute sortie vers les adresses privees :
+  # LAN, box, LiteLLM par l'IP de l'hote, autres conteneurs. S'il s'arrete, crawl4ai n'a plus de reseau (echec ferme).
+  crawl4ai-reseau:
+    profiles: ["crawl4ai"]
+    build:
+      context: ./crawl4ai-parefeu
+    image: ustack-crawl4ai-parefeu:1
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt:
+      - "no-new-privileges:true"
     expose:
       - "11235"
-    networks: [web_net]
+    networks:
+      web_net:
+        aliases: [crawl4ai]
     logging: *default-logging
 
   # MARK: obscura-mcp
