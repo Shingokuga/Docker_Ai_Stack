@@ -12,7 +12,7 @@ requirements: httpx, pydantic
 # Le meme code (fonctions moderer / termes_interdits) est copie dans openwebui-tools/comfyui_images.py,
 # qui modere generer_image et modifier_image ; scripts/test-moderation.py verifie que les deux copies
 # sont identiques. Ce filtre-ci couvre la generation et la modification NATIVES d'Open WebUI (bouton
-# « Image » du menu, generate_image / edit_image) qui ne passent pas par l'outil.
+# « Image » du menu, generate_image, y compris la modification avec image_urls depuis la 0.14) qui ne passent pas par l'outil.
 # Refus si la moderation est indisponible (ferme par defaut) : un service en panne ne doit pas ouvrir la porte.
 
 import json

@@ -318,7 +318,7 @@ def main():
     w("\n## 5. Garde-fous en place\n")
     st, gc = api.call("GET", "/api/v1/functions/id/garde_corps/valves")
     gc = gc if st == 200 and isinstance(gc, dict) else {}
-    taches = get("/api/v1/tasks/config") or {}
+    taches = cwt.config_taches(api)[1] or {}
     w(md_table(["Garde-fou", "État"], [
         ["Filtre garde-corps (secrets masqués, injections et fuites par image repérées)",
          ("actif, mode « %s », secrets masqués : %s" % (gc.get("MODE", "observer"), "oui" if gc.get("MASQUER_SECRETS", True) else "non"))

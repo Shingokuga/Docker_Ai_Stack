@@ -96,9 +96,9 @@ def taches(api, env):
         "ENABLE_FOLLOW_UP_GENERATION": vrai(env, "OWUI_SUIVIS", "false"),
         "ENABLE_AUTOCOMPLETE_GENERATION": vrai(env, "OWUI_AUTOCOMPLETION", "false"),
     }
-    st, conf = api.call("GET", "/api/v1/tasks/config")
-    if st != 200 or not isinstance(conf, dict):
-        print("Lecture des taches impossible : %s" % st, file=sys.stderr)
+    chemin, conf = cwt.config_taches(api)
+    if chemin is None:
+        print("Lecture des taches impossible (ni /api/v1/system_model/config ni /api/v1/tasks/config)", file=sys.stderr)
         return 1
     changes = {k: v for k, v in voulu.items() if conf.get(k) != v}
     for k, v in changes.items():
@@ -106,8 +106,8 @@ def taches(api, env):
     if not changes or SIMULER:
         return 0
     conf.update(changes)
-    st, rep = api.call("POST", "/api/v1/tasks/config/update", conf)
-    st, relu = api.call("GET", "/api/v1/tasks/config")
+    st, rep = api.call("POST", chemin + "/update", conf)
+    st, relu = api.call("GET", chemin)
     restes = [k for k, v in voulu.items() if (relu or {}).get(k) != v]
     if restes:
         print("ECHEC taches : non applique : " + ", ".join(restes), file=sys.stderr)

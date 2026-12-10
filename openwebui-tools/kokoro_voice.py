@@ -47,7 +47,7 @@ class Tools:
         return ", ".join(n for n in noms if n) or "Aucune voix."
 
     @staticmethod
-    def decouper(texte: str, cible: int, maxi: int = 0) -> list:
+    def _decouper(texte: str, cible: int, maxi: int = 0) -> list:
         """Coupe en morceaux d'environ `cible` MOTS (60 mots ~ 20 s de voix), toujours entre deux mots, de preference
         a une fin de phrase. Une phrase plus longue que `maxi` mots (1,5 x cible par defaut) est coupee a une virgule,
         sinon entre deux mots."""
@@ -135,7 +135,7 @@ class Tools:
         # court est reparti sur les places libres. Les morceaux en surnombre attendent leur tour (file d'attente).
         nb = len(texte.split())
         cible = max(30, min(self.valves.MOTS_PAR_MORCEAU, -(-nb // par)))
-        morceaux = self.decouper(texte, cible) if par > 1 else [texte]
+        morceaux = self._decouper(texte, cible) if par > 1 else [texte]
         if __event_emitter__:
             await __event_emitter__({"type": "status", "data": {"description": "Synthese vocale (" + str(len(morceaux)) + " morceaux)...", "done": False}})
         try:

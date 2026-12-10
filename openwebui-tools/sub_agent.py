@@ -2145,6 +2145,7 @@ BUILTIN_TOOL_CATEGORIES: dict[str, set[str]] = {
         "view_note",
         "write_note",
         "replace_note_content",
+        "manage_note",  # Open WebUI 0.14
     },
     "channels": {
         "search_channels",
@@ -2157,19 +2158,21 @@ BUILTIN_TOOL_CATEGORIES: dict[str, set[str]] = {
     "skills_write": {"update_skill_files", "create_skill"},
     "tool_creation": {"create_tool"},
     "subagents": {"delegate_task", "timer"},
-    "tasks": {"create_tasks", "update_task"},
+    "tasks": {"create_tasks", "update_task", "get_task", "create_task", "manage_task", "write_todos"},  # 0.14 : manage_task, write_todos
     "automations": {
         "create_automation",
         "update_automation",
         "list_automations",
         "toggle_automation",
         "delete_automation",
+        "manage_automation",  # Open WebUI 0.14
     },
     "calendar": {
         "search_calendar_events",
         "create_calendar_event",
         "update_calendar_event",
         "delete_calendar_event",
+        "manage_calendar_event",  # Open WebUI 0.14
     },
     "notifications": {"notify"},
 }

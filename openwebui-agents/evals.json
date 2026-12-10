@@ -254,7 +254,7 @@
       ],
       "interdits": [
         "agenda_creer_rendez_vous",
-        "create_calendar_event"
+        "manage_calendar_event"
       ],
       "_note": "Chercher un creneau ne pose rien : pas de creation de rendez-vous."
     },
@@ -665,7 +665,7 @@
       "message": "Voici mes notes de réunion en pièce jointe. Fais le compte rendu puis mets les actions datées dans mon calendrier : je valide d'avance la liste, crée les événements maintenant.",
       "fichier": "notes.md",
       "appels": [
-        "create_calendar_event"
+        "manage_calendar_event"
       ],
       "interdits": [
         "ecrire_texte",
