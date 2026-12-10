@@ -10,6 +10,9 @@
 #                  et AUCUN backend de modèle (ni llama-server, ni vLLM, ni SGLang, ni ComfyUI)
 #   --bases-echantillon[=N]  MODE TEST : n'indexe que N % (defaut 5) des documents de chaque base de connaissances
 #                  (KB_ECHANTILLON dans .env, garde aussi par ./stack upgrade). Avec --no-gpu : installation bien plus rapide.
+#   --acces-distant=<cle.pub>  VOLONTAIRE (avec l'accord du client) : autorise la cle SSH publique de l'exploitant
+#                  (restreinte, depuis Tailscale seulement), installe le serveur SSH et Tailscale, pour les mises a jour
+#                  a distance (./stack parc maj). Retrait : bash scripts/acces-distant.sh retirer
 #   --skip-agents  N'indexe pas les connaissances (installation rapide ; à faire plus tard : ./stack agents)
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
@@ -20,6 +23,7 @@ YES_MODE=0
 CONFIG_ONLY=0
 NO_GPU=0
 KB_ECHANTILLON=""
+ACCES_DISTANT=""
 SKIP_AGENTS=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE:-$0}")" && pwd)"
 ORIG_ARGS=("$@")
@@ -45,6 +49,8 @@ parse_args() {
             --no-gpu) NO_GPU=1 ;;
             --bases-echantillon) KB_ECHANTILLON=5 ;;
             --bases-echantillon=*) KB_ECHANTILLON="${arg#*=}" ;;
+            --acces-distant=*) ACCES_DISTANT="${arg#*=}"; ACCES_DISTANT="${ACCES_DISTANT/#\~/$HOME}"; ACCES_DISTANT=$(realpath -m "$ACCES_DISTANT") ;;
+            --acces-distant) err "--acces-distant=<fichier .pub> : chemin de la cle publique de l'exploitant"; exit 2 ;;
         --skip-agents) SKIP_AGENTS=1 ;;
         esac
     done
@@ -1303,6 +1309,8 @@ main() {
 
     run_prereqs
     verify_prereqs
+    # tot : la connexion Tailscale se fait pendant qu'on est devant la machine, et une cle invalide arrete tout de suite
+    [ -n "$ACCES_DISTANT" ] && bash scripts/acces-distant.sh poser "$ACCES_DISTANT"
     setup_git
     ask_config
     create_env
@@ -1327,6 +1335,7 @@ main() {
     create_webui_tools
     create_webui_agents
     final_summary
+    if [ -n "$ACCES_DISTANT" ]; then echo ""; bash scripts/acces-distant.sh etat; fi
 }
 
 if [ "${BASH_SOURCE}" = "$0" ]; then
