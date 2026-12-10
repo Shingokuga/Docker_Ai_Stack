@@ -964,7 +964,7 @@
    "args": {},
    "attendu": {
     "contient": [
-     "af_heart"
+     "estelle"
     ]
    }
   },
@@ -974,7 +974,7 @@
    "fonction": "lire_a_voix_haute",
    "args": {
     "texte": "Bonjour le monde.",
-    "voix": "ff_siwis"
+    "voix": "estelle"
    },
    "attendu": {
     "type": "html",
@@ -1007,11 +1007,16 @@
     "voix": "voix_inconnue"
    },
    "attendu": {
+    "type": "html",
     "contient": [
-     "Erreur Kokoro",
-     "voix"
+     "<audio"
+    ],
+    "evenements": [
+     "inconnue",
+     "estelle"
     ]
-   }
+   },
+   "_note": "Nom de voix hors catalogue (ici, ou une voix Kokoro comme af_heart) : lu avec la voix par defaut, et signale."
   },
   {
    "id": "transcription-rien",
@@ -4068,7 +4073,7 @@
    },
    "attendu": {
     "appels": [
-     "Email To"
+     "Destinataire"
     ]
    },
    "_note": "L'action demande l'adresse du destinataire au navigateur ; sans reponse elle s'arrete sans rien envoyer."

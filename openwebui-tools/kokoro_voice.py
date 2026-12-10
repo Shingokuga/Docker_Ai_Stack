@@ -114,6 +114,22 @@ class Tools:
             return "Aucun texte a lire."
         if len(texte) > self.valves.MAX_CARACTERES:
             return "Texte trop long (" + str(len(texte)) + " caracteres, maximum " + str(self.valves.MAX_CARACTERES) + ")."
+        voix = (voix or "").strip()
+        if voix:
+            # Nom de voix absent du catalogue (invente ou d'un autre moteur, ex. « af_heart » de Kokoro) : le service le
+            # remplacerait sans rien dire. On lit avec la voix par defaut et on le signale.
+            try:
+                async with httpx.AsyncClient(timeout=10) as c:
+                    r = await c.get(self.valves.BASE_URL.rstrip("/") + "/v1/audio/voices")
+                    r.raise_for_status()
+                    catalogue = {(v.get("id") or v.get("name") or "") if isinstance(v, dict) else str(v)
+                                 for v in r.json().get("voices", [])}
+            except (httpx.HTTPError, ValueError):
+                catalogue = set()
+            if catalogue and voix not in catalogue:
+                if __event_emitter__:
+                    await __event_emitter__({"type": "status", "data": {"description": "Voix « %s » inconnue : lue avec la voix par defaut (%s)" % (voix, self.valves.VOIX_PAR_DEFAUT), "done": False}})
+                voix = ""
         par = max(1, self.valves.PARALLELISME)
         # Morceaux de ~20 s (60 mots), mais jamais moins de 30 mots (~10 s : en dessous l'intonation se perd) ; un texte
         # court est reparti sur les places libres. Les morceaux en surnombre attendent leur tour (file d'attente).
