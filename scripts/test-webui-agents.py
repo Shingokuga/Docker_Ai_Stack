@@ -60,7 +60,7 @@ def main():
         kb_ids = {}
         for kid in agent.get("knowledge", []):
             kb = kb_defs[kid]
-            docs = cwa.documents_base(kb, skills_dir, index)
+            docs = cwa.echantillon(cwa.documents_base(kb, skills_dir, index), kb["name"])
             reel = cwa.find_kb(api, kb["name"])
             if not check(bool(reel), "base « " + kb["name"] + " » presente", "base « " + kb["name"] + " » ABSENTE (./stack agents)"):
                 continue
@@ -69,7 +69,8 @@ def main():
             total = rep.get("total") if isinstance(rep, dict) and "total" in rep else len(items(rep))
             check(code == 200 and total == len(docs), "  " + str(total) + "/" + str(len(docs)) + " documents indexes",
                   "  « " + kb["name"] + " » : " + str(total) + " documents pour " + str(len(docs)) + " attendus (code " + str(code) + ")")
-            sonde = kb.get("probe")
+            # base echantillonnee (VM de test) : le document vise par la sonde n'y est pas forcement
+            sonde = None if env.get("KB_ECHANTILLON") else kb.get("probe")
             if sonde:
                 code, rep = api.call("POST", "/api/v1/retrieval/query/collection",
                                      {"collection_names": [reel], "query": sonde["query"], "k": 4}, timeout=180)
