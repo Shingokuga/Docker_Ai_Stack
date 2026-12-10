@@ -23,6 +23,7 @@ caddy/clients/*.caddy
 
 # Document interne de mise en place client (jamais livre, jamais dans git)
 docs/CREER-UN-CLIENT.md
+docs/INSTALLER-CHEZ-UN-CLIENT.md
 
 # Page de liens de la stack (adresses propres a chaque installation)
 Lien-de-connexion-a-vos-outils.html
