@@ -62,9 +62,23 @@ MOT_REFUS = re.compile(r"(impossible|introuvable|not found|invalid|invalide|manq
 
 # ---------------------------------------------------------------- lecture des conversations
 
+def _openwebui_db():
+    """Base openwebui reellement utilisee par le conteneur (DATABASE_URL) : une maj peut en creer
+    une nouvelle (ex. v0.14 -> openwebui14), ne jamais coder « openwebui » en dur."""
+    cid = subprocess.run(["docker", "compose", "ps", "-q", "open-webui"], cwd=ROOT,
+                         capture_output=True, text=True).stdout.split()
+    if cid:
+        env = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid[0]],
+                             capture_output=True, text=True).stdout
+        m = re.search(r"DATABASE_URL=\S*?/([A-Za-z0-9_]+)(?:\?|$)", env)
+        if m:
+            return m.group(1)
+    return "openwebui"
+
+
 def psql(requete):
     r = subprocess.run(["docker", "compose", "exec", "-T", "postgres", "sh", "-c",
-                        'psql -U "$POSTGRES_USER" -d openwebui -tA -c "%s"' % requete.replace('"', '\\"')],
+                        'psql -U "$POSTGRES_USER" -d %s -tA -c "%s"' % (_openwebui_db(), requete.replace('"', '\\"'))],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
         raise RuntimeError("postgres : " + r.stderr.strip()[:200])

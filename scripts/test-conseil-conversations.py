@@ -2,11 +2,12 @@
 """test-conseil-conversations.py — Harnais d'iteration du conseil d'experts (tool `conseil`).
 
 5 conversations reelles (une par agent rattache : orchestrateur, assistant, juridique, commercial,
-marketing), envoyees en paralle via l'API de chat, puis verification des CRITERES STRICTS sur les
-SORTIES BRUTES du tool dans l'historique des chats (le texte final de l'agent est une reformulation,
-jamais un critere). Usage : python3 scripts/test-conseil-conversations.py [filtre] — le filtre
-(restreint a un agent, ex. « juridique ») permet d'iterer vite sur un cas isole. Code de retour 1
-si un critere echoue. Methodologie complete : voir AGENTS.md section « Tests en iteration ».
+marketing), envoyees en paralle via l'API de chat, rangees dans « Evaluation des agents / <date> »,
+puis verification des CRITERES STRICTS sur les SORTIES BRUTES du tool dans l'historique des chats
+(le texte final de l'agent est une reformulation, jamais un critere). Usage :
+python3 scripts/test-conseil-conversations.py [filtre] — le filtre (restreint a un agent,
+ex. « juridique ») permet d'iterer vite sur un cas isole. Code de retour 1 si un critere echoue.
+Methodologie complete : voir AGENTS.md section « Tests en iteration ».
 
 Criteres par conversation (sur la sortie brute du tool `conseil`) :
   - « ## Verdict »present (toujours)
@@ -19,6 +20,7 @@ Sortie : un PASS/FAIL global. Code retour 1 si un critere echoue."""
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -27,9 +29,37 @@ from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from webui_common import connect, info, items, ok, warn  # noqa: E402
+from webui_common import connect, info, items, ok, openwebui_db, warn  # noqa: E402
 
 LIMITE = 1500  # s par conversation
+
+
+def _sql(requete):
+    r = subprocess.run(["docker", "compose", "exec", "-T", "postgres", "sh", "-c",
+                        'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d %s -tA' % openwebui_db()],
+                       input=requete, cwd=ROOT, capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip()[:200])
+    return r.stdout.strip()
+
+
+def dossier(api, nom, parent_id=None):
+    """Dossier de conversations d'Open WebUI (le cree au besoin), sous parent_id ou a la racine.
+    Meme mecanisme que eval-agents.py : la meta a null masque les sous-dossiers dans la barre laterale."""
+    code, rep = api.call("GET", "/api/v1/folders/")
+    for f in items(rep) if code == 200 else []:
+        if f.get("name") == nom and (f.get("parent_id") or None) == parent_id:
+            return f["id"]
+    code, rep = api.call("POST", "/api/v1/folders/", {"name": nom, "parent_id": parent_id})
+    fid = (rep or {}).get("id") if code == 200 else None
+    if fid:
+        try:
+            _sql("update folder set meta = '{\"background_image_url\":null,\"icon\":\"\"}', "
+                 "data = '{\"description\":\"\",\"model_ids\":[],\"machine_id\":null,\"working_directory\":null,"
+                 "\"system_prompt\":\"\",\"files\":[]}' where id = '%s';" % fid)
+        except (RuntimeError, OSError, subprocess.TimeoutExpired):
+            pass
+    return fid
 
 
 def model(api, mid):
@@ -40,7 +70,7 @@ def model(api, mid):
     raise RuntimeError("modele introuvable : " + mid)
 
 
-def envoyer(api, modele, texte):
+def envoyer(api, modele, texte, dossier_id):
     aid, uid = str(uuid.uuid4()), str(uuid.uuid4())
     meta = (modele.get("info") or {}).get("meta") or modele.get("meta") or {}
     now = datetime.now()
@@ -55,7 +85,7 @@ def envoyer(api, modele, texte):
                       "{{CURRENT_TIME}}": now.strftime("%H:%M:%S"), "{{CURRENT_DATETIME}}": now.strftime("%Y-%m-%d %H:%M:%S"),
                       "{{CURRENT_WEEKDAY}}": now.strftime("%A"), "{{CURRENT_TIMEZONE}}": "Europe/Paris",
                       "{{USER_LANGUAGE}}": "fr-FR", "{{USER_LOCATION}}": "Unknown"},
-        "session_id": "test-conseil5-" + uuid.uuid4().hex[:8], "parent_id": None, "folder_id": None,
+        "session_id": "test-conseil5-" + uuid.uuid4().hex[:8], "parent_id": None, "folder_id": dossier_id,
         "message_ids": [{"model_id": modele["id"], "message_id": aid, "modelIdx": 0}],
         "user_message": user_message,
         "background_tasks": {"title_generation": False, "tags_generation": False, "follow_up_generation": False},
@@ -126,10 +156,10 @@ def verifier_brut(api, chat_id, vote_attendu):
     return crit, details
 
 
-def un_cas(api, mid, nom, texte, vote_attendu, rapport, verrou):
+def un_cas(api, mid, nom, texte, vote_attendu, dossier_id, rapport, verrou):
     try:
         m = model(api, mid)
-        chat_id, aid = envoyer(api, m, texte)
+        chat_id, aid = envoyer(api, m, texte, dossier_id)
         msg, duree, fini = attendre(api, chat_id, aid)
         ap = appels(msg)
         a_conseil = "conseil" in ap
@@ -157,12 +187,15 @@ def un_cas(api, mid, nom, texte, vote_attendu, rapport, verrou):
 def main():
     filtre = (sys.argv[1] or "").lower() if len(sys.argv) > 1 else ""
     api, _ = connect()
+    racine = dossier(api, "Evaluation des agents")
+    sous = dossier(api, datetime.now().strftime("%Y-%m-%d %H:%M"), parent_id=racine)
+    info("conversations rangees dans « Evaluation des agents / %s »" % datetime.now().strftime("%Y-%m-%d %H:%M"))
     rapport, verrou = [], threading.Lock()
     fils = []
     for mid, nom, texte, vote in CAS:
         if filtre and filtre not in nom.lower() and filtre not in mid:
             continue
-        th = threading.Thread(target=un_cas, args=(api, mid, nom, texte, vote, rapport, verrou))
+        th = threading.Thread(target=un_cas, args=(api, mid, nom, texte, vote, sous, rapport, verrou))
         th.start()
         fils.append(th)
         time.sleep(2)

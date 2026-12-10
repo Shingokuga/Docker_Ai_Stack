@@ -5,6 +5,7 @@ il est stable et valide, on ne le touche pas.)
 """
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.error
@@ -75,6 +76,22 @@ def container_ip(service):
         capture_output=True, text=True,
     )
     return (r.stdout.split() or [None])[0]  # une IP par reseau : la premiere suffit (joignable depuis l hote)
+
+
+def openwebui_db():
+    """Nom de la base openwebui REELLEMENT utilisee par le conteneur (lu dans DATABASE_URL).
+    Une maj d'Open WebUI peut creer une nouvelle base (ex. v0.14 -> openwebui14) : ne jamais coder
+    « openwebui » en dur, sinon les requetes SQL touchent une ancienne base et echouent silencieusement."""
+    cid = compose("ps", "-q", "open-webui").stdout.split()
+    if cid:
+        r = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid[0]],
+                           capture_output=True, text=True)
+        for ligne in r.stdout.splitlines():
+            if ligne.startswith("DATABASE_URL="):
+                m = re.search(r"/([A-Za-z0-9_]+)(?:\?|$)", ligne.split("=", 1)[1].strip())
+                if m:
+                    return m.group(1)
+    return "openwebui"
 
 
 def login(base, email, password):

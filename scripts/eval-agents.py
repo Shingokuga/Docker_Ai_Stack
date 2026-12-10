@@ -39,7 +39,7 @@ import uuid
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from webui_common import ROOT, active_services, connect, err, info, items, ok, read_env, warn  # noqa: E402
+from webui_common import ROOT, active_services, connect, err, info, items, ok, openwebui_db, read_env, warn  # noqa: E402
 
 EVALS = os.path.join(ROOT, "openwebui-agents", "evals.json")
 
@@ -392,7 +392,8 @@ def juger(cas, msg, fini):
 
 # ------------------------------------------------------------------ visibilite pour l'exploitant
 def _sql(requete):
-    r = subprocess.run(["docker", "compose", "exec", "-T", "postgres", "sh", "-c", 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d openwebui -tA'],
+    r = subprocess.run(["docker", "compose", "exec", "-T", "postgres", "sh", "-c",
+                        'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d %s -tA' % openwebui_db()],
                        input=requete, cwd=ROOT, capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip()[:200])

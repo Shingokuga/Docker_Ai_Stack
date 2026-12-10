@@ -303,9 +303,16 @@ def collecter(dossier):
         if c.get("State") != "running" or c.get("Health") == "unhealthy":
             ko.append(c.get("Service", "?"))
     donnees.update(services_total=total, services_ko=sorted(set(ko)))
+    db = "openwebui"  # base reellement utilisee par open-webui (une maj peut en creer une nouvelle, ex. v0.14)
+    cid = sh("docker", "compose", "ps", "-q", "open-webui").stdout.split()
+    if cid:
+        m = re.search(r"DATABASE_URL=\S*?/([A-Za-z0-9_]+)(?:\?|$)",
+                      sh("docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid[0]).stdout)
+        if m:
+            db = m.group(1)
     r = sh("docker", "compose", "exec", "-T", "postgres", "sh", "-c",
-           'psql -U "$POSTGRES_USER" -d openwebui -tAc "select count(*), count(*) filter (where last_active_at > '
-           "extract(epoch from now() - interval '30 days')) from \\\"user\\\"\"")
+           ('psql -U "$POSTGRES_USER" -d %s -tAc "select count(*), count(*) filter (where last_active_at > '
+            "extract(epoch from now() - interval '30 days')) from \\\"user\\\"\"" % db))
     try:
         a, b = r.stdout.strip().split("|")
         donnees.update(utilisateurs=int(a), actifs_30j=int(b))

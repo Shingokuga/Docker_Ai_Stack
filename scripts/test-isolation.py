@@ -14,6 +14,7 @@ import base64
 import importlib.util
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -26,6 +27,19 @@ cwt = importlib.util.module_from_spec(spec)
 _argv, sys.argv = sys.argv, sys.argv[:1]
 spec.loader.exec_module(cwt)
 sys.argv = _argv
+
+
+def _openwebui_db():
+    """Base openwebui reellement utilisee par le conteneur (DATABASE_URL) : une maj peut en creer
+    une nouvelle (ex. v0.14 -> openwebui14), ne jamais coder « openwebui » en dur."""
+    cid = cwt.compose("ps", "-q", "open-webui").stdout.split()
+    if cid:
+        env = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid[0]],
+                             capture_output=True, text=True).stdout
+        m = re.search(r"DATABASE_URL=\S*?/([A-Za-z0-9_]+)(?:\?|$)", env)
+        if m:
+            return m.group(1)
+    return "openwebui"
 
 # PNG 1x1 valide
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==")
@@ -165,7 +179,7 @@ def main():
             st, _ = adm.call("DELETE", "/api/v1/users/%s" % c["id"])
             print("nettoyage : compte %s supprime (HTTP %s)" % (n.upper(), st))
 
-    P = cwt.compose("exec", "-T", "postgres", "psql", "-U", "postgres", "-d", "openwebui", "-tAc",
+    P = cwt.compose("exec", "-T", "postgres", "psql", "-U", "postgres", "-d", _openwebui_db(), "-tAc",
                     "select count(*) from file where filename like 'secret-A.%%' union all "
                     "select count(*) from memory where content like 'Le code secret de A%%' union all "
                     "select count(*) from note where title = 'Note secrete A'")
