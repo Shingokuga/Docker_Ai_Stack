@@ -486,6 +486,14 @@ def maj(a):
             code = 1
             break
         print("   💾 instantane : %s" % instantane)
+        # 1b. dossiers de donnees des services plus recents que l'installation (stt, tts : utilisateur 1000). L'ancien
+        #     ./stack du client ne les prepare pas : Docker les creerait en root et ces services planteraient.
+        prep = ('cd %s && D=$(grep -E "^DATA_DIR=" .env | tail -1 | cut -d= -f2-); D=${D:-./data}; '
+                'I=$(grep -E "^IMG_POSTGRES=" versions.env | cut -d= -f2-); A=$(cd "$D" && pwd) || exit 0; '
+                'for d in stt tts; do [ "$(stat -c %%u "$A/$d" 2>/dev/null)" = 1000 ] || '
+                'docker run --rm --user 0 --entrypoint sh -v "$A:/data" "$I" -c "mkdir -p /data/$d && chown 1000:1000 /data/$d"; done'
+                % d["chemin"])
+        ssh(d, prep, timeout=600)
         # 2. mise a jour
         test = "STACK_UPGRADE_ECHEC_TEST=1 " if a.echec_test else ""
         r = ssh(d, "cd %s && %s./stack upgrade" % (d["chemin"], test), timeout=3600)

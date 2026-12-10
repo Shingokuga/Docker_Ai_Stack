@@ -142,6 +142,12 @@ while [ "$ELAPSED" -lt "$WAIT_SECONDS" ]; do
             continue
         fi
 
+        # Healthcheck pas encore tranche (« starting ») : on attend, sinon un service qui ne demarrera jamais passe pour sain
+        if [ "$health_lower" = "starting" ]; then
+            UNSTABLE=$((UNSTABLE + 1))
+            UNSTABLE_NAMES="${UNSTABLE_NAMES} ${name}"
+        fi
+
         # Containers that are unhealthy are unstable
         if [ "$health_lower" = "unhealthy" ]; then
             UNSTABLE=$((UNSTABLE + 1))
@@ -183,6 +189,9 @@ if [ -n "$CONTAINER_DATA" ]; then
 
         if [ "$health_lower" = "unhealthy" ]; then
             fail "Service $service ($name) : unhealthy"
+            FAIL=$((FAIL + 1))
+        elif [ "$health_lower" = "starting" ]; then
+            fail "Service $service ($name) : demarrage non termine (healthcheck sans verdict apres l'attente)"
             FAIL=$((FAIL + 1))
         elif [ "$state_lower" = "restarting" ]; then
             fail "Service $service ($name) : redémarrage en boucle"

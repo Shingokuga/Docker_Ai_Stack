@@ -1418,7 +1418,7 @@ stop_inactive_backend() {
     fi
 
     echo "5/6 — test de sante (test-stack.sh)"
-    if ! ./test-stack.sh --wait "${STACK_UPDATE_WAIT:-180}"; then
+    if ! ./test-stack.sh --wait "${STACK_UPDATE_WAIT:-300}"; then
         upgrade_rollback; return 1
     fi
     if [ "${STACK_UPGRADE_ECHEC_TEST:-0}" = "1" ]; then  # verifier le retour arriere complet (VM de test)
