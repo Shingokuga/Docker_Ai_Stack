@@ -153,6 +153,57 @@
    }
   },
   {
+   "id": "conseil-refus-court",
+   "outil": "conseil",
+   "fonction": "conseil",
+   "args": {
+    "question": "bonjour"
+   },
+   "attendu": {
+    "contient": [
+     "questions de jugement"
+    ]
+   },
+   "_note": "Garde-fou : une question trop courte est refusée sans aucun appel modele."
+  },
+  {
+   "id": "conseil-complet",
+   "outil": "conseil",
+   "fonction": "conseil",
+   "lent": true,
+   "limite": 900,
+   "args": {
+    "question": "Faut-il externaliser la maintenance informatique d'une PME de 40 salariés ou recruter une personne dédiée en interne ?"
+   },
+    "attendu": {
+     "contient": [
+      "Synthèse du conseil",
+      "Classement des réponses",
+      "rang moyen",
+      "Détail des"
+     ]
+    },
+    "_note": "Conseil complet : 3 opinions + 3 revues anonymes + president (7 appels modele). Les criteres verifient les marqueurs deterministes de l'outil (synthese, classement avec agrégat « rang moyen », detail) ; le contenu du president varie d'un run a l'autre. Lent : GPU."
+   },
+   {
+    "id": "conseil-vote",
+    "outil": "conseil",
+    "fonction": "conseil",
+    "lent": true,
+    "limite": 900,
+    "args": {
+     "question": "Notre PME de 40 salariés doit choisir sa trajectoire pour 2027. Options : A. externaliser la maintenance informatique ; B. recruter un administrateur systèmes en interne ; C. passer par un prestataire géré à temps plein. Tranche."
+    },
+    "attendu": {
+     "contient": [
+      "Synthèse du conseil",
+      "## Verdict",
+      "Verdict majoritaire"
+     ]
+    },
+    "_note": "Chemin vote : la question propose des options explicites (A/B/C), le president doit rendre un vote majoritaire dans la section Verdict. Lent : GPU."
+   },
+  {
    "id": "litellm-sante",
    "outil": "litellm_gateway",
    "fonction": "etat_sante",

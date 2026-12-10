@@ -513,6 +513,27 @@
       "acces": "admin"
     },
     {
+      "id": "conseil",
+      "file": "conseil.py",
+      "name": "Conseil d'experts",
+      "description": "Fait délibérer N personas du même modèle sur une question de jugement : opinions parallèles (limite de mots), revue anonyme croisée (chacun ne classe que les réponses des autres), puis synthèse d'un président avec verdict (vote majoritaire si options explicites). Valve TOUR_REVISION : tour de révision borné (+N appels). Réserver aux sujets d'arbitrage/stratégie/revue : coûte N+N+1 appels modèle, lent.",
+      "requires": [
+        "open-webui",
+        "litellm"
+      ],
+      "valves": {
+        "LLM_URL": "http://litellm:4000/v1",
+        "LLM_CLE": "env:LITELLM_CLE_OI",
+        "MODELE": "chat",
+        "NB_MEMBRES": "3",
+        "TOUR_REVISION": "false",
+        "LIMITE_MOTS_EXPERT": "400",
+        "TIMEOUT": "600.0",
+        "MAX_CARACTERES_PAR_REPONSE": "6000"
+      },
+      "smoke": null
+    },
+    {
       "id": "qdrant_vectors",
       "file": "qdrant_vectors.py",
       "name": "Base vectorielle (Qdrant)",

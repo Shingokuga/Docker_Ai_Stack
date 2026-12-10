@@ -411,7 +411,8 @@
         "rustfs_storage",
         "documents_office",
         "server:mcp:obscura",
-        "vision_images"
+        "vision_images",
+        "conseil"
       ],
       "tags": [
         "Commercial",
@@ -466,7 +467,8 @@
         "rustfs_storage",
         "documents_office",
         "server:mcp:obscura",
-        "vision_images"
+        "vision_images",
+        "conseil"
       ],
       "tags": [
         "Marketing",
@@ -520,7 +522,8 @@
         "rustfs_storage",
         "documents_office",
         "vision_images",
-        "server:mcp:obscura"
+        "server:mcp:obscura",
+        "conseil"
       ],
       "tags": [
         "Juridique",
@@ -589,7 +592,8 @@
         "vision_images",
         "server:mcp:obscura",
         "lancer_agent",
-        "sub_agent"
+        "sub_agent",
+        "conseil"
       ],
       "tags": [
         "Administration"
@@ -668,7 +672,8 @@
         "vision_images",
         "server:mcp:obscura",
         "lancer_agent",
-        "sub_agent"
+        "sub_agent",
+        "conseil"
       ],
       "tags": [
         "Assistant"
