@@ -97,6 +97,9 @@ fill_secret "OBSCURA_MCP_TOKEN" gen_hex
 fill_secret "STUDIO_VIDEO_CLE" gen_hex
 # Crawl4AI (profil crawl4ai) : jeton exige depuis la 0.9 pour ecouter sur le reseau
 fill_secret "CRAWL4AI_API_TOKEN" gen_hex
+# Metabase (profil bi) : base interne, lecture seule des vues « bi », administrateur
+fill_secret "METABASE_DB_PASSWORD" gen_hex
+fill_secret "METABASE_LECTURE_PASSWORD" gen_hex
 
 # Open WebUI admin
 # Email par défaut si vide ; mot de passe >= 24 caractères (gen_pass24)
@@ -105,6 +108,7 @@ gen_pass24() {
 }
 fill_secret "WEBUI_ADMIN_EMAIL" "echo admin@stack.local"
 fill_secret "WEBUI_ADMIN_PASSWORD" gen_pass24
+fill_secret "METABASE_ADMIN_PASSWORD" gen_pass24
 
 # Portainer : compte admin créé automatiquement (scripts/init-accounts.sh)
 fill_secret "PORTAINER_ADMIN_USERNAME" "echo admin"

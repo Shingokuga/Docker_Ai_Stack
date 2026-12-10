@@ -1774,6 +1774,11 @@ case "${1:-}" in
         # outil Agenda (CalDAV) contre un serveur Radicale jetable : creation, relecture, creneaux, recurrence
         exec python3 scripts/test-agenda.py "${@:2}"
         ;;
+    bi)
+        # tableaux de bord Metabase (profil bi) : usage, cout estime et echecs de l'IA par client (cle LiteLLM) et par
+        # modele, sans contenu de conversation ; --tarif modele=euros_par_heure ; --refaire
+        exec python3 scripts/metabase-init.py "${@:2}"
+        ;;
     test-mail)
         # outil Boite mail (IMAP) contre un serveur GreenMail jetable : lecture sans marquer lu, recherche, brouillon
         # de reponse dans Brouillons, verification qu'aucun mail n'est parti

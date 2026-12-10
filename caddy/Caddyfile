@@ -58,6 +58,18 @@ suivi-ia.{$BASE_DOMAIN} {
     reverse_proxy langfuse-web:3000
 }
 
+tableaux.{$BASE_DOMAIN} {
+    tls internal
+    encode zstd gzip
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+    }
+    # Metabase (profil bi) : 502 tant que le profil n'est pas actif
+    reverse_proxy metabase:3000
+}
+
 admin.{$BASE_DOMAIN} {
     tls internal
     encode zstd gzip
