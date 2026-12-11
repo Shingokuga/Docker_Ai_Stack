@@ -1,0 +1,15 @@
+Copyright (c) 2026 KM Consult. Tous droits réservés.
+
+Ce logiciel et sa documentation, y compris les scripts d'installation, les configurations,
+les outils, les prompts et les agents, sont la propriété de KM Consult.
+
+Aucune licence d'utilisation, de copie, de modification, de redistribution ou de mise à
+disposition n'est accordée, sauf accord écrit et contrat signé avec KM Consult.
+Toute utilisation sans contrat valide est interdite.
+
+Les composants tiers (Open WebUI, n8n, modèles d'IA, etc.) restent soumis à leurs propres
+licences, décrites dans docs/LICENCES.md. Le contrat du client précise les conditions
+d'utilisation de ces composants.
+
+All rights reserved. No license to use, copy, modify, distribute or make available this
+software is granted except under a written agreement signed with KM Consult.

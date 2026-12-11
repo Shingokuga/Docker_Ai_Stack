@@ -25,6 +25,10 @@
 #   STACK_REPO_URL URL du dépôt (défaut : Shingokuga/Docker_Ai_Stack).
 #   STACK_DIR      Répertoire de destination (défaut : $HOME/Docker_Ai_Stack).
 #   BOOTSTRAP_YES  Si "1", ne demande pas de confirmation.
+#   STACK_DEPLOY_KEY  Chemin de la clé PRIVÉE de déploiement GitHub du client (lecture seule, une par client,
+#                  fournie sur la clé USB). Remplace GITHUB_TOKEN. Elle est copiée dans
+#                  ~/.config/ustack/cle-depot (droits 600) puis enregistrée dans la config git du dépôt :
+#                  ./stack upgrade et ./stack parc maj l'utilisent ensuite sans rien demander.
 set -euo pipefail
 
 info() { echo "ℹ  $*"; }
@@ -38,7 +42,9 @@ err() { echo "❌ $*" >&2; }
 # n'est jamais écrit dans l'URL, un argument de commande ou un fichier.
 # -------------------------------------------------------
 git_auth() {
-    if [ -n "${GITHUB_TOKEN:-}" ]; then
+    if [ -n "${DEPLOY_SSH:-}" ]; then
+        GIT_SSH_COMMAND="$DEPLOY_SSH" git "$@"
+    elif [ -n "${GITHUB_TOKEN:-}" ]; then
         GIT_CONFIG_COUNT=1 \
         GIT_CONFIG_KEY_0=http.extraHeader \
         GIT_CONFIG_VALUE_0="Authorization: Basic $(echo -n "x-access-token:${GITHUB_TOKEN}" | base64 -w0)" \
@@ -51,8 +57,25 @@ git_auth() {
 # -------------------------------------------------------
 # Configuration
 # -------------------------------------------------------
-STACK_REPO_URL="${STACK_REPO_URL:-https://github.com/Shingokuga/Docker_Ai_Stack.git}"
 STACK_BRANCH="${STACK_BRANCH:-main}"
+
+# Clé de déploiement (client) : copiée dans un emplacement privé, puis utilisée pour git (SSH uniquement).
+DEPLOY_KEY_DEST="$HOME/.config/ustack/cle-depot"
+DEPLOY_SSH=""
+if [ -n "${STACK_DEPLOY_KEY:-}" ]; then
+    [ -f "$STACK_DEPLOY_KEY" ] || { echo "❌ STACK_DEPLOY_KEY : fichier introuvable : $STACK_DEPLOY_KEY" >&2; exit 1; }
+    if ! head -n1 "$STACK_DEPLOY_KEY" | grep -q '^-----BEGIN OPENSSH PRIVATE KEY-----$'; then
+        echo "❌ STACK_DEPLOY_KEY doit être la clé PRIVÉE (pas le .pub)" >&2; exit 1
+    fi
+    mkdir -p "$(dirname "$DEPLOY_KEY_DEST")" && chmod 700 "$(dirname "$DEPLOY_KEY_DEST")"
+    if [ "$(realpath -m "$STACK_DEPLOY_KEY")" != "$(realpath -m "$DEPLOY_KEY_DEST")" ]; then
+        install -m 600 "$STACK_DEPLOY_KEY" "$DEPLOY_KEY_DEST"
+    fi
+    DEPLOY_SSH="ssh -i $DEPLOY_KEY_DEST -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+    STACK_REPO_URL="${STACK_REPO_URL:-git@github.com:Shingokuga/Docker_Ai_Stack.git}"
+else
+    STACK_REPO_URL="${STACK_REPO_URL:-https://github.com/Shingokuga/Docker_Ai_Stack.git}"
+fi
 # Lancé depuis un dossier de la stack déjà présent (copie, archive, clé USB) : on l'utilise tel quel,
 # sans cloner GitHub (dépôt privé = échec sans jeton).
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -222,6 +245,10 @@ ok "git-lfs installé"
 if [ "$USE_LOCAL_DIR" -eq 1 ]; then
     info "Dossier local détecté ($STACK_DIR) — pas de téléchargement GitHub"
 elif [ -d "$STACK_DIR" ]; then
+    # Dépôt déjà présent : on aligne son remote sur l'URL choisie (SSH si clé de déploiement)
+    if [ -n "$DEPLOY_SSH" ] && [ -d "$STACK_DIR/.git" ]; then
+        git -C "$STACK_DIR" remote set-url origin "$STACK_REPO_URL"
+    fi
     info "Répertoire $STACK_DIR existe — mise à jour sur la branche $STACK_BRANCH..."
     cd "$STACK_DIR"
     git_auth fetch origin "$STACK_BRANCH"
@@ -235,7 +262,9 @@ else
         if [ -z "${GITHUB_TOKEN:-}" ]; then
             err "Clonage du dépôt échoué."
             echo ""
-            echo "Si le dépôt est privé, définissez GITHUB_TOKEN :"
+            echo "Si le dépôt est privé, fournissez la clé de déploiement remise avec l'installation :"
+            echo "  STACK_DEPLOY_KEY=/chemin/cle-usb bash bootstrap.sh"
+            echo "ou un jeton GitHub :"
             echo "  GITHUB_TOKEN=votre-jeton ./bootstrap.sh"
             echo ""
             echo "Pour créer un jeton, suivez l'aide en tête de ce script :"
@@ -248,6 +277,11 @@ else
     fi
 fi
 cd "$STACK_DIR"
+if [ -n "$DEPLOY_SSH" ]; then
+    # Persiste la clé dans la config du dépôt : fetch, ./stack upgrade et parc maj l'utilisent sans jeton
+    git config core.sshCommand "$DEPLOY_SSH"
+    ok "Clé de déploiement enregistrée pour ce dépôt ($DEPLOY_KEY_DEST)"
+fi
 ok "Dépôt prêt à $STACK_DIR"
 
 # -------------------------------------------------------
