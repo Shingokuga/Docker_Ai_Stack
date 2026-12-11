@@ -16,7 +16,7 @@ Config attendue dans `data/basalt/basalt_config.json` (data/ est ignoré par git
 ```json
 {"version":2,
  "models":[{"model":"/models/basalt/Qwen4-35B-A3B-NVFP4.basalt","alias":"chat","gpu":"0",
-   "max-context":262144,"max-running":10,"vision":"dynamic","fit-max-tokens":true,
+   "max-context":272000,"max-running":10,"vision":"dynamic","fit-max-tokens":true,
    "kv":"int8","script-filter":"auto"}],
  "server":{"port":8000,"health-loading":"503",
    "allowed-host":["vllm","vllm:8000","basalt","basalt:8000"]}}
@@ -34,6 +34,10 @@ Config attendue dans `data/basalt/basalt_config.json` (data/ est ignoré par git
 | 10 flux en parallèle (agrégé) | 482 | 921 (prose) ; 2347 (JSON) |
 
 Basalt libère ~30 Go de VRAM : ComfyUI cohabite beaucoup plus à l'aise.
+
+## Contexte et VRAM sous charge (config de production : max-context 272000)
+
+Le pool de KV est élastique : il grandit avec les conversations, son plafond dépend de la VRAM libre et non de `max-running`. Au démarrage : poids 19,6 Go (19,1 en VRAM, 0,5 en RAM), plafond du pool **2 720 000 tokens** pour l'ensemble, contexte 272 000 par requête. Mesure : 10 conversations de 57 000 tokens (570 000 tokens en jeu) = **pic VRAM 34,2 Go**, pic RAM conteneur 25 Go, 0 vide/erreur.
 
 ## Qualité mesurée
 
