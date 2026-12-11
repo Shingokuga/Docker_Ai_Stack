@@ -734,6 +734,38 @@ services:
         aliases: [vllm]
     logging: *default-logging
 
+  # ---------------- Basalt (alternative a SGLang pour le modele « chat », Qwen4-35B-A3B) ----------------
+  # Meme alias reseau (vllm) et meme port (8000) : LiteLLM ne change pas. Les deux ne tiennent pas en VRAM ensemble :
+  #   docker compose stop sglang && docker compose --profile basalt up -d basalt     (bascule vers Basalt)
+  #   docker compose stop basalt && docker compose up -d sglang                       (retour a SGLang)
+  # Config : data/basalt/basalt_config.json. Pack : data/models/basalt/*.basalt. Notes : docs/BASALT.md.
+  basalt:
+    build:
+      context: .
+      dockerfile: Dockerfile.basalt
+    image: ustack-basalt:0.7.3
+    restart: "no"
+    profiles: ["basalt"]
+    ipc: host
+    <<: *gpu
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+    expose:
+      - "8000"
+    volumes:
+      - ${DATA_DIR:-./data}/models:/models:ro
+      - ${DATA_DIR:-./data}/basalt:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 600s
+    networks:
+      ai_net:
+        aliases: [vllm]
+    logging: *default-logging
+
 # MARK: - Passerelle et interface de chat
   # MARK: litellm
   # ---------------- LiteLLM (passerelle OpenAI-compatible) ----------------

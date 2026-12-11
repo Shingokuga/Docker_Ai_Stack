@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+# Moteur d'inference Basalt (https://github.com/jesdga95/basalt, MIT) : alternative a SGLang pour le modele « chat »
+# (Qwen4-35B-A3B). On part de l'archive binaire officielle (pas de compilation) sur le runtime CUDA 13 d'Ubuntu 24.04.
+# Profil compose « basalt » : meme alias reseau (vllm), meme port (8000) que SGLang ; ne jamais lancer les deux ensemble
+# (la VRAM ne tient pas). Voir docs/BASALT.md.
+FROM nvidia/cuda:13.0.2-runtime-ubuntu24.04
+
+ARG BASALT_VERSION=0.7.3
+ARG BASALT_SHA256=800395a6520157e02096d9397548e8da0f492077e13b4c8fbc409659132852a3
+
+# libav* : lecture video (chargees a l'execution) ; python3-venv : le serveur HTTP de Basalt est en Python
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl python3 python3-venv \
+        libavcodec60 libavformat60 libavutil58 libswscale7 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/basalt
+RUN curl -fsSL -o /tmp/basalt.tgz "https://github.com/jesdga95/basalt/releases/download/v${BASALT_VERSION}/basalt-v${BASALT_VERSION}-linux-x64.tar.gz" \
+    && echo "${BASALT_SHA256}  /tmp/basalt.tgz" | sha256sum -c - \
+    && tar xzf /tmp/basalt.tgz -C /opt/basalt --strip-components=1 \
+    && rm /tmp/basalt.tgz \
+    && python3 -m venv .venv \
+    && .venv/bin/pip install --no-cache-dir -r requirements.txt
+
+# HOME=/data : le moteur y range son journal et ses caches (~/.cache/basalt)
+ENV HOME=/data PYTHONUNBUFFERED=1 PATH=/opt/basalt/bin:$PATH
+EXPOSE 8000
+ENTRYPOINT ["basalt", "serve", "--config", "/data/basalt_config.json", "--host", "0.0.0.0"]

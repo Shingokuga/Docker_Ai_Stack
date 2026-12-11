@@ -1,0 +1,71 @@
+# Basalt (alternative à SGLang pour le modèle `chat`) — essai du 11-12/12/2026
+
+Moteur MIT d'inférence locale pour GPU Blackwell, version **0.7.3**, pack `Qwen4-35B-A3B-NVFP4.basalt` (34,4 Go, sha256 `09bc931b…07c0` vérifié). Service `basalt` du `docker-compose.yml` (profil `basalt`, même alias réseau `vllm` et même port 8000 que SGLang : LiteLLM n'a rien à changer).
+
+## Basculer
+
+```bash
+# SGLang -> Basalt (démarre en ~25 s)
+docker compose stop sglang && docker compose --profile basalt up -d basalt
+# Basalt -> SGLang (prêt en ~25 min)
+docker compose stop basalt && docker compose up -d sglang
+```
+Ne jamais lancer `./stack up` pendant que Basalt tourne : il redémarrerait SGLang (conflit VRAM).
+
+Config attendue dans `data/basalt/basalt_config.json` (data/ est ignoré par git) :
+```json
+{"version":2,
+ "models":[{"model":"/models/basalt/Qwen4-35B-A3B-NVFP4.basalt","alias":"chat","gpu":"0",
+   "max-context":262144,"max-running":10,"vision":"dynamic","fit-max-tokens":true,
+   "kv":"int8","script-filter":"auto"}],
+ "server":{"port":8000,"health-loading":"503",
+   "allowed-host":["vllm","vllm:8000","basalt","basalt:8000"]}}
+```
+`allowed-host` est **obligatoire** : sans lui Basalt refuse les requêtes avec `Host: vllm:8000`.
+
+## Ressources (carte RTX 6000D, 85 Go, 600 W)
+
+| | SGLang | Basalt |
+|---|---|---|
+| Démarrage | ~25 min | ~25 s |
+| VRAM | ~53 Go (55 Go total GPU) | ~22-23 Go |
+| RAM conteneur | ~34 Go | 24,5 Go (34 Go avec `ple-io ram`, sans gain) |
+| 1 flux, tok/s | 138-163 | 366-395 |
+| 10 flux en parallèle (agrégé) | 482 | 921 (prose) ; 2347 (JSON) |
+
+Basalt libère ~30 Go de VRAM : ComfyUI cohabite beaucoup plus à l'aise.
+
+## Qualité mesurée
+
+- Fragments chinois collés aux mots français : SGLang 33 % des réponses par défaut (10/30), ~2-7 % avec T0,7/top_p0,8 ; **Basalt 0/60** (avec `script-filter auto`, qui pénalise les écritures étrangères selon le prompt), à T1,0 comme à T0,7.
+- Messages vides : 0/40 calculs simples ; 10 requêtes de 56 705 tokens : 0 vide, 0 tronqué, 0 erreur (91 s).
+- Non testé : agents réels (`test-conseil-conversations.py`, `eval-agents.py`), appels d'outils via Open WebUI, streaming, vision, ComfyUI en même temps.
+
+## Réglages essayés (médianes tok/s : prose raisonnement / prose / JSON / code / 10 flux JSON)
+
+| Variante | | | | | |
+|---|---|---|---|---|---|
+| A base (max-running 10) | 393 | 353 | 650 | 728 | 2347 |
+| B + ple-io ram | 395 | 351 | 652 | 719 | 2540 |
+| C B + max-running 5 | 387 | 362 | 633 | 694 | 1597 |
+| D C + kv nvfp4 | 358 | 340 | 630 | 672 | 1608 |
+| E C + suffix-draft 2 | 383 | 359 | 652 | 700 | 1748 |
+| F C + suffix-draft 6 | 390 | 356 | 664 | 727 | 1684 |
+| G C + drafter mtp | 394 | 349 | 754 | 648 | 1531 |
+| H C + relaxed-drafting 0,5 | 395 | 359 | 668 | 727 | 1598 |
+
+Aucun réglage ne change la vitesse de façon notable. `max-running 10` garde un meilleur débit agrégé que 5 (à 300+ tok/s par flux, 5 suffisent en pratique, mais 10 ne coûte rien en VRAM). `kv nvfp4` est plus lent : garder `int8`. `relaxed-drafting` change la sortie : à éviter.
+
+## Banc officiel `basalt-bench --community` (preset communautaire, GPU libre)
+
+Notre carte : total 496 tok/s (conv 213 / struct 774 / prose 246), prefill 16k 18 467 tok/s, 64k 22 325 tok/s. Taux d'acceptation du drafter identiques à ceux de la communauté (66/94,5/59 % contre 65/94/59 %) : le moteur se comporte pareil, le plafond vient de la carte. Les meilleurs résultats publics (RTX PRO 6000 Blackwell : 952 au total) utilisent exactement le preset standard `--max-context 66661 --kv int8`, sans réglage caché. Notre « RTX 6000D » est une variante au débit mémoire probablement inférieur (le décodage est limité par la bande passante) : on ne rattrapera pas ces chiffres par des réglages. Résultat non soumis au dépôt communautaire (envoi = action publique, à décider).
+
+## Risques connus (issues Basalt ouvertes)
+
+- #1648 : faux appels d'outils après de longues générations (~40 % rapporté) ; #1391 : appel d'outil écrit avant `</think>` perdu ; #1413 : premier mot manquant en contexte profond ; #2189 : écho d'une phrase de clôture avec un budget de réflexion serré. 440 issues ouvertes au total : moteur jeune. **Avant de basculer la production, rejouer les harnais d'agents** (appels d'outils surtout).
+- Pas de correctif de poids tiers utilisé (risque supply-chain).
+- Pilote ≥ R580 requis ; le nôtre (595.112.07) convient.
+
+## Recommandation
+
+Basalt est nettement meilleur sur : vitesse (×2,3-2,5 par flux), VRAM (÷2,4), démarrage (25 s contre 25 min) et fragments chinois (0 contre 2-33 %). Le risque est la fiabilité des appels d'outils, non mesurée ici. Plan : lancer les harnais agents sous Basalt ; si 2 passages consécutifs sont verts, passer en production.
