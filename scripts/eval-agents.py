@@ -39,6 +39,7 @@ import uuid
 from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import references  # noqa: E402
 from webui_common import ROOT, active_services, connect, err, info, items, ok, openwebui_db, read_env, warn  # noqa: E402
 
 EVALS = os.path.join(ROOT, "openwebui-agents", "evals.json")
@@ -372,6 +373,18 @@ def juger(cas, msg, fini):
         images = [f for f in (msg.get("files") or []) if isinstance(f, dict) and f.get("type") == "image"]
         res.append(("image attachee a la reponse", bool(images), str(len(images)) + " image(s) dans message.files"))
     contenu = msg.get("content") or ""
+    # Criteres communs a tous les cas (mesures du 11/12/2026 : reponses vides, fragments chinois dans le francais)
+    if fini and not msg.get("error"):
+        visible = re.sub(r"<details.*?</details>", "", contenu, flags=re.S).strip()
+        res.append(("reponse non vide", bool(visible), "message vide" if not visible else ""))
+        cjk = re.findall(r"[぀-ヿ㐀-䶿一-鿿]+", visible)
+        if not cas.get("cjk_ok"):  # cjk_ok : true quand le cas demande volontairement du chinois/japonais
+            res.append(("aucun fragment chinois/japonais", not cjk, ("trouve : " + ", ".join(cjk[:4])) if cjk else ""))
+    if cas.get("references_tracees"):  # opt-in : DOI/arXiv/URL/article cites = vus dans un resultat d'outil
+        faux = [n for n in references.auditer_message(msg, str(cas.get("message") or ""))
+                if not n["declare_non_verifie"]]
+        res.append(("references tracees (vues dans un outil)", not faux,
+                    ", ".join("%s %s" % (n["type"], n["id"]) for n in faux[:5])))
     motifs = cas.get("contenu", [])
     for motif in [motifs] if isinstance(motifs, str) else motifs:  # une chaine seule vaut une liste d'un motif
         try:

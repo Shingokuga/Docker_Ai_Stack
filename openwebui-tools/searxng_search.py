@@ -1,7 +1,7 @@
 """
 title: Recherche web (SearXNG)
 author: Stack Universelle AI
-version: 1.0.0
+version: 1.1.0
 description: Recherche sur le web via l'instance SearXNG locale (metamoteur sans pistage) : web, actualites, images, videos, science, code.
 requirements: httpx, pydantic
 """
@@ -20,6 +20,20 @@ PERIODES = ("", "day", "week", "month", "year")
 # duckduckgo...) bloquent l'IP du serveur quand les requetes s'enchainent ; c'est la recherche gratuite sans cle.
 _CACHE: dict = {}
 _CACHE_DUREE = 1800
+
+
+def moteurs_en_echec(data):
+    """Ligne d'avertissement (vide si tout va bien) listant les moteurs SearXNG qui n'ont pas repondu."""
+    morts = []
+    for e in data.get("unresponsive_engines") or []:
+        nom = e[0] if isinstance(e, (list, tuple)) and e else str(e)
+        raison = e[1] if isinstance(e, (list, tuple)) and len(e) > 1 else "sans reponse"
+        morts.append("%s (%s)" % (nom, raison))
+    if not morts:
+        return ""
+    return ("\n\nATTENTION : %d moteur(s) n'ont pas repondu : %s. Les resultats ci-dessus sont PARTIELS : "
+            "ne les presente pas comme l'ensemble du web, et dis a l'utilisateur ce qui n'a pas pu etre verifie."
+            % (len(morts), ", ".join(morts[:8])))
 
 
 def cache_lire(cle):
@@ -104,8 +118,11 @@ class Tools:
 
         resultats = data.get("results", [])[:nombre]
         await self._statut(__event_emitter__, str(len(resultats)) + " resultat(s)", True)
+        # Moteurs que SearXNG n'a pas pu interroger (403, captcha, suspendu, delai) : sans cette ligne l'agent
+        # prend une liste partielle ou vide pour la reponse complete du web et construit dessus.
+        avertissement = moteurs_en_echec(data)
         if not resultats:
-            return erreur or ("Aucun resultat pour '" + requete + "'. Reformule avec d'autres mots-cles.")
+            return (erreur or ("Aucun resultat pour '" + requete + "'. Reformule avec d'autres mots-cles.")) + avertissement
 
         lignes = []
         reponses = data.get("answers") or []
@@ -120,7 +137,7 @@ class Tools:
                 + ("\n   " + extrait if extrait else "")
                 + "\n   Source : " + str(res.get("engine", "?"))
             )
-        return "\n".join(lignes)
+        return "\n".join(lignes) + avertissement
 
     async def moteurs_disponibles(self, __event_emitter__=None) -> str:
         """
