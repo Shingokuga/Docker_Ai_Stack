@@ -68,7 +68,9 @@ Détails et architecture : [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 ./stack marque-pages      # dossier de marque-pages à importer dans le navigateur (--ouvrir : ouvre les pages)
 ./stack llm status         # état du modèle principal (Qwen) et d'Inkling-2-Mini
 ./stack llm inkling        # éteint Qwen, allume Inkling-2-Mini
-./stack llm qwen           # éteint Inkling, rallume Qwen
+./stack llm qwen           # éteint Inkling (ou Flash-Next), rallume Qwen
+./stack llm flash          # éteint Qwen et ComfyUI, allume Qwen3.8-Flash-Next (audit de nuit)
+./stack audit-nocturne --cron   # audit d'amélioration chaque nuit à 01:30, rapport dans Open WebUI
 ```
 
 > ⚠️ **N'appelez pas `docker compose` en direct.** Les versions des images vivent dans

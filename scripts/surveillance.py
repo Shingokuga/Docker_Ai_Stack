@@ -124,6 +124,12 @@ def controles(env, precedent):
         recente = max((os.path.getmtime(os.path.join(racine, d)) for d in bonnes), default=0)
         if time.time() - recente > 26 * 3600:
             pb["sauvegarde"] = ("alerte", "Aucune sauvegarde reussie depuis plus de 26 h")
+    # 7. Audit de nuit en cours (scripts/audit-nocturne.py) : le modele de chat et ComfyUI sont eteints VOLONTAIREMENT
+    # pour laisser la carte a Qwen3.8-Flash-Next. Le drapeau expire apres 8 h (audit plante sans nettoyer : l'alerte revient).
+    drapeau = os.path.join(ROOT, "data", "audit-nocturne", "en-cours")
+    if os.path.exists(drapeau) and time.time() - os.path.getmtime(drapeau) < 8 * 3600:
+        for cle in ("conteneur:sglang", "conteneur:vllm", "conteneur:comfyui", "modele", "gpu:sglang-memoire"):
+            pb.pop(cle, None)
     return pb, infos, en_marche, gpu
 
 

@@ -173,3 +173,22 @@ Attention : `docker image prune` supprime les images inutilisées de tout l'hôt
 ## Données personnelles (RGPD)
 
 Export et effacement complet d'un compte, inventaire des données, points à décider : [RGPD.md](RGPD.md).
+
+
+## Audit d'amélioration de nuit : `./stack audit-nocturne`
+
+```bash
+./stack audit-nocturne --cron           # installe la tâche (AUDIT_HEURE du .env, 01:30 par défaut)
+./stack audit-nocturne --maintenant     # lance un audit tout de suite
+./stack audit-nocturne --etat           # tâche installée, dernier rapport
+./stack audit-nocturne --retirer-cron
+```
+
+À l'heure dite : Qwen4 et ComfyUI s'éteignent, **Qwen3.8-Flash-Next** démarre (`./stack llm flash`, chargement jusqu'à 15 min), neuf agents explorent le dépôt **en lecture seule** (agents et prompts, outils, infrastructure, modèles, exploitation, tests, sécurité, expérience, veille web via SearXNG) et notent leurs constats, puis une synthèse écrit le rapport (priorités impact/effort, gains rapides, chantiers, veille sourcée).
+
+- **Rapport** : `data/audit-nocturne/AAAA-MM-JJ.md` (+ `.json` des constats bruts) et une conversation par nuit dans le dossier Open WebUI **« Rapports d'amélioration »** (compte administrateur de `.env`).
+- **Retour du chat garanti** : Qwen4 est rallumé (et ComfyUI s'il tournait) dans tous les cas, échec ou délai dépassé compris. Délai total : `AUDIT_DUREE_MAX_MIN` (180). Pendant l'audit le chat est indisponible ; la surveillance est mise en sourdine (`data/audit-nocturne/en-cours`, expire après 8 h).
+- **Garde-fous** : aucun outil d'écriture ; `.env`, `data/`, `.git/` illisibles ; secrets masqués ; pages web internes refusées.
+- Flash-Next n'est pas branché sur LiteLLM : le script l'interroge directement (port 8000 du conteneur `vllm-b12x`).
+- Réglages `.env` facultatifs : `AUDIT_HEURE`, `AUDIT_DUREE_MAX_MIN`, `AUDIT_AGENTS_PARALLELES` (3), `AUDIT_ETAPES_MAX` (30).
+- ⚠️ Prévoir qu'il ne chevauche pas la sauvegarde (03:30) ni l'évaluation hebdomadaire des agents (dimanche 04:00, elle a besoin du chat) : l'audit rend le chat avant 04:30 au plus tard avec 180 min ; réduire `AUDIT_DUREE_MAX_MIN` à 120 si besoin.

@@ -1534,27 +1534,34 @@ cmd_clean() {
 dc_compose() { docker compose --env-file versions.env --env-file .env "$@"; }
 cmd_llm() {
     local target="${1:-status}"
-    local qwen_up=0 inkling_up=0 running principal=vllm
+    local qwen_up=0 inkling_up=0 flash_up=0 running principal=vllm
     # Famille qwen4 : le serveur principal est SGLang (profil sglang), sinon vLLM.
     case ",$(env_file_value .env COMPOSE_PROFILES || echo "")," in *,sglang,*) principal=sglang ;; esac
-    running=$(dc_compose --profile "$principal" --profile vllm-inkling ps --services --status running 2>/dev/null || true)
+    running=$(dc_compose --profile "$principal" --profile vllm-inkling --profile vllm-b12x ps --services --status running 2>/dev/null || true)
     if printf '%s\n' "$running" | grep -qx "$principal"; then qwen_up=1; fi
     if printf '%s\n' "$running" | grep -qx vllm-inkling; then inkling_up=1; fi
+    if printf '%s\n' "$running" | grep -qx vllm-b12x; then flash_up=1; fi
     case "$target" in
         status)
-            local qstate istate
+            local qstate istate fstate
             if [ "$qwen_up" -eq 1 ]; then qstate='en marche'; else qstate='arrêté'; fi
             if [ "$inkling_up" -eq 1 ]; then istate='en marche'; else istate='arrêté'; fi
+            if [ "$flash_up" -eq 1 ]; then fstate='en marche'; else fstate='arrêté'; fi
             echo "📊 Modèles de chat"
-            echo "   Qwen (modèle principal) : $qstate"
+            echo "   Qwen (modèle principal)  : $qstate"
             echo "   Inkling-2-Mini           : $istate"
+            echo "   Qwen3.8-Flash-Next       : $fstate (audit de nuit, hors LiteLLM)"
             echo ""
-            echo "Usage : ./stack llm qwen | ./stack llm inkling"
+            echo "Usage : ./stack llm qwen | ./stack llm inkling | ./stack llm flash"
             ;;
         qwen)
             if [ "$inkling_up" -eq 1 ]; then
                 echo "Arrêt d'Inkling-2-Mini (libère la VRAM)..."
                 dc_compose --profile vllm-inkling stop vllm-inkling || return 1
+            fi
+            if [ "$flash_up" -eq 1 ]; then
+                echo "Arrêt de Qwen3.8-Flash-Next (libère la VRAM)..."
+                dc_compose --profile vllm-b12x stop vllm-b12x || return 1
             fi
             echo "Démarrage du modèle principal (Qwen)..."
             dc_compose --profile "$principal" up -d --no-deps "$principal" || return 1
@@ -1565,13 +1572,37 @@ cmd_llm() {
                 echo "Arrêt du modèle principal (Qwen) (libère la VRAM)..."
                 dc_compose --profile "$principal" stop "$principal" || return 1
             fi
+            if [ "$flash_up" -eq 1 ]; then
+                echo "Arrêt de Qwen3.8-Flash-Next (libère la VRAM)..."
+                dc_compose --profile vllm-b12x stop vllm-b12x || return 1
+            fi
             echo "Démarrage d'Inkling-2-Mini..."
             dc_compose --profile vllm-inkling up -d --no-deps vllm-inkling || return 1
             echo "✅ Inkling lancé. Attends la fin du chargement (poids + cache KV) :"
             echo "   docker logs -f ustack-vllm-inkling-1"
             ;;
+        flash)
+            # Qwen3.8-Flash-Next prend 97,5 % de la carte (profil vllm-b12x) : tout le reste s'éteint d'abord.
+            # Il n'est PAS branché sur LiteLLM (« chat » ne le voit pas) : c'est l'audit de nuit qui l'interroge
+            # directement (scripts/audit-nocturne.py). Retour a la normale : ./stack llm qwen.
+            if [ "$inkling_up" -eq 1 ]; then
+                echo "Arrêt d'Inkling-2-Mini (libère la VRAM)..."
+                dc_compose --profile vllm-inkling stop vllm-inkling || return 1
+            fi
+            if [ "$qwen_up" -eq 1 ]; then
+                echo "Arrêt du modèle principal (Qwen) (libère la VRAM)..."
+                dc_compose --profile "$principal" stop "$principal" || return 1
+            fi
+            if dc_compose --profile comfyui ps --services --status running 2>/dev/null | grep -qx comfyui; then
+                echo "Arrêt de ComfyUI (Flash-Next exige la carte entière)..."
+                dc_compose --profile comfyui stop comfyui || return 1
+            fi
+            echo "Démarrage de Qwen3.8-Flash-Next (chargement : jusqu'à 15 minutes)..."
+            dc_compose --profile vllm-b12x up -d --no-deps vllm-b12x || return 1
+            echo "✅ Flash-Next lancé. Suivre : ./stack logs -f vllm-b12x"
+            ;;
         *)
-            echo "❌ cible inconnue : $target (attendu : qwen, inkling ou status)" >&2
+            echo "❌ cible inconnue : $target (attendu : qwen, inkling, flash ou status)" >&2
             return 1
             ;;
     esac
@@ -1847,6 +1878,11 @@ case "${1:-}" in
     eval-hebdo)
         # evaluation complete des agents + bilan Telegram (alerte si regression) ; --cron : dimanche 04:00
         exec python3 scripts/eval-hebdo.py "${@:2}"
+        ;;
+    audit-nocturne)
+        # audit d'amelioration de nuit : Qwen4 s'eteint, Qwen3.8-Flash-Next explore la stack (9 agents, web) et ecrit un rapport
+        # dans Open WebUI (dossier « Rapports d'amelioration ») ; --cron (AUDIT_HEURE, 01:30), --maintenant, --etat
+        exec python3 scripts/audit-nocturne.py "${@:2}"
         ;;
     rapport-quotidien)
         # dossier « Administration » + rapport d'exploitation chaque matin (pipe rapport_quotidien) ; --maintenant
