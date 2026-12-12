@@ -342,6 +342,9 @@ Le dépôt ne contient aucun fichier LFS.
 ### Mise à jour de la stack
 
 ```bash
+# Voie recommandée : ./stack update (images) et ./stack upgrade (dépôt) — sauvegarde, test de santé, rollback automatique.
+# Voie manuelle (sans retour arrière) :
+
 # 1. Mettre à jour le dépôt
 git pull
 
@@ -438,10 +441,10 @@ chat-ai, automatisation, suivi-ia, admin, documents, api, stockage, certificat, 
 
 Les secrets sont générés automatiquement par `install.sh`. Le script `scripts/gen-secrets.sh` peut être utilisé pour les régénérer.
 
-### Vérification de la cohérence
-
-Le script `scripts/stack-consistency-check.py` vérifie la cohérence entre les versions dans `versions.env`, les tags dans les fichiers compose, et les documents.
+### Vérification de l'installation
 
 ```bash
-python3 scripts/stack-consistency-check.py
+./test-stack.sh --wait 120     # contrôles de santé de tous les services (37 contrôles)
+python3 scripts/surveillance.py --etat    # problèmes en cours (conteneurs, GPU, disque, modèle)
+python3 scripts/garde-crons.py --etat     # état de chaque tâche planifiée (sauvegarde, purge, évaluations…)
 ```

@@ -683,7 +683,7 @@
         "executer_video",
         "generer_image"
       ],
-      "delai": 900
+      "limite": 900
     },
     {
       "id": "err-vd-format-inconnu",

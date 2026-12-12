@@ -1,7 +1,7 @@
 """
 title: Conseil d'experts
 author: Stack Universelle AI
-version: 1.1.0
+version: 1.1.1
 description: Protocole « conseil » en trois etages (inspire de karpathy/llm-council) : N personas du modele repondent a la question en parallele (limite de mots), puis se notent anonymement (Reponse A/B/C, ordre melange, chacun ne classe QUE les reponses qu'il n'a pas ecrites), puis un President synthetise la reponse finale avec verdict impose (vote majoritaire si la question propose des options). Option TOUR_REVISION : un tour de revision borne avant la revue. Reserve aux questions de jugement (strategie, arbitrage, revue) : coute N+N+1 appels modele (+N si revision), lent.
 requirements: httpx, pydantic
 """
@@ -306,7 +306,9 @@ class Tools:
         # plus fiable sur taches verifiables (+5,1 pts, etude governance), sans juge LLM supplementaire.
         options_explicites = re.search(
             r"(?im)(?:^|\n)\s*[-*]?\s*[A-E][.)]\s|\boptions?\s*:?\s*[A-E]\b|\b(?:choix|voie)\s*:?\s*[A-E]\b"
-            r"|\b[A-E]\s*/\s*[A-E]\b|\boui\s+ou\s+non\b|\bchoisi[s]?z?\s+entre\b", question)
+            r"|\b[A-E]\s*/\s*[A-E]\b|\boui\s+ou\s+non\b|\bchoisi[s]?z?\s+entre\b"
+            # options enumerees SUR UNE LIGNE (« A. ... ; B. ... ; C. ... »), forme que prend la question quand l'agent la reformule
+            r"|(?s:\bA[.)]\s+\S.{2,400}?[;,.]\s*B[.)]\s+\S)", question)
         vote_note = ("""
 - La question propose des options explicites. Dans la section « Verdict », commence par le vote :
   une ligne par expert indiquant l'option qu'il recommande d'apres sa reponse, puis une derniere

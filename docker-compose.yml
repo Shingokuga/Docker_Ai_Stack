@@ -30,6 +30,7 @@ services:
   postgres:
     image: ${IMG_POSTGRES:?IMG_POSTGRES manquant (versions.env)}
     restart: unless-stopped
+    mem_limit: ${POSTGRES_MEM_LIMIT:-8g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
     environment:
       TZ: ${TZ:-Europe/Paris}
       POSTGRES_USER: postgres
@@ -57,6 +58,7 @@ services:
   redis:
     image: ${IMG_REDIS:?IMG_REDIS manquant (versions.env)}
     restart: unless-stopped
+    mem_limit: ${REDIS_MEM_LIMIT:-2g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
     command: >-
       redis-server
       --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD manquant}
@@ -85,6 +87,7 @@ services:
   qdrant:
     image: ${IMG_QDRANT:?IMG_QDRANT manquant (versions.env)}
     restart: unless-stopped
+    mem_limit: ${QDRANT_MEM_LIMIT:-16g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
     environment:
       TZ: ${TZ:-Europe/Paris}
       QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY manquant}
@@ -773,7 +776,7 @@ services:
     image: ${IMG_LITELLM:?IMG_LITELLM manquant (versions.env)}
     restart: unless-stopped
     # Limites adaptables par client dans .env (0 = illimite) : LITELLM_MEM_LIMIT=6g, LITELLM_CPUS=4
-    mem_limit: ${LITELLM_MEM_LIMIT:-0}
+    mem_limit: ${LITELLM_MEM_LIMIT:-4g}  # usage mesure ~1 Go ; 0 = illimite
     cpus: ${LITELLM_CPUS:-0}
     depends_on:
       postgres:
@@ -833,7 +836,7 @@ services:
     image: ${IMG_OPENWEBUI:?IMG_OPENWEBUI manquant (versions.env)}
     restart: unless-stopped
     # Limites adaptables par client dans .env (0 = illimite) : OPENWEBUI_MEM_LIMIT=6g, OPENWEBUI_CPUS=4
-    mem_limit: ${OPENWEBUI_MEM_LIMIT:-0}
+    mem_limit: ${OPENWEBUI_MEM_LIMIT:-6g}  # usage mesure ~0,7 Go ; 0 = illimite
     cpus: ${OPENWEBUI_CPUS:-0}
     depends_on:
       postgres:
@@ -968,6 +971,7 @@ services:
   n8n:
     image: ${IMG_N8N:?IMG_N8N manquant (versions.env)}
     restart: unless-stopped
+    mem_limit: ${N8N_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
     depends_on:
       postgres:
         condition: service_healthy
@@ -1043,6 +1047,7 @@ services:
   n8n-worker:
     image: ${IMG_N8N:?IMG_N8N manquant (versions.env)}
     restart: unless-stopped
+    mem_limit: ${N8N_WORKER_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
     command: ["worker"]
     depends_on:
       n8n:
@@ -1616,6 +1621,7 @@ services:
   langfuse-worker:
     image: ${IMG_LANGFUSE_WORKER:?IMG_LANGFUSE_WORKER manquant (versions.env)}
     restart: unless-stopped
+    mem_limit: ${LANGFUSE_WORKER_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
     depends_on: &langfuse-depends-on
       postgres:
         condition: service_healthy
@@ -1675,6 +1681,7 @@ services:
   langfuse-web:
     image: ${IMG_LANGFUSE_WEB:?IMG_LANGFUSE_WEB manquant (versions.env)}
     restart: unless-stopped
+    mem_limit: ${LANGFUSE_WEB_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
     depends_on: *langfuse-depends-on
     environment:
       <<: *langfuse-env
@@ -1751,7 +1758,7 @@ services:
   # Surveille les événements Docker et redémarre automatiquement les conteneurs qui deviennent "unhealthy".
   # Utile pour les services qui peuvent se bloquer sans quitter (deadlock, boucle infinie).
   autoheal:
-    image: willfarrell/autoheal:latest
+    image: ${IMG_AUTOHEAL:-willfarrell/autoheal@sha256:fbfb91b1238916f5cce07968ff400a1c17ef377081194b0d0c15c6c86b751272}
     restart: unless-stopped
     environment:
       - AUTOHEAL_CONTAINER_LABEL=all  # Surveille tous les conteneurs avec un healthcheck

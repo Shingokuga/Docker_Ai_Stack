@@ -123,7 +123,17 @@ La rotation des logs est déjà configurée dans `docker-compose.yml` pour les 2
 
 ### Mise à jour des versions des images
 
-Les versions sont définies dans `versions.env`:
+**Voie recommandée** (sauvegarde automatique, test de santé, retour arrière si ça casse) :
+
+```bash
+./stack update --dry-run     # voir ce qui changerait
+./stack update               # mise à jour des images, avec rollback automatique en cas d'échec
+./stack upgrade --check      # mise à jour de l'installation elle-même (code du dépôt), puis sans --check
+```
+
+Sur un client : `./stack parc maj <client>` depuis l'instance principale, jamais `./stack upgrade` à la main.
+
+**Voie manuelle** (à éviter : aucun retour arrière automatique). Les versions sont définies dans `versions.env`:
 
 ```bash
 # 1. Modifier versions.env avec les nouvelles versions

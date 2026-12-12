@@ -88,7 +88,7 @@ def openwebui_db():
                            capture_output=True, text=True)
         for ligne in r.stdout.splitlines():
             if ligne.startswith("DATABASE_URL="):
-                m = re.search(r"/([A-Za-z0-9_]+)(?:\?|$)", ligne.split("=", 1)[1].strip())
+                m = re.search(r"/([A-Za-z0-9_-]+)(?:\?|$)", ligne.split("=", 1)[1].strip())
                 if m:
                     return m.group(1)
     return "openwebui"

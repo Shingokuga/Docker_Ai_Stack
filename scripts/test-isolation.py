@@ -36,7 +36,7 @@ def _openwebui_db():
     if cid:
         env = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid[0]],
                              capture_output=True, text=True).stdout
-        m = re.search(r"DATABASE_URL=\S*?/([A-Za-z0-9_]+)(?:\?|$)", env)
+        m = re.search(r"DATABASE_URL=\S*?/([A-Za-z0-9_-]+)(?:\?|$)", env)
         if m:
             return m.group(1)
     return "openwebui"

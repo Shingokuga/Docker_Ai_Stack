@@ -37,6 +37,8 @@ JOURNAL = os.path.join(DOSSIER, "alertes.log")
 TEMP_MAX = 85
 DISQUE_MIN_POURCENT = 10
 FAUX_OOM = "would exceed allowed memory"
+# Moteurs du modele de chat, interchangeables sur le meme port/alias (docs/BASALT.md) : un seul tourne a la fois.
+MOTEURS_CHAT = ("sglang", "basalt")
 
 
 def sh(*cmd, timeout=60):
@@ -64,6 +66,12 @@ def controles(env, precedent):
     for svc in precedent.get("en_marche", []):
         if svc not in en_marche and "conteneur:" + svc not in pb:
             pb["conteneur:" + svc] = ("alerte", "Service %s ne tourne plus (il tournait au controle precedent)" % svc)
+    # Un moteur de chat qui tourne rend l'arret de l'autre normal (bascule volontaire SGLang <-> Basalt).
+    moteur = next((m for m in MOTEURS_CHAT if m in en_marche), None)
+    if moteur:
+        for autre in MOTEURS_CHAT:
+            if autre != moteur:
+                pb.pop("conteneur:" + autre, None)
     # 2. GPU
     g = sh("nvidia-smi", "--query-gpu=temperature.gpu,memory.used,memory.total,power.draw", "--format=csv,noheader,nounits")
     gpu = {}
@@ -71,10 +79,15 @@ def controles(env, precedent):
         msg = (g.stdout + g.stderr).strip()[:200]
         pb["gpu"] = ("critique", "Carte graphique injoignable (nvidia-smi : %s). Pilote mis a jour sans redemarrage ?" % msg)
     else:
-        t, used, total, watts = [float(x) for x in g.stdout.strip().split(",")[:4]]
-        gpu = {"temperature": t, "vram_mo": used, "vram_total_mo": total, "watts": watts}
-        if t >= TEMP_MAX:
-            pb["gpu:temperature"] = ("alerte", "Carte graphique a %d C (seuil %d C)" % (t, TEMP_MAX))
+        try:
+            t, used, total, watts = [float(x) for x in g.stdout.strip().split(",")[:4]]
+        except ValueError:
+            # « [N/A] » ou sortie tronquee : ne pas faire planter toute la surveillance pour une valeur illisible
+            pb["gpu:lecture"] = ("alerte", "Lecture de nvidia-smi illisible : %r" % g.stdout.strip()[:120])
+        else:
+            gpu = {"temperature": t, "vram_mo": used, "vram_total_mo": total, "watts": watts}
+            if t >= TEMP_MAX:
+                pb["gpu:temperature"] = ("alerte", "Carte graphique a %d C (seuil %d C)" % (t, TEMP_MAX))
     # 2b. SGLang a court de memoire GPU : le moteur reessaie ses allocations (« CUDACachingAllocator ... OOM ») et
     # chaque reponse ralentit (82 s au lieu de 5 s le 2026-12-07). Cause : de tres longues conversations gonflent les
     # tampons que PyTorch ne rend jamais ; seul un redemarrage libere la carte.
@@ -93,7 +106,7 @@ def controles(env, precedent):
                 pb["disque:" + nom] = ("alerte", "Disque %s presque plein : %.0f %% libre (%d Go)" % (nom, libre, u.free // 2**30))
     # 4. Modele de chat : un vrai appel d'un jeton (detecte SGLang bloque, pas seulement arrete)
     ip = cwt.container_ip("litellm")
-    if ip and "sglang" in en_marche:
+    if ip and moteur:
         cle = env.get("LITELLM_INSTANCE_KEY") or env.get("LITELLM_MASTER_KEY", "")
         req = urllib.request.Request("http://%s:4000/v1/chat/completions" % ip, method="POST",
                                      data=json.dumps({"model": "chat", "max_tokens": 1,
@@ -106,8 +119,7 @@ def controles(env, precedent):
                 pb["modele"] = ("alerte", "Le modele de chat repond tres lentement (%.0f s pour un jeton)" % (time.time() - t0))
         except Exception as e:
             pb["modele"] = ("critique", "Le modele de chat ne repond plus (%s). Les utilisateurs recoivent une erreur." % type(e).__name__)
-    elif "sglang" in precedent.get("en_marche", []) and "sglang" not in en_marche:
-        pass  # deja signale par la regle des conteneurs
+    # (moteur arrete : deja signale par la regle des conteneurs)
     # 5. ComfyUI : faux manque de memoire -> redemarrage automatique (vu le 2026-12-06 apres un reboot)
     if "comfyui" in en_marche:
         logs = sh("docker", "logs", "--since", "6m", "comfyui")
@@ -124,6 +136,15 @@ def controles(env, precedent):
         recente = max((os.path.getmtime(os.path.join(racine, d)) for d in bonnes), default=0)
         if time.time() - recente > 26 * 3600:
             pb["sauvegarde"] = ("alerte", "Aucune sauvegarde reussie depuis plus de 26 h")
+    # 7. Le garde des taches cron (scripts/garde-crons.py) tourne-t-il ? Il surveille toutes les autres taches,
+    # y compris celle-ci : on se surveille mutuellement.
+    if "# ustack-garde-crons" in cron:
+        try:
+            fin = json.load(open(os.path.join(DOSSIER, "crons", "garde-crons.json")))["fin"]
+            if time.time() - fin > 40 * 60:
+                pb["garde-crons"] = ("alerte", "Le garde des taches cron n'a pas tourne depuis %d min" % ((time.time() - fin) // 60))
+        except (OSError, ValueError, KeyError):
+            pass  # pas encore execute depuis l'enveloppe
     return pb, infos, en_marche, gpu
 
 
@@ -173,7 +194,10 @@ def main():
     if "--test" in sys.argv:
         envoyer(env, [("info", "Alerte de test : la chaine surveillance -> n8n -> Telegram fonctionne.")])
         return 0
-    precedent = json.load(open(ETAT)) if os.path.exists(ETAT) else {}
+    try:
+        precedent = json.load(open(ETAT)) if os.path.exists(ETAT) else {}
+    except ValueError:
+        precedent = {}  # etat.json illisible (ecriture interrompue) : repartir de zero plutot que ne plus rien surveiller
     pb, infos, en_marche, gpu = controles(env, precedent)
     if "--etat" in sys.argv:
         print(json.dumps({"problemes": pb, "gpu": gpu, "services": len(en_marche)}, indent=1, ensure_ascii=False))

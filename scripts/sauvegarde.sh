@@ -9,8 +9,9 @@
 # Mettre SAUVEGARDES_DIR sur le NAS quand il existera.
 #   postgres.sql.gz        toutes les bases (Open WebUI, n8n, LiteLLM, Langfuse) : pg_dumpall
 #   qdrant/<collection>.snapshot   snapshots via l'API (fichiers, connaissances, memoires)
-#   fichiers.tar.gz        data/{open-webui (sans cache), studio-video/projets, comfyui/output, comfyui/input, n8n, n8n_shared}
+#   fichiers.tar.gz        data/{dossier Open WebUI reel (open-webui-14...) + open-webui (sans cache), studio-video/projets, comfyui/output, comfyui/input, n8n, n8n_shared}
 #   langfuse.tar.gz        data/s3 (seulement si SAUVEGARDE_LANGFUSE=true ; ClickHouse : sauvegarde-pre-maj.sh)
+#   open-webui.txt         base et dossier Open WebUI reellement sauvegardes (lus par --verifier)
 #   versions.env, .env, depot.txt (commit git)
 # Rotation : SAUVEGARDE_GARDER (defaut 7) quotidiennes + les sauvegardes du dimanche des 4 dernieres semaines.
 # Restauration complete : voir docs/SAUVEGARDES.md.
@@ -29,6 +30,20 @@ IMAGE=$(grep -E '^IMG_POSTGRES=' versions.env | cut -d= -f2)
 root() { local dest=$1; shift; docker run --rm --user 0 --entrypoint "$1" -v "$PWD/$DATA_DIR:/data:ro" -v "$dest:/sauv" "$IMAGE" "${@:2}"; }
 actif() { "${DC[@]}" ps --services --status running 2>/dev/null | grep -qx "$1"; }
 log() { echo "[$(date +%T)] $*"; }
+# Base et dossier de donnees REELLEMENT utilises par Open WebUI (lus sur le conteneur qui tourne).
+# Une maj peut creer une nouvelle base / un nouveau dossier (v0.14 : openwebui14, data/open-webui-14) :
+# ne jamais coder « openwebui » ni « open-webui » en dur (AGENTS.md §8), sinon la sauvegarde rate les donnees vivantes.
+OWUI_DB=openwebui; OWUI_DIR=open-webui
+resoudre_owui() {
+    local cid url src racine
+    cid=$("${DC[@]}" ps -q open-webui 2>/dev/null | head -1)
+    [[ -n "$cid" ]] || return 0
+    url=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$cid" | grep -m1 '^DATABASE_URL=' || true)
+    if [[ "$url" =~ /([A-Za-z0-9_-]+)(\?.*)?$ ]]; then OWUI_DB=${BASH_REMATCH[1]}; fi
+    src=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/app/backend/data"}}{{.Source}}{{end}}{{end}}' "$cid")
+    racine=$(realpath "$DATA_DIR" 2>/dev/null || echo "$DATA_DIR")
+    if [[ -n "$src" && "$src" == "$racine"/* && "${src#"$racine"/}" != */* ]]; then OWUI_DIR=${src#"$racine"/}; fi
+}
 
 if [[ "${1:-}" == "--cron" ]]; then
     HEURE=$(lire_env SAUVEGARDE_HEURE); HEURE=${HEURE:-03:30}
@@ -38,7 +53,7 @@ if [[ "${1:-}" == "--cron" ]]; then
 fi
 
 if [[ "${1:-}" == "--verifier" ]]; then
-    SAUV=${2:-$(ls -d "$RACINE"/*/ 2>/dev/null | sort | tail -1)}
+    SAUV=${2:-$(for d in $(ls -d "$RACINE"/*/ 2>/dev/null | sort -r); do [[ -e "$d/ECHEC" ]] || { echo "$d"; break; }; done)}
     SAUV=$(realpath "${SAUV:?aucune sauvegarde dans $RACINE}")
     log "verification de $SAUV"
     erreurs=0
@@ -51,10 +66,18 @@ if [[ "${1:-}" == "--verifier" ]]; then
     for _ in $(seq 60); do docker exec "$nom" pg_isready -U postgres >/dev/null 2>&1 && break; sleep 1; done
     sleep 2
     zcat "$SAUV/postgres.sql.gz" | docker exec -i "$nom" psql -q -U postgres -d postgres >/dev/null 2>"$SAUV/.verif-erreurs.log" || true
-    n=$(docker exec "$nom" psql -tA -U postgres -d openwebui -c 'select count(*) from "user"' 2>/dev/null || echo "")
-    c=$(docker exec "$nom" psql -tA -U postgres -d openwebui -c 'select count(*) from chat' 2>/dev/null || echo "")
-    if [[ -n "$n" && -n "$c" ]]; then log "restauration Postgres OK : $n comptes, $c conversations Open WebUI"
-    else log "ERREUR : base openwebui non restauree (voir $SAUV/.verif-erreurs.log)"; erreurs=1; fi
+    # Base Open WebUI notee a la sauvegarde (open-webui.txt) ; a defaut, celle d'avant la v0.14.
+    vdb=openwebui; [[ -s "$SAUV/open-webui.txt" ]] && vdb=$(sed -n 's/^db=//p' "$SAUV/open-webui.txt")
+    n=$(docker exec "$nom" psql -tA -U postgres -d "$vdb" -c 'select count(*) from "user"' 2>/dev/null || echo "")
+    c=$(docker exec "$nom" psql -tA -U postgres -d "$vdb" -c 'select count(*) from chat' 2>/dev/null || echo "")
+    if [[ -n "$n" && -n "$c" && "$c" -gt 0 ]]; then log "restauration Postgres OK : base $vdb : $n comptes, $c conversations Open WebUI"
+    else log "ERREUR : base $vdb non restauree ou sans conversation (voir $SAUV/.verif-erreurs.log)"; erreurs=1; fi
+    # Les fichiers de l'instance active doivent etre dans l'archive.
+    vdir=open-webui; [[ -s "$SAUV/open-webui.txt" ]] && vdir=$(sed -n 's/^dir=//p' "$SAUV/open-webui.txt")
+    # (liste complete puis grep : « grep -q » ferme le tube tot et fait echouer tar sous pipefail)
+    liste=$(root "$SAUV" tar tzf /sauv/fichiers.tar.gz | cut -d/ -f1 | sort -u)
+    if grep -qx "$vdir" <<<"$liste"; then log "archive fichiers : $vdir/ present"
+    else log "ERREUR : $vdir/ absent de l'archive fichiers"; erreurs=1; fi
     for b in n8n litellm langfuse; do
         t=$(docker exec "$nom" psql -tA -U postgres -d "$b" -c "select count(*) from information_schema.tables where table_schema='public'" 2>/dev/null || echo 0)
         ((t > 0)) && log "base $b : $t tables" || { log "ERREUR : base $b vide"; erreurs=1; }
@@ -79,14 +102,17 @@ fi
 SAUV="$RACINE/$(date +%F_%H%M)"
 mkdir -p "$SAUV/qdrant"; chmod 700 "$RACINE" "$SAUV"
 log "sauvegarde dans $SAUV"
+resoudre_owui
+printf 'db=%s\ndir=%s\n' "$OWUI_DB" "$OWUI_DIR" > "$SAUV/open-webui.txt"
+log "Open WebUI : base $OWUI_DB, dossier $DATA_DIR/$OWUI_DIR"
 echec() { log "ECHEC : $*"; touch "$SAUV/ECHEC"; exit 1; }
 
 # 1. Postgres (coherent a l'instant T, service en marche)
 actif postgres || echec "postgres arrete"
 "${DC[@]}" exec -T postgres pg_dumpall -U postgres | gzip > "$SAUV/postgres.sql.gz"
 bases=$(zcat "$SAUV/postgres.sql.gz" | grep -E '^CREATE DATABASE ' || true)
-for b in openwebui n8n litellm langfuse; do
-    grep -q "^CREATE DATABASE $b " <<<"$bases" || echec "base $b absente du dump"
+for b in "$OWUI_DB" n8n litellm langfuse; do
+    grep -qE "^CREATE DATABASE \"?$b\"? " <<<"$bases" || echec "base $b absente du dump"
 done
 log "postgres : $(du -h "$SAUV/postgres.sql.gz" | cut -f1)"
 
@@ -106,10 +132,10 @@ fi
 
 # 3. Fichiers des utilisateurs
 dossiers=()
-for d in open-webui studio-video/projets comfyui/output comfyui/input n8n n8n_shared; do
-    [[ -d "$DATA_DIR/$d" ]] && dossiers+=("$d")
+for d in "$OWUI_DIR" open-webui studio-video/projets comfyui/output comfyui/input n8n n8n_shared; do
+    [[ -d "$DATA_DIR/$d" && " ${dossiers[*]:-} " != *" $d "* ]] && dossiers+=("$d")
 done
-root "$SAUV" tar czf /sauv/fichiers.tar.gz --exclude=open-webui/cache -C /data "${dossiers[@]}" \
+root "$SAUV" tar czf /sauv/fichiers.tar.gz --exclude="$OWUI_DIR/cache" --exclude=open-webui/cache -C /data "${dossiers[@]}" \
     || echec "archive des fichiers"
 log "fichiers : $(du -h "$SAUV/fichiers.tar.gz" | cut -f1) (${dossiers[*]})"
 if [[ "$LANGFUSE" == "true" && -d "$DATA_DIR/s3" ]]; then

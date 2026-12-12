@@ -29,6 +29,7 @@ from datetime import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import references  # noqa: E402  (extraction des sorties brutes des outils)
 from webui_common import connect, info, items, ok, openwebui_db, warn  # noqa: E402
 
 LIMITE = 1500  # s par conversation
@@ -143,7 +144,12 @@ CAS = [
 def verifier_brut(api, chat_id, vote_attendu):
     """Criteres sur la sortie brute du tool dans le chat. Retourne (criteres, details)."""
     code, c = api.call("GET", "/api/v1/chats/" + chat_id)
-    brute = json.dumps(c, ensure_ascii=False)
+    # SORTIES BRUTES DES OUTILS UNIQUEMENT (AGENTS.md §7) : chercher dans tout le JSON du chat validerait aussi le texte
+    # de l'agent et la question de l'utilisateur, qui reformulent « Verdict » sans que l'outil l'ait produit.
+    msgs = (((c or {}).get("chat") or {}).get("history") or {}).get("messages", {})
+    brute = "\n".join(references.texte_outils(m) for m in msgs.values() if m.get("role") == "assistant")
+    if not brute.strip():
+        return {"sortie_outil_presente": False}, {"rejets": 0}
     rej = re.search(r"\((\d) classement", brute)
     n_rejets = int(rej.group(1)) if rej else 0
     crit = {
