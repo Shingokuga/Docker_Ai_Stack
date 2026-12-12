@@ -177,7 +177,9 @@
         "documents_office",
         "vision_images",
         "server:mcp:obscura",
-        "docling_documents"
+        "docling_documents",
+        "fileshed",
+        "web_lecture"
       ],
       "tags": [
         "Image",
@@ -238,7 +240,9 @@
         "rustfs_storage",
         "vision_images",
         "server:mcp:obscura",
-        "sub_agent"
+        "sub_agent",
+        "fileshed",
+        "web_lecture"
       ],
       "tags": [
         "Vidéo",
@@ -298,7 +302,9 @@
         "searxng_search",
         "rustfs_storage",
         "server:mcp:obscura",
-        "docling_documents"
+        "docling_documents",
+        "fileshed",
+        "web_lecture"
       ],
       "tags": [
         "Automatisation",
@@ -356,7 +362,8 @@
         "rustfs_storage",
         "n8n_automation",
         "documents_office",
-        "vision_images"
+        "vision_images",
+        "fileshed"
       ],
       "tags": [
         "Réunion",
@@ -412,7 +419,8 @@
         "documents_office",
         "server:mcp:obscura",
         "vision_images",
-        "conseil"
+        "conseil",
+        "fileshed"
       ],
       "tags": [
         "Commercial",
@@ -468,7 +476,8 @@
         "documents_office",
         "server:mcp:obscura",
         "vision_images",
-        "conseil"
+        "conseil",
+        "fileshed"
       ],
       "tags": [
         "Marketing",
@@ -523,7 +532,9 @@
         "documents_office",
         "vision_images",
         "server:mcp:obscura",
-        "conseil"
+        "conseil",
+        "fileshed",
+        "web_lecture"
       ],
       "tags": [
         "Juridique",
@@ -753,7 +764,8 @@
         "vision_images",
         "server:mcp:obscura",
         "lancer_agent",
-        "sub_agent"
+        "sub_agent",
+        "web_lecture"
       ],
       "tags": [
         "Administration"

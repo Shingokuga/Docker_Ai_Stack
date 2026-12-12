@@ -387,7 +387,55 @@ def lire_prompt(agent, agent_dir):
             morceaux.append(f.read().strip())
     if "lecons-llm" in (agent.get("knowledge") or []):
         morceaux.append(PIED_LECONS)
-    return "\n\n".join(morceaux)
+    texte = "\n\n".join(morceaux)
+    outils = set()
+    for t in agent.get("tools") or []:
+        outils.update(t if isinstance(t, list) else [t])
+    # Fileshed : tout agent qui l'a recoit la regle de passage de fichiers entre agents, et la liste des fonctions
+    # shed_* si son prompt ne les decrit pas deja (sinon « la seule liste qui existe » lui ferait refuser l'outil).
+    if "fileshed" in outils:
+        texte += "\n\n" + (PIED_FICHIERS if "`shed_import`" in texte else PIED_FILESHED_FONCTIONS + "\n\n" + PIED_FICHIERS)
+    # Recherche web : astuce de contournement quand SearXNG est en panne, commune a tous les agents qui cherchent.
+    if "searxng_search" in outils:
+        texte += "\n\n" + (PIED_WEB if "lire_page_web" in texte else PIED_WEB_LECTURE + "\n" + PIED_WEB)
+    return texte
+
+
+PIED_FILESHED_FONCTIONS = (
+    "## Fileshed — fonctions disponibles (s'ajoutent à ta liste de fonctions)\n"
+    "`shed_import(import_all=true)` copie les fichiers joints à la conversation dans la zone `uploads` · "
+    "`shed_tree(zone, path, depth)` · `shed_read(zone, path)` · `shed_create_file(zone, path, content)` (texte brut seulement) · "
+    "`shed_rename(zone, old_path, new_path)` · `shed_move_uploads_to_storage(src, dest)` · `shed_delete(zone, path)` "
+    "(seulement sur demande explicite) · `shed_zip` / `shed_unzip` · `shed_exec(zone, cmd, args)` (commandes simples : `ls`, `mkdir`, `cp`, `wc`…) · "
+    "`shed_link_create(zone, path)` (lien de téléchargement à donner à chaque livraison de fichier) · `shed_help(howto)`. "
+    "Zones : `uploads` (fichiers joints, lecture seule), `storage` (espace de travail libre), `documents` (versionné). "
+    "Les chemins sont relatifs à la zone, sans son nom : `zone=\"storage\", path=\"projets/notes.md\"`, jamais `path=\"storage/projets/notes.md\"`. "
+    "Fileshed n'écrit que du texte : jamais pour fabriquer un Word, un PDF, un Excel ou un PowerPoint.")
+
+PIED_FICHIERS = (
+    "## Passer un fichier à un autre agent (ou en recevoir un)\n"
+    "Les agents de l'utilisateur partagent le **même Fileshed** : c'est le seul moyen fiable de se passer un fichier. "
+    "Recopier un contenu long dans une consigne ou une réponse le tronque ou le déforme.\n"
+    "- **Tu transmets** : écris le fichier dans la zone `storage` (`shed_create_file`) ou range-le (`shed_move_uploads_to_storage`), "
+    "puis donne dans ta consigne ou ta réponse le **chemin exact** et la zone (`storage` · `projets/client/brief.md`). "
+    "Vérifie qu'il existe (`shed_tree` ou `shed_read`) avant d'annoncer qu'il est déposé.\n"
+    "- **Tu reçois** un chemin : lis-le avec `shed_read(zone, path)` ; s'il est introuvable, `shed_tree` pour le chercher, "
+    "et dis-le si tu ne le trouves pas. N'invente jamais le contenu d'un fichier que tu n'as pas lu.\n"
+    "- Un fichier **joint à la conversation** est lu avec l'outil de lecture de documents ; `shed_import` seulement pour le ranger ou le manipuler.")
+
+PIED_WEB_LECTURE = (
+    "- `lire_page_web(url, question)` — lit une page web ou un PDF en ligne (texte propre, sans menus).")
+
+PIED_WEB = (
+    "## Recherche web : si SearXNG ne donne rien\n"
+    "Si `rechercher_web` (SearXNG) renvoie des résultats hors sujet, vides ou des erreurs de moteurs suspendus : "
+    "ne conclus pas sur un échec. Contourne avec `lire_page_web` en demandant directement une page de résultats, "
+    "une requête à la fois :\n"
+    "- `https://lite.duckduckgo.com/lite/?q=MOTS-CLES` (le plus fiable)\n"
+    "- `https://search.marginalia.nu/search?query=MOTS-CLES` (bonus, sites de niche)\n"
+    "- `https://www.qwant.com/?q=MOTS-CLES`\n"
+    "Encode les accents en `%C3%A9` etc. Lis la page, garde les titres + URLs utiles, puis `lire_page_web` sur chaque "
+    "URL retenue pour lire l'article en entier. Cite les URLs réellement lues.")
 
 
 # Ajoute a tout agent rattache a la base « Lecons pour LLM » (./stack lecons) : sans cette consigne, un agent ne pense

@@ -149,6 +149,26 @@ def main():
         print("ECHEC : droits de l'agent : %r / %r / %r" % (droits({}, "g-users"), droits({"acces": "admin"}, "g-users"), droits({}, None)))
         echecs += 1
 
+    # --- pieds communs : Fileshed (fonctions + passage de fichiers) et astuce de recherche web
+    def prompt_avec(outils, texte):
+        with open(os.path.join(tmp, "p2.md"), "w", encoding="utf-8") as f:
+            f.write(texte)
+        return mod.lire_prompt(dict(agent, prompt="p2.md", knowledge=[], tools=outils), tmp)
+
+    sans = prompt_avec([], "Agent nu.")
+    nu = prompt_avec(["fileshed", "searxng_search"], "Agent nu.")
+    deja = prompt_avec([["x", "fileshed"], "searxng_search"], "`shed_import` ... `lire_page_web` ...")
+    attendu = [
+        (sans == "Agent nu.", "sans outil : prompt inchange"),
+        ("shed_import(" in nu and "Passer un fichier à un autre agent" in nu, "fileshed : fonctions shed_* + regle de passage de fichiers"),
+        ("lite.duckduckgo.com/lite/?q=" in nu and "- `lire_page_web(url, question)`" in nu, "recherche web : astuce + declaration de lire_page_web"),
+        ("shed_import(" not in deja and "Passer un fichier à un autre agent" in deja, "fileshed deja decrit : seule la regle de passage est ajoutee"),
+        ("- `lire_page_web(url, question)`" not in deja and "lite.duckduckgo.com" in deja, "lire_page_web deja decrit : pas de declaration en double"),
+    ]
+    for bon, nom in attendu:
+        print(("OK  " if bon else "ECHEC : ") + nom)
+        echecs += 0 if bon else 1
+
     if echecs:
         print("%d verification(s) en echec" % echecs)
         return 1
