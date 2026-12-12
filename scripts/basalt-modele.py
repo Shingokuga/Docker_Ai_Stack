@@ -72,7 +72,11 @@ def basculer(nom, delai=900):
         print("conteneur basalt introuvable : docker compose --profile basalt up -d basalt", file=sys.stderr)
         return 1
     charge, _ = etat(cid)
-    if charge and actuel() == pack:
+    try:
+        identique = json.load(open(CIBLE)) == json.load(open(source))
+    except (OSError, ValueError):
+        identique = False
+    if charge and actuel() == pack and identique:
         print("deja sur %s" % nom)
         return 0
     os.makedirs(os.path.dirname(CIBLE), exist_ok=True)

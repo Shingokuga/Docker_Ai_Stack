@@ -9,8 +9,7 @@
    "max-running": 5,
    "vision": "dynamic",
    "fit-max-tokens": true,
-   "kv": "int8",
-   "vram-reserve-mib": 36000
+   "kv": "int8"
   }
  ],
  "server": {
