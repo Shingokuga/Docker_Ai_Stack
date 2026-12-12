@@ -5,6 +5,8 @@
 - `./stack doctor` lance le diagnostic décrit ci-dessous ;
 - `./stack versions` affiche les versions déclarées et les conteneurs en cours ;
 - `./stack update [service...]` met à jour les images des services, avec rollback automatique ;
+- `./stack basalt flash|qwen4|status` choisit le modèle servi par Basalt sous l'alias `chat` (voir `docs/BASALT.md`) ;
+- `./stack audit-nocturne [--maintenant|--cron|--etat…]` lance l'audit d'amélioration de la nuit (bascule Flash-Next, rapport, retour Qwen4) ;
 - toute autre commande est transmise telle quelle à Docker Compose, avec les deux fichiers d'environnement du dépôt :
 
   ```bash

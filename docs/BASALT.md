@@ -2,7 +2,35 @@
 
 Moteur MIT d'inférence locale pour GPU Blackwell, version **0.7.3**, pack `Qwen4-35B-A3B-NVFP4.basalt` (34,4 Go, sha256 `09bc931b…07c0` vérifié). Service `basalt` du `docker-compose.yml` (profil `basalt`, même alias réseau `vllm` et même port 8000 que SGLang : LiteLLM n'a rien à changer).
 
-## Basculer
+## Choisir le modèle servi par Basalt : `./stack basalt`
+
+```bash
+./stack basalt status   # modèle chargé (pack) et état
+./stack basalt flash    # Qwen3.8-Flash-Next (NVFP4-DQ6_K) : ~50 s, le chat est coupé pendant le rechargement
+./stack basalt qwen4    # Qwen4-35B-A3B (production) : ~40 s
+```
+Les deux configs sont versionnées dans `config/basalt/` (`qwen4.json`, `flash-next.json`). Le script copie la config choisie
+dans `data/basalt/basalt_config.json` puis redémarre le conteneur `basalt` et attend qu'il soit chargé. Si la config active
+est déjà identique, il répond « deja sur … » sans rien redémarrer. Même alias `chat` : LiteLLM et Open WebUI n'ont rien à changer.
+
+| | Qwen4 (production) | Flash-Next (nuit) |
+|---|---|---|
+| Requêtes simultanées | 10 | 5 |
+| VRAM | ~22 Go au repos, pic 34 Go | sans plafond : ~78 Go (ComfyUI doit être au repos) |
+| RAM du conteneur | ~25 Go | ~43 Go |
+
+Flash-Next est ~1,5 à 1,7 fois plus lent par flux : à réserver à la nuit (audit nocturne). Sa config n'a plus de `vram-reserve-mib`
+(c'était 36000 pour tenir sous 50 Go de VRAM, au prix de 57 Go de RAM). Remettre Qwen4 en journée.
+
+## Audit nocturne : `./stack audit-nocturne`
+
+Bascule sur Flash-Next, lance 9 agents en lecture seule (+ recherche web) qui auditent la stack, rédige un rapport publié dans
+Open WebUI (dossier « Amélioration de la nuit »), puis **remet toujours Qwen4** (vérifié par un vrai appel LiteLLM).
+Options : `--maintenant`, `--agents veille,outils`, `--sans-bascule`, `--sans-publication`, `--cron` / `--retirer-cron`
+(tâche à `AUDIT_HEURE`, 01:00 par défaut), `--etat`. La surveillance reste muette pendant la bascule
+(drapeau `data/audit-nocturne/en-cours`). Aucune tâche n'est installée tant qu'on ne lance pas `--cron`.
+
+## Basculer entre SGLang et Basalt
 
 ```bash
 # SGLang -> Basalt (démarre en ~25 s)
