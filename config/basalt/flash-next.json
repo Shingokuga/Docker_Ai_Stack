@@ -1,0 +1,26 @@
+{
+ "version": 2,
+ "models": [
+  {
+   "model": "/models/basalt/Qwen3.8-FN-NVFP4-DQ6_K.basalt",
+   "alias": "chat",
+   "gpu": "0",
+   "max-context": 272000,
+   "max-running": 5,
+   "vision": "dynamic",
+   "fit-max-tokens": true,
+   "kv": "int8",
+   "vram-reserve-mib": 36000
+  }
+ ],
+ "server": {
+  "port": 8000,
+  "health-loading": "503",
+  "allowed-host": [
+   "vllm",
+   "vllm:8000",
+   "basalt",
+   "basalt:8000"
+  ]
+ }
+}

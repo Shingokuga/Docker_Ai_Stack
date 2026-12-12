@@ -1848,6 +1848,15 @@ case "${1:-}" in
         # evaluation complete des agents + bilan Telegram (alerte si regression) ; --cron : dimanche 04:00
         exec python3 scripts/eval-hebdo.py "${@:2}"
         ;;
+    audit-nocturne)
+        # audit d'amelioration de nuit : Basalt passe de Qwen4 a Qwen3.8-Flash-Next, 9 agents lisent la stack (lecture seule) et le web,
+        # rapport dans Open WebUI (dossier « Amélioration de la nuit »), puis Qwen4 revient ; --cron (AUDIT_HEURE, 01:00), --maintenant, --etat
+        exec python3 scripts/audit-nocturne.py "${@:2}"
+        ;;
+    basalt)
+        # modele servi par Basalt sous l'alias « chat » : ./stack basalt qwen4 | flash | status
+        exec python3 scripts/basalt-modele.py "${@:2}"
+        ;;
     rapport-quotidien)
         # dossier « Administration » + rapport d'exploitation chaque matin (pipe rapport_quotidien) ; --maintenant
         exec python3 scripts/rapport-quotidien.py "${@:2}"

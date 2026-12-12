@@ -136,6 +136,12 @@ def controles(env, precedent):
         recente = max((os.path.getmtime(os.path.join(racine, d)) for d in bonnes), default=0)
         if time.time() - recente > 26 * 3600:
             pb["sauvegarde"] = ("alerte", "Aucune sauvegarde reussie depuis plus de 26 h")
+    # 7a. Audit de nuit en cours (scripts/audit-nocturne.py) : Basalt change de modele (Qwen4 -> Flash-Next) puis revient ;
+    # le conteneur redemarre deux fois, VOLONTAIREMENT. Le drapeau expire apres 8 h (audit plante sans nettoyer : l'alerte revient).
+    drapeau = os.path.join(ROOT, "data", "audit-nocturne", "en-cours")
+    if os.path.exists(drapeau) and time.time() - os.path.getmtime(drapeau) < 8 * 3600:
+        for cle in ("conteneur:basalt", "modele"):
+            pb.pop(cle, None)
     # 7. Le garde des taches cron (scripts/garde-crons.py) tourne-t-il ? Il surveille toutes les autres taches,
     # y compris celle-ci : on se surveille mutuellement.
     if "# ustack-garde-crons" in cron:

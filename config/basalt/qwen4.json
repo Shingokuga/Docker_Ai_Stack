@@ -1,0 +1,26 @@
+{
+ "version": 2,
+ "models": [
+  {
+   "model": "/models/basalt/Qwen4-35B-A3B-NVFP4.basalt",
+   "alias": "chat",
+   "gpu": "0",
+   "max-context": 272000,
+   "max-running": 10,
+   "vision": "dynamic",
+   "fit-max-tokens": true,
+   "kv": "int8",
+   "script-filter": "auto"
+  }
+ ],
+ "server": {
+  "port": 8000,
+  "health-loading": "503",
+  "allowed-host": [
+   "vllm",
+   "vllm:8000",
+   "basalt",
+   "basalt:8000"
+  ]
+ }
+}

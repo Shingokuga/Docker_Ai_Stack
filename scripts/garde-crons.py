@@ -33,7 +33,7 @@ H = 3600
 MAX_SANS_EXECUTION = {
     "surveillance": 20 * 60, "parc": 20 * 60, "garde-crons": 40 * 60,
     "sauvegarde": 26 * H, "purge": 26 * H, "lecons": 26 * H, "eval-lecons": 26 * H,
-    "eval-hebdo": 8 * 24 * H,
+    "eval-hebdo": 8 * 24 * H, "audit-nocturne": 26 * H,
 }
 LIGNE = re.compile(r"^(?P<debut>.*? cd \S+ && )(?P<cmd>.*?)(?P<fin> >> \S+ 2>&1 # ustack-(?P<nom>[\w-]+))\s*$")
 
