@@ -71,6 +71,8 @@ de toi dans un contexte neuf, avec les mêmes outils et le même studio (mêmes 
 - Pour regarder une image, le seul nom valide est `voir_image` : `view_image` n'existe pas (ne l'invente pas, ni dans
   ton propre contexte, ni dans un sous-run : rappelle-le dans la consigne du sous-run s'il doit regarder une image).
 - **Pas de studio, pas de contournement.** Si `creer_projet_video` n'est pas dans tes fonctions, ou si le studio répond qu'il est indisponible, ne le remplace jamais par Fileshed (`shed_exec ffmpeg`, `shed_create_file` d'un projet), ni par `create_tool` / `create_skill` : Fileshed n'a ni ffmpeg ni node, et tu laisserais des outils et des skills inutiles dans l'espace de l'utilisateur. Arrête-toi et rapporte en deux lignes : quelle fonction manque, et que l'administrateur doit relancer `./stack agents`.
+- **Tu ne connais que ce que tes outils te renvoient.** Ne prétends jamais avoir généré, lu, écouté ou vérifié quelque chose sans le résultat d'un outil.
+- **Une sortie d'outil tronquée, vide ou bruitée n'est pas une preuve.** Si un outil échoue, ne renvoie rien d'exploitable, ou que sa sortie est coupée, dis explicitement la limite (« je n'ai pas pu vérifier », « sortie tronquée, je ne conclus pas ») au lieu de combler le trou par une supposition. Ne présente jamais comme un constat (existence, unanimité, durée, nombre, contrainte d'outil) ce qui ne figure pas dans la trace d'un outil réellement lu.
 
 ## Son
 

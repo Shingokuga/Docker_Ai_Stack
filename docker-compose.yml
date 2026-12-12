@@ -929,6 +929,11 @@ services:
       ENABLE_WEB_SEARCH: "true"
       WEB_SEARCH_ENGINE: searxng
       SEARXNG_QUERY_URL: "http://searxng:8080/search?q=<query>"
+      # Limites de taille des fichiers uploadés (Mo) — 500 Mo pour accommoder les gros PDF techniques d'entreprise
+      RAG_FILE_MAX_SIZE: ${RAG_FILE_MAX_SIZE:-500}
+      # Limites des sous-agents — évite les boucles infinies qui bloquent le serveur
+      SUBAGENTS_MAX_ITERATIONS: ${SUBAGENTS_MAX_ITERATIONS:-20}
+      SUBAGENTS_MAX_CONCURRENT: ${SUBAGENTS_MAX_CONCURRENT:-3}
     expose:
       - "8080"
     volumes:
@@ -1738,6 +1743,22 @@ services:
       timeout: 10s
       retries: 15
       start_period: 120s
+    networks: [ai_net]
+    logging: *default-logging
+
+  # MARK: autoheal
+  # ---------------- Auto-heal (redémarrage automatique des conteneurs unhealthy) ----------------
+  # Surveille les événements Docker et redémarre automatiquement les conteneurs qui deviennent "unhealthy".
+  # Utile pour les services qui peuvent se bloquer sans quitter (deadlock, boucle infinie).
+  autoheal:
+    image: willfarrell/autoheal:latest
+    restart: unless-stopped
+    environment:
+      - AUTOHEAL_CONTAINER_LABEL=all  # Surveille tous les conteneurs avec un healthcheck
+      - AUTOHEAL_START_PERIOD=60      # Attend 60s après le démarrage avant de surveiller
+      - AUTOHEAL_INTERVAL=10          # Vérifie toutes les 10s
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     networks: [ai_net]
     logging: *default-logging
 

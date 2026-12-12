@@ -23,17 +23,21 @@ Criteres d'un cas (tous facultatifs) :
   limite      : secondes d'attente (defaut 240)
 Toujours verifie : aucun appel a une fonction inexistante (« Tool ... not found »), reponse terminee sans erreur.
 
-Usage : eval-agents.py [agent ...] [--cas id1,id2] [--modele id] [--serie nom] [--json chemin]
+Usage : eval-agents.py [agent ...] [--cas id1,id2] [--modele id] [--serie nom] [--json chemin] [--parallele N]
   serie    : cas d'une serie (champ « serie » : ex. erreurs, situations a erreurs) ignores par defaut, joues avec --serie.
   --modele : rejoue les cas choisis sur un autre modele, pour comparer (ex. orchestrateur --modele orchestrateur-spark).
+  --parallele : nombre de cas joues en meme temps (defaut 8 ; 1 = sequentiel). Pool de workers + file d'attente :
+                des qu'un worker finit un cas, il prend le suivant. Les cas sont independants (chats distincts).
 Sortie : une ligne par critere, un bilan, data/evals/<date>.json ; code 1 si un cas echoue.
 """
 import argparse
+import concurrent.futures
 import json
 import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from datetime import datetime
@@ -542,6 +546,63 @@ def recapitulatif(rapport):
 
 
 # ------------------------------------------------------------------ main
+def jouer_cas(api, cas, modeles, modele_override, actifs, dossier_id, verrou):
+    """Joue un cas et rend son entree rapport. La sortie d'un cas est imprimee sous verrou :
+    avec --parallele > 1, les blocs de chaque cas restent continus (pas d'entrelacement)."""
+    with verrou:
+        print("\n▸ " + cas["agent"] + " / " + cas["id"] + " : " + cas["message"][:90], flush=True)
+    sortie = []
+
+    def rendre():
+        with verrou:
+            print("\n".join(sortie), flush=True)
+
+    absents = [svc for svc in cas.get("requires", []) if svc not in actifs]
+    if absents:
+        sortie.append("⚠️  service arrete (" + ", ".join(absents) + ") : cas ignore")
+        rendre()
+        return {"cas": cas["id"], "agent": cas["agent"], "statut": "IGNORE"}
+    modele = modeles.get(modele_override or cas["agent"])
+    if not modele:
+        sortie.append("⚠️  modele « " + (modele_override or cas["agent"]) + " » absent de cette instance : cas ignore")
+        rendre()
+        return {"cas": cas["id"], "agent": cas["agent"], "statut": "IGNORE"}
+    try:
+        fichiers = [televerser(api, cas["fichier"])] if cas.get("fichier") else []
+        chat_id, aid = envoyer(api, modele, cas["message"].replace("{id}", uuid.uuid4().hex[:6]), fichiers, dossier_id, cas.get("filtres"))
+        msg, duree, fini = attendre(api, chat_id, aid, cas.get("limite", 240))
+    except Exception as e:  # un cas qui plante n'arrete pas les autres
+        sortie.append("❌ " + type(e).__name__ + " : " + str(e)[:200])
+        rendre()
+        return {"cas": cas["id"], "agent": cas["agent"], "statut": "ERREUR", "detail": str(e)[:300]}
+    criteres, appels = juger(cas, msg, fini)
+    sous_chat = None
+    if cas.get("sous_agent"):
+        sous_chat = chat_sous_agent(appels)
+        if not sous_chat:
+            criteres.append(("agent lance", False, "aucun subagent_chat_id dans la sortie de lancer_agent / delegate_task"))
+        else:
+            reste = max(60, cas.get("limite", 240) - duree)
+            msg_enfant, fini_enfant = attendre_sous_agent(api, sous_chat, reste)
+            crit_enfant, appels_enfant = juger({"appels": cas["sous_agent"].get("appels", []),
+                                                "interdits": cas["sous_agent"].get("interdits", [])}, msg_enfant, fini_enfant)
+            criteres += [("sous-agent : " + n, r, d) for n, r, d in crit_enfant]
+            sortie.append("ℹ  agent lance : /c/" + sous_chat + " — appels : " + (", ".join(a[0] for a in appels_enfant) or "aucun"))
+    bon = all(c[1] for c in criteres)
+    for nom, r, detail in criteres:
+        sortie.append(("    ✅ " if r else "    ❌ ") + nom + ("" if r or not detail else "  — " + detail))
+    sortie.append("    " + ("RÉUSSI" if bon else "ÉCHEC") + " en " + str(int(duree)) + " s — conversation /c/" + chat_id
+                  + " — appels : " + (", ".join(a[0] for a in appels) or "aucun"))
+    rendre()
+    return {"cas": cas["id"], "agent": cas["agent"], "modele": modele_override or cas["agent"],
+            "statut": "REUSSI" if bon else "ECHEC",
+            "duree_s": round(duree, 1), "conversation": "/c/" + chat_id,
+            **({"conversation_sous_agent": "/c/" + sous_chat} if sous_chat else {}),
+            "appels": [{"nom": n, "arguments": a} for n, a, _ in appels],
+            "criteres": [{"critere": n, "ok": r, "detail": d} for n, r, d in criteres],
+            "reponse": (msg.get("content") or "")[:2000]}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("agents", nargs="*")
@@ -550,6 +611,7 @@ def main():
     ap.add_argument("--modele", help="rejouer les cas sur ce modele (comparaison), au lieu de l'agent du cas")
     ap.add_argument("--garder", action="store_true", help="ne pas publier le tableau (utilise par eval-lecons, qui publie le sien)")
     ap.add_argument("--serie", help="jouer UNIQUEMENT les cas de cette serie (ex. erreurs) ; sans cette option, les cas d'une serie sont ignores")
+    ap.add_argument("--parallele", type=int, default=8, help="nombre de cas joues en paralle (defaut 8 ; 1 = sequentiel)")
     args = ap.parse_args()
 
     with open(EVALS, encoding="utf-8") as f:
@@ -572,55 +634,30 @@ def main():
 
     rapport, echecs, ignores = [], 0, 0
     actifs = active_services()
-    for cas in choisis:
-        print("\n▸ " + cas["agent"] + " / " + cas["id"] + " : " + cas["message"][:90], flush=True)
-        absents = [svc for svc in cas.get("requires", []) if svc not in actifs]
-        if absents:
-            warn("  service arrete (" + ", ".join(absents) + ") : cas ignore")
+    verrou = threading.Lock()
+    if args.parallele > 1:
+        info(str(args.parallele) + " cas joues en paralle — pool de workers + file d'attente : des qu'un worker finit, il prend le cas suivant")
+        resultats = [None] * len(choisis)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.parallele) as ex:
+            futurs = {ex.submit(jouer_cas, api, cas, modeles, args.modele, actifs, dossier_id, verrou): i
+                      for i, cas in enumerate(choisis)}
+            for fut in concurrent.futures.as_completed(futurs):
+                i = futurs[fut]
+                try:
+                    resultats[i] = fut.result()
+                except Exception as e:  # filet : jouer_cas capture deja ses propres erreurs
+                    cas = choisis[i]
+                    with verrou:
+                        err("  " + type(e).__name__ + " : " + str(e)[:200])
+                    resultats[i] = {"cas": cas["id"], "agent": cas["agent"], "statut": "ERREUR", "detail": str(e)[:300]}
+    else:
+        resultats = [jouer_cas(api, cas, modeles, args.modele, actifs, dossier_id, verrou) for cas in choisis]
+    for r in resultats:
+        rapport.append(r)
+        if r["statut"] == "IGNORE":
             ignores += 1
-            rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "IGNORE"})
-            continue
-        modele = modeles.get(args.modele or cas["agent"])
-        if not modele:
-            warn("  modele « " + (args.modele or cas["agent"]) + " » absent de cette instance : cas ignore")
-            ignores += 1
-            rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "IGNORE"})
-            continue
-        try:
-            fichiers = [televerser(api, cas["fichier"])] if cas.get("fichier") else []
-            chat_id, aid = envoyer(api, modele, cas["message"].replace("{id}", uuid.uuid4().hex[:6]), fichiers, dossier_id, cas.get("filtres"))
-            msg, duree, fini = attendre(api, chat_id, aid, cas.get("limite", 240))
-        except Exception as e:  # un cas qui plante n'arrete pas les autres
-            err("  " + type(e).__name__ + " : " + str(e)[:200])
+        elif r["statut"] != "REUSSI":
             echecs += 1
-            rapport.append({"cas": cas["id"], "agent": cas["agent"], "statut": "ERREUR", "detail": str(e)[:300]})
-            continue
-        criteres, appels = juger(cas, msg, fini)
-        sous_chat = None
-        if cas.get("sous_agent"):
-            sous_chat = chat_sous_agent(appels)
-            if not sous_chat:
-                criteres.append(("agent lance", False, "aucun subagent_chat_id dans la sortie de lancer_agent / delegate_task"))
-            else:
-                reste = max(60, cas.get("limite", 240) - duree)
-                msg_enfant, fini_enfant = attendre_sous_agent(api, sous_chat, reste)
-                crit_enfant, appels_enfant = juger({"appels": cas["sous_agent"].get("appels", []),
-                                                    "interdits": cas["sous_agent"].get("interdits", [])}, msg_enfant, fini_enfant)
-                criteres += [("sous-agent : " + n, r, d) for n, r, d in crit_enfant]
-                info("  agent lance : /c/" + sous_chat + " — appels : " + (", ".join(a[0] for a in appels_enfant) or "aucun"))
-        bon = all(c[1] for c in criteres)
-        for nom, r, detail in criteres:
-            print(("    ✅ " if r else "    ❌ ") + nom + ("" if r or not detail else "  — " + detail), flush=True)
-        print("    " + ("RÉUSSI" if bon else "ÉCHEC") + " en " + str(int(duree)) + " s — conversation /c/" + chat_id
-              + " — appels : " + (", ".join(a[0] for a in appels) or "aucun"), flush=True)
-        echecs += 0 if bon else 1
-        rapport.append({"cas": cas["id"], "agent": cas["agent"], "modele": args.modele or cas["agent"],
-                        "statut": "REUSSI" if bon else "ECHEC",
-                        "duree_s": round(duree, 1), "conversation": "/c/" + chat_id,
-                        **({"conversation_sous_agent": "/c/" + sous_chat} if sous_chat else {}),
-                        "appels": [{"nom": n, "arguments": a} for n, a, _ in appels],
-                        "criteres": [{"critere": n, "ok": r, "detail": d} for n, r, d in criteres],
-                        "reponse": (msg.get("content") or "")[:2000]})
 
     joues = len(choisis) - ignores
     print("\n" + recapitulatif(rapport))
