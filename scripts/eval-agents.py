@@ -633,7 +633,7 @@ def main():
     info(str(len(choisis)) + " cas ; conversations rangees dans « Evaluation des agents / " + debut.strftime("%Y-%m-%d %H:%M") + " »")
 
     rapport, echecs, ignores = [], 0, 0
-    actifs = active_services()
+    actifs = active_services(read_env())
     verrou = threading.Lock()
     if args.parallele > 1:
         info(str(args.parallele) + " cas joues en paralle — pool de workers + file d'attente : des qu'un worker finit, il prend le cas suivant")

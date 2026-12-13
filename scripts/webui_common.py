@@ -40,8 +40,17 @@ def compose(*args):
     )
 
 
-def active_services():
+def active_services(env=None):
     actifs = set(compose("ps", "--services", "--status", "running").stdout.split())
+    # En STACK=test, l'Open WebUI cible est l'instance de test (autre projet compose) : le service
+    # « open-webui » n'est pas lance dans le projet de base, mais l'agent en a besoin pour etre deploye.
+    # On le considere actif si le conteneur de test tourne. Sans cela, ./stack agents / test-agents / eval
+    # ignoreraient tous les agents en dev (requires: open-webui non satisfait).
+    if env is None:
+        env = read_env()
+    if stack_mode(env) == "test" and _container_by_name(env.get("TEST_OWUI_CONTAINER", TEST_OWUI_CONTAINER)):
+        actifs.add(target_openwebui(env)[0])
+        actifs.add("open-webui")
     # Instance client (./stack client) : les services GPU et de recherche sont ceux du proprietaire, dans SON projet
     # compose. SERVICES_PARTAGES (liste) et PROPRIETAIRE_DIR sont ecrits dans le .env du client.
     try:
@@ -303,7 +312,7 @@ def items(reponse):
 def connect(env=None):
     """Retourne (api, active) ou leve SystemExit avec un message clair."""
     env = env or read_env()
-    active = active_services()
+    active = active_services(env)
     cid = _owui_container_id(env)
     if not cid:
         if stack_mode(env) == "test":
