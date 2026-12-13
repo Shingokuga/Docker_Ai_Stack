@@ -72,6 +72,39 @@ def controles(env, precedent):
         for autre in MOTEURS_CHAT:
             if autre != moteur:
                 pb.pop("conteneur:" + autre, None)
+    # 1bis. Sante APPLICATIVE des services (les /health HTTP que le healthcheck Docker ne couvre pas).
+    # Complement de la regle des conteneurs : un service peut etre « running/healthy » au sens Docker
+    # mais ne plus repondre sur son endpoint applicatif. Table alignee sur SERVICES_PAR_DEFAUT de
+    # openwebui-tools/stack_health.py. CLE = nom de service Docker reel (attendu par container_ip),
+    # pas le nom d'affichage : d'ou langfuse-web / docling-serve / open-webui.
+    SERVICES_SANTE = {
+        "open-webui":   ("http://%s:8080/health", "critique"),
+        "litellm":      ("http://%s:4000/health/liveliness", "critique"),
+        "qdrant":       ("http://%s:6333/healthz", "critique"),
+        "s3":           ("http://%s:9000/health", "critique"),
+        "clickhouse":   ("http://%s:8123/ping", "critique"),
+        "ollama":       ("http://%s:11434/api/tags", "alerte"),
+        "llama-server": ("http://%s:8080/health", "alerte"),
+        "bge-embed":    ("http://%s:8080/health", "alerte"),
+        "bge-rerank":   ("http://%s:8080/health", "alerte"),
+        "n8n":          ("http://%s:5678/healthz", "alerte"),
+        "langfuse-web": ("http://%s:3000/api/public/health", "alerte"),
+        "searxng":      ("http://%s:8080/healthz", "alerte"),
+        "docling-serve": ("http://%s:5001/health", "alerte"),
+        "whisper":      ("http://%s:8000/health", "alerte"),
+        "stt":          ("http://%s:8000/health", "alerte"),
+        "tts":          ("http://%s:8000/health", "alerte"),
+    }
+    for nom, (modele, niveau) in SERVICES_SANTE.items():
+        ip = cwt.container_ip(nom)
+        if not ip:
+            continue  # service absent de CE projet : on ne l'alerte pas (déjà couvert par la règle conteneurs)
+        try:
+            code = urllib.request.urlopen(modele % ip, timeout=6).getcode()
+            if code >= 500:
+                pb["sante:" + nom] = (niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, code))
+        except Exception as e:
+            pb["sante:" + nom] = (niveau, "Service %s injoignable sur son endpoint de sante (%s)" % (nom, type(e).__name__))
     # 2. GPU
     g = sh("nvidia-smi", "--query-gpu=temperature.gpu,memory.used,memory.total,power.draw", "--format=csv,noheader,nounits")
     gpu = {}
