@@ -1753,12 +1753,11 @@ case "${1:-}" in
     comptes|accounts)
         exec bash scripts/init-accounts.sh
         ;;
-    parc|fleet)
+    fleet|inventaire)
         # inventaire du parc client (stacks, incidents, acces, contrats) : <DATA_DIR>/exploitation/fleet.db
         exec python3 scripts/fleet.py "${@:2}"
         ;;
-    facturation|ca)
-        # facturation et CA par ligne/agent : <DATA_DIR>/exploitation/comptes.db
+    facturation|ca)        # facturation et CA par ligne/agent : <DATA_DIR>/exploitation/comptes.db
         exec python3 scripts/comptes.py "${@:2}"
         ;;
     cles-api|api-keys)

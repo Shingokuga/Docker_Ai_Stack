@@ -85,8 +85,7 @@ def container_ip(service):
 # Les services lourds/CPU partages (GPU, stt, tts, docling…) restent resolus comme avant : seul le
 # ciblage de l'instance Open WebUI change.
 TEST_OWUI_CONTAINER = "ustack-owui-test"   # conteneur nomme de l'instance de test
-TEST_OWUI_PROJECT = "ustack-owui-test"
-PROD_OWUI_PROJECT = "ustack"
+TEST_OWUI_PROJECT = "ustack-owui-test"      # projet attendu en mode test (allowlist du garde-fou)
 
 
 def stack_mode(env=None):
@@ -119,20 +118,22 @@ def _owui_container_id(env):
     """id du conteneur Open WebUI cible (test forcé via nom de conteneur, sinon via compose)."""
     if stack_mode(env) == "test":
         return _container_by_name(env.get("TEST_OWUI_CONTAINER", TEST_OWUI_CONTAINER))
-    service, project = target_openwebui(env)
-    if project:
-        cid = subprocess.run(["docker", "compose", "-p", project, "ps", "-q", service],
-                             capture_output=True, text=True).stdout.split()
-    else:
-        cid = compose("ps", "-q", service).stdout.split()
+    service, _project = target_openwebui(env)
+    cid = compose("ps", "-q", service).stdout.split()
     return cid[0] if cid else None
 
 
 def _guard_not_prod(env, cid):
-    """Avec STACK=test, refuse une cible appartenant au projet de prod (garde-fou dur)."""
-    if stack_mode(env) == "test" and _container_project(cid) == PROD_OWUI_PROJECT:
-        err("STACK=test actif mais la cible Open WebUI est le projet PROD « " + PROD_OWUI_PROJECT
-            + " » : refus (verifie le .env / le nom de conteneur de test).")
+    """Avec STACK=test, exige que la cible appartienne au projet de test (allowlist, échec-fermé).
+    Un inspect qui échoue (projet vide) ou une cible hors projet de test est refusé : mieux que
+    refuser seulement « ustack », cela couvre tout projet de prod renommé."""
+    if stack_mode(env) != "test":
+        return
+    projets_test = {TEST_OWUI_PROJECT, env.get("TEST_OWUI_PROJECT", TEST_OWUI_PROJECT)}
+    proj = _container_project(cid)
+    if proj not in projets_test:
+        err("STACK=test actif mais la cible Open WebUI est du projet « " + (proj or "(inconnu)")
+            + " » (attendu : " + "/".join(sorted(projets_test)) + ") : refus (verifie le .env / le nom de conteneur de test).")
         raise SystemExit(1)
 
 
@@ -142,6 +143,11 @@ def openwebui_db(env=None):
     « openwebui » en dur, sinon les requetes SQL touchent une ancienne base et echouent silencieusement."""
     env = env if env is not None else read_env()
     cid = _owui_container_id(env)
+    if not cid and stack_mode(env) == "test":
+        # Echec-ferme : en mode test, ne JAMAIS retomber sur le nom de la base de prod.
+        err("STACK=test actif mais aucun conteneur Open WebUI de test resolu (" + env.get("TEST_OWUI_CONTAINER", TEST_OWUI_CONTAINER)
+            + ") : refus d'utiliser la base par defaut (celle de prod).")
+        raise SystemExit(1)
     if cid:
         _guard_not_prod(env, cid)
         r = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid],

@@ -34,11 +34,22 @@ def aujourdhui():
     return datetime.date.today().isoformat()
 
 
+def _date(val, champ):
+    """Valide une date AAAA-MM-JJ a l'ecriture (une date mal formee fausserait tri et rapports)."""
+    if val is None:
+        return None
+    try:
+        return datetime.date.fromisoformat(val).isoformat()
+    except ValueError:
+        raise SystemExit("date invalide pour %s : %r (attendu AAAA-MM-JJ)" % (champ, val))
+
+
 def _ttc(a):
     if a.ttc is not None:
         return a.ttc
-    tva = a.tva if a.tva is not None else 0.20
-    return round((a.ht or 0.0) * (1 + tva), 2)
+    if a.ht is None:
+        return None  # aucun montant fourni (re-add) : ne ecrase pas le ttc existant (coalesce preserve)
+    return round(a.ht * (1 + a.tva), 2)
 
 
 def main():
@@ -52,7 +63,7 @@ def main():
     s.add_argument("numero"); s.add_argument("client")
     s.add_argument("--agent"); s.add_argument("--type", dest="type_")
     s.add_argument("--date", dest="date_emission"); s.add_argument("--ht", type=float)
-    s.add_argument("--tva", type=float); s.add_argument("--ttc", type=float)
+    s.add_argument("--tva", type=float, default=0.20); s.add_argument("--ttc", type=float)
     s.add_argument("--echeance"); s.add_argument("--paye"); s.add_argument("--note")
 
     s = sub.add_parser("list"); s.add_argument("--client"); s.add_argument("--annee", type=int)
@@ -66,20 +77,25 @@ def main():
     s = sub.add_parser("relances"); s.add_argument("--jours", type=int, default=0)
 
     sub.add_parser("export").add_argument("--json", action="store_true")
-
     a = p.parse_args()
     con = edb.ouvrir(edb.chemin_db("comptes", a.db), SCHEMA)
 
     if a.cmd == "init":
         print("comptes.db pret :", edb.chemin_db("comptes", a.db)); return
     if a.cmd == "add":
+        existe = con.execute("SELECT 1 FROM factures WHERE numero=?", (a.numero,)).fetchone()
+        if not existe and a.ht is None and a.ttc is None:
+            p.error("nouvelle facture : il faut --ht ou --ttc (sinon elle serait enregistree comme 0 EUR)")
+        date_em = _date(a.date_emission or (None if existe else aujourdhui()), "date")
         con.execute("""INSERT INTO factures(numero,client,agent,type,date_emission,ht,tva,ttc,echeance,paye_le,note)
                        VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                       ON CONFLICT(numero) DO UPDATE SET client=excluded.client, agent=excluded.agent,
-                         type=excluded.type, date_emission=excluded.date_emission, ht=excluded.ht, tva=excluded.tva,
-                         ttc=excluded.ttc, echeance=excluded.echeance, paye_le=excluded.paye_le, note=excluded.note""",
-                    (a.numero, a.client, a.agent, a.type_, a.date_emission or aujourdhui(), a.ht,
-                     a.tva if a.tva is not None else 0.20, _ttc(a), a.echeance, a.paye, a.note))
+                       ON CONFLICT(numero) DO UPDATE SET client=excluded.client,
+                         agent=coalesce(excluded.agent,agent), type=coalesce(excluded.type,type),
+                          date_emission=coalesce(excluded.date_emission,date_emission), ht=coalesce(excluded.ht,ht), tva=excluded.tva,
+                         ttc=coalesce(excluded.ttc,ttc), echeance=coalesce(excluded.echeance,echeance),
+                         paye_le=coalesce(excluded.paye_le,paye_le), note=coalesce(excluded.note,note)""",
+                    (a.numero, a.client, a.agent, a.type_, date_em,
+                     a.ht, a.tva, _ttc(a), _date(a.echeance, "echeance"), _date(a.paye, "paye"), a.note))
         con.commit(); print("facture enregistree :", a.numero); return
     if a.cmd == "list":
         q = "SELECT numero,client,agent,type,date_emission,ht,ttc,echeance,paye_le FROM factures"; args = []; w = []
@@ -106,18 +122,23 @@ def main():
         print(edb.tabulate(con.execute(q, args))); return
     if a.cmd == "relances":
         auj = datetime.date.today()
+        seuil = (auj - datetime.timedelta(days=a.jours)).isoformat()  # impayees echues depuis >= N jours
         q = ("SELECT numero,client,agent,ttc,echeance FROM factures WHERE paye_le IS NULL "
              "AND echeance IS NOT NULL AND echeance<=? ORDER BY echeance")
         rows = []
-        for r in con.execute(q, (auj.isoformat(),)):
+        for r in con.execute(q, (seuil,)):
             ech = datetime.date.fromisoformat(r["echeance"])
             impayee = {k: r[k] for k in r.keys()}
-            impayee["retard_jours"] = (auj - ech).days + a.jours
+            impayee["retard_jours"] = (auj - ech).days
             rows.append(impayee)
-        print(edb.tabulate(rows, ["numero", "client", "agent", "ttc", "echeance", "retard_jours"]) if rows else "(aucune impayee echue)")
+        print(edb.tabulate(rows, ["numero", "client", "agent", "ttc", "echeance", "retard_jours"]) if rows else "(aucune impayee echue depuis %d jours)" % a.jours)
         return
     if a.cmd == "export":
-        print(json.dumps({"factures": [dict(r) for r in con.execute("SELECT * FROM factures")]}, ensure_ascii=False, indent=2))
+        rows = [dict(r) for r in con.execute("SELECT * FROM factures")]
+        if a.json:
+            print(json.dumps({"factures": rows}, ensure_ascii=False, indent=2))
+        else:
+            print(edb.tabulate(con.execute("SELECT numero,client,agent,type,date_emission,ht,tva,ttc,echeance,paye_le FROM factures ORDER BY date_emission")))
         return
 
 

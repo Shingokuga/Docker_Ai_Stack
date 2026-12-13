@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS incidents (
   notifie_client_le TEXT, cloture_le TEXT);
 CREATE TABLE IF NOT EXISTS acces (
   id INTEGER PRIMARY KEY, client TEXT NOT NULL, cle TEXT, cree_le TEXT,
-  derniere_vue TEXT, statut TEXT DEFAULT 'actif', note TEXT);
+  derniere_vue TEXT, statut TEXT DEFAULT 'actif', note TEXT,
+  UNIQUE(client, cle));
 CREATE TABLE IF NOT EXISTS contrats (
   id INTEGER PRIMARY KEY, client TEXT NOT NULL UNIQUE, licence_fin TEXT,
   preavis_jours INTEGER DEFAULT 60, redevance_eur REAL, note TEXT);
@@ -48,6 +49,14 @@ CREATE TABLE IF NOT EXISTS contrats (
 
 def aujourdhui():
     return datetime.date.today().isoformat()
+
+
+def _d(s):
+    """date.fromisoformat sur, ou None si absent/mal forme (une date invalide ne doit pas tuer tout un rapport)."""
+    try:
+        return datetime.date.fromisoformat(s)
+    except (TypeError, ValueError):
+        return None
 
 
 def main():
@@ -76,7 +85,7 @@ def main():
 
     s = sub.add_parser("acces-add"); s.add_argument("client"); s.add_argument("cree_le")
     s.add_argument("--cle"); s.add_argument("--vue"); s.add_argument("--inactif", action="store_true"); s.add_argument("--note")
-    s = sub.add_parser("acces"); s.add_argument("--client"); s.add_argument("--inactifs", type=int)
+    s = sub.add_parser("acces"); s.add_argument("--client"); s.add_argument("--inactifs", type=int, default=90)
 
     s = sub.add_parser("contrat-add"); s.add_argument("client")
     s.add_argument("--licence-fin", dest="licence_fin"); s.add_argument("--preavis", type=int)
@@ -121,18 +130,27 @@ def main():
         if w: q += " WHERE " + " AND ".join(w)
         print(edb.tabulate(con.execute(q + " ORDER BY date DESC", args))); return
     if a.cmd == "incident-close":
-        con.execute("UPDATE incidents SET statut='clos', cloture_le=? WHERE id=?", (aujourdhui(), a.id)); con.commit()
+        cur = con.execute("UPDATE incidents SET statut='clos', cloture_le=? WHERE id=?", (aujourdhui(), a.id)); con.commit()
+        if cur.rowcount == 0:
+            print("aucun incident id=%s" % a.id); sys.exit(1)
         print("incident", a.id, "clos"); return
     if a.cmd == "acces-add":
-        con.execute("INSERT INTO acces(client,cle,cree_le,derniere_vue,statut,note) VALUES(?,?,?,?,?,?)",
+        con.execute("""INSERT INTO acces(client,cle,cree_le,derniere_vue,statut,note) VALUES(?,?,?,?,?,?)
+                       ON CONFLICT(client,cle) DO UPDATE SET derniere_vue=coalesce(excluded.derniere_vue,derniere_vue),
+                         statut=excluded.statut, cree_le=coalesce(excluded.cree_le,cree_le), note=coalesce(excluded.note,note)""",
                     (a.client, a.cle, a.cree_le, a.vue, "inactif" if a.inactif else "actif", a.note))
         con.commit(); print("acces enregistre"); return
     if a.cmd == "acces":
-        q = "SELECT id,client,cle,cree_le,derniere_vue,statut FROM acces"; args = []; w = []
+        seuil = (datetime.date.today() - datetime.timedelta(days=a.inactifs)).isoformat()
+        q = ("SELECT id,client,cle,cree_le,derniere_vue,statut,"
+             "CASE WHEN statut='inactif' THEN 'marque inactif'"
+             " WHEN derniere_vue IS NULL AND cree_le<? THEN 'jamais vue'"
+             " WHEN derniere_vue IS NOT NULL AND derniere_vue<? THEN 'vue ancienne'"
+             " ELSE '' END AS motif FROM acces"); args = [seuil, seuil]; w = []
         if a.client: w.append("client=?"); args.append(a.client)
         if a.inactifs is not None:
-            seuil = (datetime.date.today() - datetime.timedelta(days=a.inactifs)).isoformat()
-            w.append("(statut='inactif' OR (derniere_vue IS NOT NULL AND derniere_vue<?))"); args.append(seuil)
+            w.append("(statut='inactif' OR (derniere_vue IS NULL AND cree_le<?) OR (derniere_vue IS NOT NULL AND derniere_vue<?))")
+            args += [seuil, seuil]
         if w: q += " WHERE " + " AND ".join(w)
         print(edb.tabulate(con.execute(q + " ORDER BY client", args))); return
     if a.cmd == "contrat-add":
@@ -148,24 +166,44 @@ def main():
         print(edb.tabulate(con.execute(q + " ORDER BY client", args))); return
     if a.cmd == "echeances":
         auj = datetime.date.today(); h = auj + datetime.timedelta(days=a.jours)
+        # contrats = source de verite ; a defaut on reprend licence_fin/preavis saisis via stack-add (stacks).
+        q = ("SELECT coalesce(ct.client, st.client) AS client,"
+             " coalesce(ct.licence_fin, st.licence_fin) AS licence_fin,"
+             " coalesce(ct.preavis_jours, st.preavis_jours, 60) AS preavis,"
+             " ct.redevance_eur AS redevance FROM contrats ct"
+             " FULL OUTER JOIN stacks st ON st.client = ct.client"
+             " WHERE coalesce(ct.licence_fin, st.licence_fin) IS NOT NULL")
         lignes = []
-        for c in con.execute("SELECT client,licence_fin,preavis_jours,redevance_eur FROM contrats WHERE licence_fin IS NOT NULL").fetchall():
-            fin = datetime.date.fromisoformat(c["licence_fin"])
-            rappel = fin - datetime.timedelta(days=c["preavis_jours"] + 15)  # J-75 pour preavis 60
-            if auj <= fin <= h:
+        for c in con.execute(q).fetchall():
+            fin = _d(c["licence_fin"])
+            if not fin:
+                continue
+            rappel = fin - datetime.timedelta(days=(c["preavis"] or 60) + 15)  # J-75 pour preavis 60
+            if fin < auj:
+                lignes.append({"client": c["client"], "type": "licence EN RETARD", "date": c["licence_fin"],
+                               "dans_jours": (fin - auj).days, "redevance_eur": c["redevance"]})
+            elif fin <= h:
                 lignes.append({"client": c["client"], "type": "licence fin", "date": c["licence_fin"],
-                               "dans_jours": (fin - auj).days, "redevance_eur": c["redevance_eur"]})
-            if auj <= rappel <= h:
+                               "dans_jours": (fin - auj).days, "redevance_eur": c["redevance"]})
+            if rappel < auj and fin >= auj:
+                lignes.append({"client": c["client"], "type": "preavis DEPASSE", "date": rappel.isoformat(),
+                               "dans_jours": (rappel - auj).days, "redevance_eur": c["redevance"]})
+            elif rappel <= h:
                 lignes.append({"client": c["client"], "type": "rappel preavis", "date": rappel.isoformat(),
-                               "dans_jours": (rappel - auj).days, "redevance_eur": c["redevance_eur"]})
+                               "dans_jours": (rappel - auj).days, "redevance_eur": c["redevance"]})
         lignes.sort(key=lambda d: d["dans_jours"])
         print(edb.tabulate(lignes, ["client", "type", "date", "dans_jours", "redevance_eur"]) if lignes else "(aucune echeance dans %d jours)" % a.jours)
         return
     if a.cmd == "export":
-        out = {}
-        for t in ("stacks", "incidents", "acces", "contrats"):
-            out[t] = [dict(r) for r in con.execute("SELECT * FROM %s" % t)]
-        print(json.dumps(out, ensure_ascii=False, indent=2))
+        tables = ("stacks", "incidents", "acces", "contrats")
+        if a.json:
+            out = {t: [dict(r) for r in con.execute("SELECT * FROM %s" % t)] for t in tables}
+            print(json.dumps(out, ensure_ascii=False, indent=2))
+        else:
+            for t in tables:
+                print("## %s" % t)
+                print(edb.tabulate(con.execute("SELECT * FROM %s" % t)))
+                print()
         return
 
 

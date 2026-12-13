@@ -22,7 +22,9 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location("cwt", os.path.join(ROOT, "scripts", "create-webui-tools.py"))
@@ -74,9 +76,10 @@ def controles(env, precedent):
                 pb.pop("conteneur:" + autre, None)
     # 1bis. Sante APPLICATIVE des services (les /health HTTP que le healthcheck Docker ne couvre pas).
     # Complement de la regle des conteneurs : un service peut etre « running/healthy » au sens Docker
-    # mais ne plus repondre sur son endpoint applicatif. Table alignee sur SERVICES_PAR_DEFAUT de
-    # openwebui-tools/stack_health.py. CLE = nom de service Docker reel (attendu par container_ip),
-    # pas le nom d'affichage : d'ou langfuse-web / docling-serve / open-webui.
+    # mais ne plus repondre sur son endpoint applicatif. Liste derivee de SERVICES_PAR_DEFAUT de
+    # openwebui-tools/stack_health.py (source de verite des endpoints), avec les EXCLUSIONS deliberees :
+    # comfyui (règle propre plus bas), portainer et kokoro (non alertes ici). CLE = nom de service Docker
+    # reel (attendu par container_ip), pas le nom d'affichage : d'ou langfuse-web / docling-serve / open-webui.
     SERVICES_SANTE = {
         "open-webui":   ("http://%s:8080/health", "critique"),
         "litellm":      ("http://%s:4000/health/liveliness", "critique"),
@@ -95,16 +98,27 @@ def controles(env, precedent):
         "stt":          ("http://%s:8000/health", "alerte"),
         "tts":          ("http://%s:8000/health", "alerte"),
     }
-    for nom, (modele, niveau) in SERVICES_SANTE.items():
+    def _sonde(nom, modele, niveau):
         ip = cwt.container_ip(nom)
         if not ip:
-            continue  # service absent de CE projet : on ne l'alerte pas (déjà couvert par la règle conteneurs)
+            return None  # service absent de CE projet : deja couvert par la regle conteneurs
         try:
-            code = urllib.request.urlopen(modele % ip, timeout=6).getcode()
+            code = urllib.request.urlopen(modele % ip, timeout=3).getcode()
             if code >= 500:
-                pb["sante:" + nom] = (niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, code))
+                return (nom, niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, code))
+        except urllib.error.HTTPError as e:
+            if e.code < 500:  # 4xx = service VIVANT qui refuse l'endpoint (auth/deplace) : alerte, pas panne
+                return (nom, "alerte", "Service %s vivant mais endpoint de sante refuse (HTTP %s)" % (nom, e.code))
+            return (nom, niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, e.code))
         except Exception as e:
-            pb["sante:" + nom] = (niveau, "Service %s injoignable sur son endpoint de sante (%s)" % (nom, type(e).__name__))
+            return (nom, niveau, "Service %s injoignable sur son endpoint de sante (%s)" % (nom, type(e).__name__))
+        return None
+    # Sondage concurrent + timeout court : le pire cas reste ~3-4 s (sinon 16 x timeout en serie = ~1 min,
+    # risque de chevauchement des passages cron de 5 min et d'ecriture concurrente de etat.json).
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for res in ex.map(lambda n: _sonde(n, *SERVICES_SANTE[n]), list(SERVICES_SANTE)):
+            if res:
+                pb["sante:" + res[0]] = (res[1], res[2])
     # 2. GPU
     g = sh("nvidia-smi", "--query-gpu=temperature.gpu,memory.used,memory.total,power.draw", "--format=csv,noheader,nounits")
     gpu = {}
