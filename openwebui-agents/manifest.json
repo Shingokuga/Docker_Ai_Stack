@@ -420,7 +420,9 @@
         "server:mcp:obscura",
         "vision_images",
         "conseil",
-        "fileshed"
+        "fileshed",
+        "extraction_factures",
+        "mail_imap"
       ],
       "tags": [
         "Commercial",
@@ -477,7 +479,8 @@
         "server:mcp:obscura",
         "vision_images",
         "conseil",
-        "fileshed"
+        "fileshed",
+        "mail_imap"
       ],
       "tags": [
         "Marketing",
@@ -534,7 +537,8 @@
         "server:mcp:obscura",
         "conseil",
         "fileshed",
-        "web_lecture"
+        "web_lecture",
+        "extraction_factures"
       ],
       "tags": [
         "Juridique",
