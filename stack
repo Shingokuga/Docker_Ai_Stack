@@ -1668,6 +1668,7 @@ cmd_openwebui() {
     echo "2/4 — Outils, fonctions et generation d'images"
     python3 scripts/init-api-keys.py >/dev/null 2>&1 || true
     python3 scripts/create-webui-tools.py || { echo "    ⚠️  outils en echec"; rc=1; }
+    python3 scripts/rapport-quotidien.py || echo "    ⚠️  rapport-quotidien en echec (dossier Administration / automatisation non crees)"
     echo "3/4 — Agents"
     python3 scripts/create-webui-agents.py || { echo "    ⚠️  agents en echec"; rc=1; }
     python3 scripts/create-webui-prompts.py || { echo "    ⚠️  prompts en echec"; rc=1; }

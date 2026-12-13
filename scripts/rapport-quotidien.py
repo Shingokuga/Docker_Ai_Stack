@@ -11,6 +11,7 @@ Cree, pour le compte administrateur de .env :
 - l'automatisation native « Rapport d'exploitation » : chaque jour a RAPPORT_HEURE (07:00, heure de Paris),
   une nouvelle conversation dans le dossier, avec le rapport des dernieres 24 h (Langfuse + LiteLLM).
 """
+import datetime
 import importlib.util
 import os
 import sys
@@ -29,6 +30,10 @@ AUTOMATISATION = "Rapport d'exploitation"
 
 def main():
     env = cwt.read_env()
+    if (env.get("STACK", "") or "").strip().lower() == "test" and "--test" not in sys.argv:
+        print("STACK=test : instance de test — rapport-quotidien ne cree pas l'automation ici "
+              "(reserver a la prod/clients). Utiliser --test pour forcer.", file=sys.stderr)
+        return 0
     ip = cwt.container_ip("open-webui")
     if not ip:
         print("Open WebUI n'est pas demarre.", file=sys.stderr)
@@ -59,7 +64,8 @@ def main():
 
     # 3. Automatisation quotidienne
     h, mn = (env.get("RAPPORT_HEURE") or "07:00").split(":")
-    rrule = "DTSTART;TZID=Europe/Paris:20261201T%02d%02d00\nRRULE:FREQ=DAILY" % (int(h), int(mn))
+    debut = datetime.date.today().strftime("%Y%m%d")  # annee en dur = automation morte ; partir de la date du jour
+    rrule = "DTSTART;TZID=Europe/Paris:%sT%02d%02d00\nRRULE:FREQ=DAILY" % (debut, int(h), int(mn))
     form = {"name": AUTOMATISATION, "folder_id": dossier["id"], "is_active": True,
             "data": {"prompt": "Rapport des dernieres 24 h.", "model_id": MODELE, "rrule": rrule,
                      "target": {"type": "chat", "new_chat": True}}}
@@ -73,7 +79,6 @@ def main():
     if st != 200:
         print("Automatisation refusee : %s %s" % (st, str(auto)[:300]), file=sys.stderr)
         return 1
-    import datetime
     prochaines = [datetime.datetime.fromtimestamp(n / 1e9).strftime("%d/%m %H:%M") for n in (auto.get("next_runs") or [])[:3]]
     print("Automatisation « %s » : OK ; prochains passages : %s" % (AUTOMATISATION, ", ".join(prochaines) or "?"))
     if "--maintenant" in sys.argv:
