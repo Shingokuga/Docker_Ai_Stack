@@ -7,6 +7,7 @@ Référentiels : `docs/ROADMAP-AMELIORATIONS-2026-12.md`, `docs/PRODUIT-TOP10-20
 ## A. Outils & briques techniques
 - [ ] `[moyen/fort]` **OpenAPI Tool Server unique** — une surface (santé, S3, qdrant, n8n, factures, agenda) au lieu d'outils isolés : une auth, une doc, réutilisable par client. Direction officielle post-Pipelines.
 - [ ] `[moyen/fort]` **MCP server « KM Consult »** sur la brique comptable (`extraire_facture` / `verifier_identifiants` / `exporter_factures_excel`) — réutilisable hors Open WebUI, vendable en briques.
+- [ ] `[prévu]` **MCP Qonto** (comptes/banque) — à brancher un de ces jours pour alimenter une vraie source de factures/dépenses (aujourd'hui `comptes.db` = saisie manuelle seule ; `extraction_factures` lit à la demande mais ne remplit pas le ledger).
 - [ ] `[moyen/moyen]` **MCP server Fileshed** — zones storage/documents avec modes owner/group/owner_ro pour agents externes.
 - [x] `[moyen/fort]` **Auditer/tuer les Pipelines** — vérifié : pas de dette de pipelines (2 pipes + 20 filtres = fonctions natives). Décision C-4 close.
 - [x] `[facile/fort]` **Tool « sante-stack » callable** — exposer l'état des services. → déjà un outil natif (`stack_health.etat_de_la_stack`) ; **complété** en ajoutant une rubrique « Services » (pur code, valve `special:health`) au **pipe natif `rapport_quotidien`** (rapport d'exploitation quotidien, dossier Administration) au lieu de créer un nouveau script. La sonde `/health` de `surveillance.py` (e86a070) couvre l'alerting temps réel.
@@ -64,7 +65,7 @@ Référentiels : `docs/ROADMAP-AMELIORATIONS-2026-12.md`, `docs/PRODUIT-TOP10-20
 - [x] `[facile/fort]` **Brancher brouillons mail sur commercial et marketing** — `mail_rechercher`/`mail_lire`/`mail_creer_brouillon`, jamais d'envoi auto (QW-2, commit 40faef3).
 - [ ] `[facile/fort]` **Brancher agenda + créneaux libres sur commercial et juridique** — fin de prospection = RDV ; côté juridique = échéances de procédure.
 - [ ] `[facile/fort]` **Exiger la citation au paragraphe dans le prompt du juridique** — « aucune affirmation sur une clause sans réf. page+paragraphe ».
-- [ ] `[facile/fort]` **Réparer la contradiction du directeur artistique** — son prompt interdit « avoir regardé une image » alors que `voir_image`/`vision_images` sont branchés. Réécrire comme l'orchestrateur.
+- [x] `[facile/fort]` **Réparer la contradiction du directeur artistique** — son prompt interdisait « avoir regardé une image » alors que `vision_images`/`voir_image` est branché. → corrigé (prompt l.9 : vérifier avec `voir_image` avant de livrer) ; installable (agent `sets: owner,clients`), prêt merge.
 - [ ] `[moyen/fort]` **Mémoire de projet par client (« Folder only »)** — un dossier = un client, mémoire cloisonnée ; aligner sur l'arborescence Fileshed.
 - [ ] `[moyen/fort]` **Séparer KB méthode et KB client dans le partage par équipe** — les KB méthode ne sortent jamais d'une équipe interne (défense IP).
 - [ ] `[moyen/moyen]` **Carte des voix opt-in pour compte-rendu-reunion** — carte locale par client, opt-in et purgeable (gain vs re-confirmation hebdo).
