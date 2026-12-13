@@ -20,7 +20,7 @@ def _hm(cle: bytes, msg: str) -> bytes:
     return hmac.new(cle, msg.encode(), hashlib.sha256).digest()
 
 
-def _signer(methode: str, url: str, region: str, acces: str, secret: str, corps: bytes = b"") -> dict:
+def _signer(methode: str, url: str, region: str, acces: str, secret: str, corps: bytes = b"", chemin: str = None) -> dict:
     u = urllib.parse.urlsplit(url)
     maintenant = datetime.datetime.now(datetime.timezone.utc)
     amz, jour = maintenant.strftime("%Y%m%dT%H%M%SZ"), maintenant.strftime("%Y%m%d")
@@ -32,7 +32,12 @@ def _signer(methode: str, url: str, region: str, acces: str, secret: str, corps:
     entetes = {"host": u.netloc, "x-amz-content-sha256": charge, "x-amz-date": amz}
     signes = ";".join(sorted(entetes))
     canon_h = "".join(k + ":" + entetes[k] + "\n" for k in sorted(entetes))
-    canon = "\n".join([methode, urllib.parse.quote(u.path or "/", safe="/~"), requete, canon_h, signes, charge])
+    # URI canonique = quote UNE fois du chemin BRUT. Sans `chemin`, on retombe sur
+    # u.path (deja encode) : idempotent pour les cles sans caractere special, mais
+    # un chemin deja encode double-encoderait (espace -> %2520) et casserait la
+    # signature. Les appelants `_s3` passent donc le chemin brut.
+    canon_chemin = urllib.parse.quote(chemin if chemin is not None else (u.path or "/"), safe="/~")
+    canon = "\n".join([methode, canon_chemin, requete, canon_h, signes, charge])
     portee = jour + "/" + region + "/s3/aws4_request"
     a_signer = "\n".join(["AWS4-HMAC-SHA256", amz, portee, hashlib.sha256(canon.encode()).hexdigest()])
     k = _hm(_hm(_hm(_hm(("AWS4" + secret).encode(), jour), region), "s3"), "aws4_request")
@@ -64,7 +69,7 @@ class Tools:
         url = self.valves.ENDPOINT.rstrip("/") + urllib.parse.quote(chemin, safe="/~")
         if params:
             url += "?" + urllib.parse.urlencode(params, quote_via=urllib.parse.quote)
-        h = _signer(methode, url, self.valves.REGION, self.valves.ACCESS_KEY, self.valves.SECRET_KEY, corps)
+        h = _signer(methode, url, self.valves.REGION, self.valves.ACCESS_KEY, self.valves.SECRET_KEY, corps, chemin=chemin)
         async with httpx.AsyncClient(timeout=self.valves.TIMEOUT) as c:
             r = await c.request(methode, url, headers=h, content=corps or None)
         r.raise_for_status()
