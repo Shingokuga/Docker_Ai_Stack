@@ -8084,10 +8084,27 @@ async def build_tools_dict(
     except ImportError:
         core_get_attached_knowledge = None
 
+    # Open WebUI 0.14 renamed terminals to machines: get_machine_tools(machine_id=...)
+    # replaces get_terminal_tools(terminal_id=...) and checks access grants itself.
+    core_uses_machines = False
     try:
         from open_webui.utils.tools import get_terminal_tools
     except Exception:
         get_terminal_tools = None
+        try:
+            from open_webui.utils.tools import get_machine_tools
+        except Exception:
+            pass
+        else:
+            core_uses_machines = True
+
+            async def get_terminal_tools(request, terminal_id, user, extra_params):
+                return await get_machine_tools(
+                    request=request,
+                    machine_id=terminal_id,
+                    user=user,
+                    extra_params=extra_params,
+                )
 
     metadata = metadata or {}
     extra_params = extra_params or {}
@@ -8121,7 +8138,7 @@ async def build_tools_dict(
             extra_metadata = metadata
 
     is_terminal_connection = True
-    if terminal_id and terminal_context_enabled:
+    if terminal_id and terminal_context_enabled and not core_uses_machines:
         try:
             from open_webui.utils.tether import get_terminal_connections
         except ImportError:
