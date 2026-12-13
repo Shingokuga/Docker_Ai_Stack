@@ -78,13 +78,73 @@ def container_ip(service):
     return (r.stdout.split() or [None])[0]  # une IP par reseau : la premiere suffit (joignable depuis l hote)
 
 
-def openwebui_db():
+# --- Isolation test/prod (flag additif STACK, lu depuis .env non suivi) -------------------------------
+# STACK absent/« prod »  -> comportement actuel EXACT (le checkout prod « main » cible « ustack »).
+# STACK=test             -> l'Open WebUI cible est FORCEMENT l'instance de test (ustack-owui-test),
+#                            jamais l'Open WebUI de prod (ustack-open-webui-1 / base « openwebui »).
+# Les services lourds/CPU partages (GPU, stt, tts, docling…) restent resolus comme avant : seul le
+# ciblage de l'instance Open WebUI change.
+TEST_OWUI_CONTAINER = "ustack-owui-test"   # conteneur nomme de l'instance de test
+TEST_OWUI_PROJECT = "ustack-owui-test"
+PROD_OWUI_PROJECT = "ustack"
+
+
+def stack_mode(env=None):
+    env = env if env is not None else read_env()
+    return (env.get("STACK", "") or "").strip().lower()
+
+
+def target_openwebui(env=None):
+    """Retourne (service, project) de l'Open WebUI a cibler. Defaut = (open-webui, None) = actuel."""
+    env = env if env is not None else read_env()
+    if stack_mode(env) == "test":
+        return env.get("TEST_OWUI_SERVICE", "open-webui-test"), env.get("TEST_OWUI_PROJECT", "ustack-owui-test")
+    return "open-webui", None
+
+
+def _container_by_name(name):
+    cid = subprocess.run(["docker", "ps", "-q", "-f", "name=^" + name + "$"],
+                         capture_output=True, text=True).stdout.split()
+    return cid[0] if cid else None
+
+
+def _container_project(cid):
+    r = subprocess.run(
+        ["docker", "inspect", "-f", '{{ index .Config.Labels "com.docker.compose.project" }}', cid],
+        capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def _owui_container_id(env):
+    """id du conteneur Open WebUI cible (test forcé via nom de conteneur, sinon via compose)."""
+    if stack_mode(env) == "test":
+        return _container_by_name(env.get("TEST_OWUI_CONTAINER", TEST_OWUI_CONTAINER))
+    service, project = target_openwebui(env)
+    if project:
+        cid = subprocess.run(["docker", "compose", "-p", project, "ps", "-q", service],
+                             capture_output=True, text=True).stdout.split()
+    else:
+        cid = compose("ps", "-q", service).stdout.split()
+    return cid[0] if cid else None
+
+
+def _guard_not_prod(env, cid):
+    """Avec STACK=test, refuse une cible appartenant au projet de prod (garde-fou dur)."""
+    if stack_mode(env) == "test" and _container_project(cid) == PROD_OWUI_PROJECT:
+        err("STACK=test actif mais la cible Open WebUI est le projet PROD « " + PROD_OWUI_PROJECT
+            + " » : refus (verifie le .env / le nom de conteneur de test).")
+        raise SystemExit(1)
+
+
+def openwebui_db(env=None):
     """Nom de la base openwebui REELLEMENT utilisee par le conteneur (lu dans DATABASE_URL).
     Une maj d'Open WebUI peut creer une nouvelle base (ex. v0.14 -> openwebui14) : ne jamais coder
     « openwebui » en dur, sinon les requetes SQL touchent une ancienne base et echouent silencieusement."""
-    cid = compose("ps", "-q", "open-webui").stdout.split()
+    env = env if env is not None else read_env()
+    cid = _owui_container_id(env)
     if cid:
-        r = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid[0]],
+        _guard_not_prod(env, cid)
+        r = subprocess.run(["docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid],
                            capture_output=True, text=True)
         for ligne in r.stdout.splitlines():
             if ligne.startswith("DATABASE_URL="):
@@ -238,12 +298,19 @@ def connect(env=None):
     """Retourne (api, active) ou leve SystemExit avec un message clair."""
     env = env or read_env()
     active = active_services()
-    if "open-webui" not in active:
-        err("Open WebUI n'est pas demarre : relance cette commande une fois la stack lancee.")
+    cid = _owui_container_id(env)
+    if not cid:
+        if stack_mode(env) == "test":
+            err("Instance de test « " + env.get("TEST_OWUI_CONTAINER", TEST_OWUI_CONTAINER)
+                + " » non trouvee : relance-la (projet ustack-owui-test).")
+        else:
+            err("Open WebUI n'est pas demarre : relance cette commande une fois la stack lancee.")
         raise SystemExit(1)
-    ip = container_ip("open-webui")
+    _guard_not_prod(env, cid)
+    ip = (subprocess.run(["docker", "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}", cid],
+                         capture_output=True, text=True).stdout.split() or [None])[0]
     if not ip:
-        err("Adresse du conteneur open-webui introuvable.")
+        err("Adresse du conteneur Open WebUI introuvable.")
         raise SystemExit(1)
     base = "http://" + ip + ":8080"
     try:
