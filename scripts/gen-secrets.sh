@@ -97,6 +97,8 @@ fill_secret "OBSCURA_MCP_TOKEN" gen_hex
 fill_secret "STUDIO_VIDEO_CLE" gen_hex
 # Crawl4AI (profil crawl4ai) : jeton exige depuis la 0.9 pour ecouter sur le reseau
 fill_secret "CRAWL4AI_API_TOKEN" gen_hex
+# Open Terminal (profil terminal) : cle entre Open WebUI et le bac a sable de code
+fill_secret "OPEN_TERMINAL_API_KEY" gen_hex
 # Metabase (profil bi) : base interne, lecture seule des vues « bi », administrateur
 fill_secret "METABASE_DB_PASSWORD" gen_hex
 fill_secret "METABASE_LECTURE_PASSWORD" gen_hex

@@ -959,7 +959,7 @@ services:
       timeout: 10s
       retries: 10
       start_period: 90s
-    networks: [ai_net, studio_net, web_net]
+    networks: [ai_net, studio_net, web_net, code_net]
     logging: *default-logging
     #   mem_limit: 4g
     #   cpus: 2.0
@@ -1283,6 +1283,91 @@ services:
     # Image distroless sans shell : aucun healthcheck shell possible
     #   mem_limit: 512m
     #   cpus: 1.0
+
+  # MARK: open-terminal
+  # ---------------- Open Terminal (bac a sable de code pour les agents, profil terminal) ----------------
+  # L'agent y ecrit du code, l'execute, lance l'appli en local et la regarde avec Chromium (outils navigateur
+  # d'Open Terminal) ou Playwright (captures, erreurs de console), puis corrige. Branche dans Open WebUI :
+  # Admin > Integrations > Open Terminal, URL http://terminal-isole:8000, cle OPEN_TERMINAL_API_KEY.
+  # (Nom terminal-isole, pas open-terminal : ce nom est deja pris sur ai_net par le projet open-terminal-sandbox.)
+  # Le code execute ici est considere comme HOSTILE :
+  #   - pas de socket Docker, pas de GPU, pas de dossier de l'hote (volume nomme seulement), pas de port publie ;
+  #   - aucun secret de la stack dans l'environnement (seulement sa propre cle) ;
+  #   - cap_drop ALL + no-new-privileges : le sudo sans mot de passe de l'image ne marche plus (pas de root) ;
+  #   - reseau porte par terminal-reseau (pare-feu de sortie) : internet public seulement, rien de prive
+  #     (LAN, box, hote, LiteLLM, bases, Qdrant, n8n...) ; s'il s'arrete, plus de reseau (echec ferme) ;
+  #   - runtime TERMINAL_RUNTIME=runsc (gVisor) recommande : noyau intercepte, evasion par faille noyau bloquee.
+  open-terminal:
+    profiles: ["terminal"]
+    image: ${IMG_OPEN_TERMINAL:?IMG_OPEN_TERMINAL manquant (versions.env)}
+    restart: unless-stopped
+    runtime: ${TERMINAL_RUNTIME:-runc}
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    # Plafonds (pas des reservations : rien n'est pris au repos, ~100 Mo). Mesure : 375 Mo au pic avec Chromium.
+    # Defauts tenables sur un VPS 1 vCPU / 4 Go ; cpus ne doit JAMAIS depasser le nombre de CPU de la machine
+    # (Docker refuse alors de demarrer le conteneur). Serveur plus gros : TERMINAL_MEM_LIMIT=4g, TERMINAL_CPUS=4.
+    mem_limit: ${TERMINAL_MEM_LIMIT:-2g}
+    cpus: ${TERMINAL_CPUS:-1}
+    pids_limit: ${TERMINAL_PIDS:-1024}
+    shm_size: 1g
+    # L'image lance le serveur avec /usr/local/bin/python3-ot (capacite cap_setgid, pour le mode multi-utilisateur
+    # seulement) : refuse sous cap_drop ALL. On le lance avec le python3 normal, sans capacite, par un lanceur
+    # place en tete du PATH (~/.local/bin), puis on laisse l'entrypoint de l'image faire le reste.
+    entrypoint:
+      - /usr/bin/tini
+      - --
+      - bash
+      - -c
+      - >-
+        mkdir -p "$$HOME/.local/bin"
+        && printf '#!/bin/sh\nexec python3 -m open_terminal "$$@"\n' > "$$HOME/.local/bin/open-terminal"
+        && chmod 755 "$$HOME/.local/bin/open-terminal"
+        && exec /app/entrypoint.sh "$$@"
+      - entrypoint
+    command: ["run"]
+    environment:
+      TZ: ${TZ:-Europe/Paris}
+      OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:?OPEN_TERMINAL_API_KEY manquant (./stack upgrade le genere)}
+      # Playwright (Python) installe pour l'utilisateur au demarrage ; navigateur = /usr/bin/chromium de l'image
+      OPEN_TERMINAL_PIP_PACKAGES: "playwright"
+      # Ajoute au prompt systeme du terminal : la boucle coder -> lancer -> regarder -> corriger
+      OPEN_TERMINAL_INFO: >-
+        Bac a sable isole : pas de root, internet public seulement, aucun acces au reseau local.
+        Pour toute page ou application web : lance-la sur localhost, puis verifie-la avec Playwright (Python,
+        installe ; chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])) en relevant les
+        erreurs de console et pageerror et en prenant une capture que tu regardes ; corrige et recommence
+        jusqu'a ce qu'il n'y ait plus d'erreur.
+    volumes:
+      - terminal-home:/home/user
+    network_mode: "service:terminal-reseau"
+    depends_on:
+      terminal-reseau:
+        condition: service_started
+        restart: true
+    logging: *default-logging
+
+  # Porte le reseau d'open-terminal (nom « terminal-isole » sur code_net, ou seul Open WebUI le rejoint) et refuse
+  # toute sortie vers les adresses privees. Meme image que le pare-feu de crawl4ai.
+  terminal-reseau:
+    profiles: ["terminal"]
+    build:
+      context: ./crawl4ai-parefeu
+    image: ustack-crawl4ai-parefeu:1
+    restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, NET_RAW]
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      PAREFEU_NOM: open-terminal
+    expose:
+      - "8000"
+    networks:
+      code_net:
+        aliases: [terminal-isole]
+    logging: *default-logging
 
 # ==== APPS (lot A4) : voix, observabilité, stockage ====
 # PRÉREQUIS PERMISSIONS (install.sh, lot B) — les bind mounts sont créés root par Docker; ces images
@@ -2001,6 +2086,9 @@ networks:
   # Lecture web par navigateur (Crawl4AI) : seuls Crawl4AI et Open WebUI y sont.
   web_net:
     driver: bridge
+  # Bac a sable de code (Open Terminal) : seuls Open WebUI et le pare-feu du terminal y sont.
+  code_net:
+    driver: bridge
 
 # MARK: - Volumes
 volumes:
@@ -2008,3 +2096,5 @@ volumes:
   sglang-cache:
   # Cache du serveur vllm-b12x (Qwen3.8-Flash-Next) : declare ici, sinon le profil est invalide.
   qwen38-cache:
+  # Dossier personnel du bac a sable de code (projets, paquets installes par l'agent)
+  terminal-home:
