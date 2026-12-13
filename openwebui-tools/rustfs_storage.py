@@ -1,8 +1,8 @@
 """
 title: Stockage de fichiers (S3 / RustFS)
 author: Stack Universelle AI
-version: 1.0.0
-description: Liste les buckets et objets du stockage S3 local, lit et ecrit des fichiers texte. Signature SigV4 integree, sans dependance.
+version: 1.1.0
+description: Liste les buckets et objets du stockage S3 local (avec pagination), lit et ecrit des fichiers texte. Signature SigV4 integree, sans dependance.
 requirements: httpx, pydantic
 """
 
@@ -95,19 +95,23 @@ class Tools:
             return "Erreur S3 : " + str(e)
         return "\n".join("- " + n for n in noms) or "Aucun bucket."
 
-    async def lister_objets(self, bucket: str, prefixe: str = "", limite: int = 50, __event_emitter__=None) -> str:
+    async def lister_objets(self, bucket: str, prefixe: str = "", limite: int = 50, continuation: str = "", __event_emitter__=None) -> str:
         """
         Liste les fichiers d'un bucket, avec leur taille.
 
         :param bucket: Le nom du bucket.
         :param prefixe: Ne montre que les objets dont le nom commence par ce prefixe (dossier).
-        :param limite: Nombre maximal d'objets (1 a 200).
+        :param limite: Nombre maximal d'objets a afficher (1 a 1000).
+        :param continuation: token renvoye par un appel precedent pour afficher la page suivante (laisser vide au debut).
         :return: Une ligne par objet (cle, taille), ou un message d'erreur.
         """
         if self._cle():
             return self._cle()
         try:
-            r = await self._s3("GET", "/" + bucket, {"list-type": "2", "prefix": prefixe, "max-keys": str(max(1, min(int(limite), 200)))})
+            params = {"list-type": "2", "prefix": prefixe, "max-keys": str(max(1, min(int(limite), 1000)))}
+            if continuation:
+                params["continuation-token"] = continuation
+            r = await self._s3("GET", "/" + bucket, params)
             racine = ET.fromstring(r.text)
         except httpx.HTTPStatusError as e:
             return "Bucket '" + bucket + "' introuvable." if e.response.status_code == 404 else "Erreur S3 : " + str(e)
@@ -117,6 +121,16 @@ class Tools:
         for c in [x for x in racine if _balise(x) == "Contents"]:
             d = {_balise(x): x.text for x in c}
             lignes.append("- " + str(d.get("Key")) + " (" + str(d.get("Size")) + " octets)")
+        champs = {_balise(x): x.text for x in racine}
+        tronque = (champs.get("IsTruncated") or "").lower() == "true"
+        token = champs.get("NextContinuationToken") or ""
+        if tronque and token:
+            lignes.append("")
+            lignes.append("[Liste tronquee : d'autres objets existent. Reprenez avec prefixe pour cibler un dossier, "
+                          "limite plus grand, ou continuation=\"" + token + "\" pour la page suivante.]")
+        elif tronque:
+            lignes.append("")
+            lignes.append("[Liste tronquee : d'autres objets existent. Precisez prefixe ou augmentez limite.]")
         return "\n".join(lignes) or "Aucun objet."
 
     async def lire_texte(self, bucket: str, cle: str, __event_emitter__=None) -> str:
@@ -132,7 +146,10 @@ class Tools:
         try:
             r = await self._s3("GET", "/" + bucket + "/" + cle)
         except httpx.HTTPStatusError as e:
-            return "Fichier introuvable." if e.response.status_code == 404 else "Erreur S3 : " + str(e)
+            if e.response.status_code == 404:
+                return ("Fichier introuvable : " + bucket + "/" + cle + " (verifiez l'orthographe exacte de la cle, "
+                        "sans espace ni caractere en trop ; une cle doit etre reprise telle quelle de lister_objets).")
+            return "Erreur S3 : " + str(e)
         except httpx.HTTPError as e:
             return "Erreur S3 : " + str(e)
         try:

@@ -642,8 +642,24 @@
     ]
    }
   },
-  {
-   "id": "s3-ecrire",
+   {
+    "id": "s3-objets-tronque",
+    "outil": "rustfs_storage",
+    "fonction": "lister_objets",
+    "args": {
+     "bucket": "langfuse",
+     "prefixe": "events/",
+     "limite": 5
+    },
+    "attendu": {
+     "contient": [
+      "tronquee"
+     ]
+    },
+    "_note": "Le bucket contient des milliers d'evenements : une liste plafonnee doit signaler la troncature (sinon le modele croit que seuls les objets listes existent, puis echoue a les relire)."
+   },
+   {
+    "id": "s3-ecrire",
    "outil": "rustfs_storage",
    "fonction": "ecrire_texte",
    "args": {
