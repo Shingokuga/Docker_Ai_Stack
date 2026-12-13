@@ -952,6 +952,7 @@ services:
       - ./openwebui-ui/loader.js:/app/build/static/loader.js:ro
       - ./openwebui-ui/aide.html:/app/build/static/aide.html:ro
       - ./openwebui-ui/mes-images.html:/app/build/static/mes-images.html:ro
+      - ./openwebui-ui/mes-agents.html:/app/build/static/mes-agents.html:ro
       # Theme sombre a lignes vertes (charge par Open WebUI sur chaque page)
       - ./openwebui-ui/custom.css:/app/build/static/custom.css:ro
       # Marque, icones et guide.json (scripts/guide-interface.py) : dossier monte DANS le dossier static servi

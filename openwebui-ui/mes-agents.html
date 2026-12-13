@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes agents</title>
+<link rel="icon" type="image/png" href="/static/marque/icone.png">
+<!--
+	Fiche d'un agent (« Mes agents », bouton flottant du loader.js). Monte par docker-compose.yml a la SOURCE
+	(/app/build/static/mes-agents.html) : modifier SUR PLACE puis redemarrer open-webui. L'agent affiche vient de
+	/static/marque/guide.json (scripts/guide-interface.py) via ?agent=<id> : rien a modifier ici quand un agent change.
+	Sans ?agent=, la page liste tous les agents (repli).
+-->
+<style>
+	:root { --fond:#0b1310; --carte:#101c17; --texte:#e3f2e8; --discret:#9fb8a8; --vert:#3dbb63; --vert-clair:#6fd690;
+	        --ligne:rgba(61,187,99,.28); --ligne-forte:rgba(61,187,99,.55); color-scheme: dark; }
+	* { box-sizing: border-box; }
+	body { margin:0; background:var(--fond); color:var(--texte); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+	main { max-width: 760px; margin: 0 auto; padding: 28px 20px 70px; }
+	a { color: var(--vert-clair); }
+	.retour { color: var(--discret); text-decoration: none; font-size: 14px; }
+	.retour:hover { color: var(--vert-clair); }
+	header { display:flex; align-items:center; gap:14px; margin: 18px 0 8px; }
+	header img { width:56px; height:56px; border-radius:12px; border:1px solid var(--ligne); }
+	h1 { font-size: 26px; margin: 0; }
+	h2 { font-size: 17px; margin: 30px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--ligne); }
+	.intro { color: var(--texte); margin: 0 0 8px; }
+	.badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-left: 8px; vertical-align: 3px;
+	         border: 1px solid var(--ligne-forte); color: var(--vert-clair); }
+	.carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: 12px; padding: 16px; }
+	.carte.attention { border-color: rgba(214,158,46,.5); }
+	.carte.attention h2 { border-color: rgba(214,158,46,.4); }
+	.exemples { margin: 0; padding-left: 18px; color: var(--discret); font-size: 14px; }
+	details { margin-top: 8px; font-size: 14px; }
+	summary { cursor: pointer; color: var(--vert-clair); }
+	details ul { margin: 6px 0 0; padding-left: 18px; color: var(--discret); }
+	.bouton { display:inline-block; margin-top: 10px; padding: 11px 20px; border-radius: 10px; border: 1px solid var(--vert);
+	          background: var(--vert); color: #06110a; font-weight: 600; cursor: pointer; font-size: 15px; text-decoration: none; }
+	.note { color: var(--discret); font-size: 14px; }
+	.liste { display:grid; gap:12px; }
+	.item { display:grid; grid-template-columns: 44px 1fr; gap:14px; align-items:center; text-decoration:none; color:inherit;
+	        background:var(--carte); border:1px solid var(--ligne); border-radius:12px; padding:12px 16px; }
+	.item:hover { border-color: var(--ligne-forte); }
+	.item img { width:44px; height:44px; border-radius:10px; border:1px solid var(--ligne); }
+	.item b { font-size:16px; }
+	.item p { margin:2px 0 0; color:var(--discret); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+<a class="retour" href="/">&larr; Retour au chat</a>
+<div id="contenu"><p class="note">Chargement…</p></div>
+</main>
+<script>
+(function () {
+	'use strict';
+	function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+	var params = new URLSearchParams(location.search);
+	var id = params.get('agent');
+
+	function lancer(a) {
+		// Retour a l'accueil : l'agent se choisit ensuite dans le selecteur de modele (ou « @ » + son nom).
+		location.href = '/';
+	}
+
+	function fiche(a) {
+		var img = a.icone ? '/static/marque/agents/' + encodeURIComponent(a.id) + '.png' : '/static/marque/icone-modeles.png';
+		var html = '<header><img src="' + img + '" alt=""><h1>' + esc(a.nom) +
+			(a.admin ? '<span class="badge">Administrateurs</span>' : '') + '</h1></header>';
+		html += '<p class="intro">' + esc(a.description) + '</p>';
+		html += '<button class="bouton" id="lancer" type="button">Parler à ' + esc(a.nom) + '</button>';
+		html += '<p class="note">Puis choisissez « ' + esc(a.nom) + ' » dans le sélecteur de modèle en haut du chat, ou tapez <b>@</b> suivi de son nom.</p>';
+
+		html += '<div class="carte attention"><h2>Ce qu’il ne sait pas faire</h2><p>' +
+			(a.limites ? esc(a.limites) : '<span class="note">À préciser.</span>') + '</p></div>';
+		html += '<div class="carte attention"><h2>Qui valide le résultat</h2><p>' +
+			(a.validation ? esc(a.validation) : '<span class="note">À préciser.</span>') + '</p></div>';
+
+		if ((a.exemples || []).length) {
+			html += '<h2>Exemples de demandes</h2><ul class="exemples">' +
+				a.exemples.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
+		}
+		if ((a.skills || []).length) {
+			html += '<details open><summary>Ses savoir-faire (' + a.skills.length + ')</summary><ul>' +
+				a.skills.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
+		}
+		document.getElementById('contenu').innerHTML = html;
+		document.getElementById('lancer').addEventListener('click', function () { lancer(a); });
+		document.title = a.nom;
+	}
+
+	function liste(agents) {
+		var rang = function (a) { return a.entree && !a.admin ? 0 : a.admin ? 2 : 1; };
+		var ordre = agents.slice().sort(function (a, b) { return rang(a) - rang(b); });
+		var html = '<header><img src="/static/marque/icone.png" alt=""><h1>Mes agents</h1></header>' +
+			'<p class="intro">Choisissez un agent : sa fiche explique ce qu’il fait, ce qu’il ne sait pas faire et qui valide le résultat.</p><div class="liste">';
+		html += ordre.map(function (a) {
+			var img = a.icone ? '/static/marque/agents/' + encodeURIComponent(a.id) + '.png' : '/static/marque/icone-modeles.png';
+			return '<a class="item" href="/static/mes-agents.html?agent=' + encodeURIComponent(a.id) + '"><img src="' + img +
+				'" alt=""><div><b>' + esc(a.nom) + (a.admin ? '<span class="badge">Admin</span>' : '') + '</b><p>' + esc(a.description) + '</p></div></a>';
+		}).join('');
+		html += '</div>';
+		document.getElementById('contenu').innerHTML = html;
+	}
+
+	fetch('/static/marque/guide.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (g) {
+		if (!g || !g.agents || !g.agents.length) { document.getElementById('contenu').innerHTML = '<p class="note">Liste des agents indisponible.</p>'; return; }
+		if (id) {
+			var a = g.agents.filter(function (x) { return x.id === id; })[0];
+			if (a) { fiche(a); return; }
+		}
+		liste(g.agents);
+	}).catch(function () { document.getElementById('contenu').innerHTML = '<p class="note">Liste des agents indisponible.</p>'; });
+})();
+</script>
+</body>
+</html>

@@ -164,6 +164,8 @@
         "clients"
       ],
       "description": "Crée les images d'un projet avec une identité visuelle cohérente : prompts d'image soignés, séries d'images, livraison de l'image et de son prompt.",
+      "limites": "Ne reproduit pas un logo ni un visage à l'identique, ne garantit pas les droits d'auteur sur les images produites. Ne retouche pas une image existante au pixel près (utiliser le bouton « Modifier l'image »).",
+      "validation": "Un humain (directeur artistique ou chef de projet) valide chaque image avant publication ou usage client.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -218,6 +220,8 @@
         "open-webui"
       ],
       "description": "Crée des vidéos courtes (présentation, motion design) : brief, storyboard chronométré, mise en images, son et musique, contrôle et livraison du fichier final.",
+      "limites": "Vidéos courtes de présentation et motion design uniquement, pas de montage vidéo long ni d'effets spéciaux. Le rendu dépend des services vidéo actifs de l'installation.",
+      "validation": "Un humain valide le brief et le montage final avant diffusion.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -291,6 +295,8 @@
         "clients"
       ],
       "description": "Construit, teste et dépanne les automatisations n8n : workflows complets, gestion des erreurs, diagnostic des exécutions en échec.",
+      "limites": "Agent réservé aux administrateurs. Agit sur les automatisations n8n de l'installation ; ne déplace pas des données sensibles sans contrôle, ne remplace pas une revue de sécurité.",
+      "validation": "L'administrateur qui exploite n8n relit et active chaque workflow.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -347,6 +353,8 @@
         "clients"
       ],
       "description": "Transforme un enregistrement ou des notes en compte rendu structuré : date et participants, décisions, actions avec responsable et échéance, questions ouvertes.",
+      "limites": "Peut se tromper sur les noms, les chiffres ou qui a dit quoi : la transcription d'un enregistrement n'est pas une relecture verbatim. Ne conserve rien hors de la conversation.",
+      "validation": "L'organisateur de la réunion valide le compte rendu avant diffusion.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -405,6 +413,8 @@
         "clients"
       ],
       "description": "Aide à vendre pour une PME : préparation de rendez-vous, qualification des prospects, offres et propositions, relances, suivi du pipeline commercial.",
+      "limites": "Ne consulte pas votre CRM ni la réalité du pipeline (il ne voit que ce que vous lui donnez), n'envoie aucun mail lui-même (il prépare des brouillons). Ne garantit ni le gain d'une vente ni le respect des règles commerciales propres à votre secteur.",
+      "validation": "Le responsable commercial ou le dirigeant valide avant tout envoi, devis ou engagement client.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -465,6 +475,8 @@
         "clients"
       ],
       "description": "Aide à se faire connaître et à générer des demandes : référencement, contenus, LinkedIn, e-mailing, réseaux sociaux, visibilité dans les réponses des IA.",
+      "limites": "Ne publie rien tout seul et n'accède pas à vos comptes. Les contenus et recommandations SEO/AEO sont des aides à adapter, pas une garantie de positionnement.",
+      "validation": "Une personne de l'équipe relit et valide avant toute publication ou envoi.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -523,6 +535,8 @@
         "clients"
       ],
       "description": "Aide sur les contrats, le RGPD et la conformité : revue de contrat clause par clause, cartographie des données, écarts de conformité, plan d'actions. Ne remplace pas un avis juridique.",
+      "limites": "Ne remplace pas un avocat : ne représente personne, ne signe rien, ne tranche pas un litige. Analyse fournie comme aide, à vérifier (le droit évolue).",
+      "validation": "Un juriste ou un avocat valide avant signature, engagement ou réponse à une autorité.",
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
@@ -616,6 +630,8 @@
         "Administration"
       ],
       "description": "Point d'entrée de la stack : fait lui-même les tâches simples (image, recherche web, lecture de document, transcription, voix, fichiers, état de la stack) et oriente vers l'agent spécialisé pour un vrai chantier.",
+      "limites": "Agent réservé aux administrateurs. Réponses générales : peut se tromper, ne remplace un expert (juridique, comptable) sur aucun point engagé.",
+      "validation": "L'administrateur garde la main sur l'installation et valide tout ce qui est engagé (envoi, décision, changement technique).",
       "suggestions": [
         {
           "title": [
@@ -696,6 +712,8 @@
         "Assistant"
       ],
       "description": "Point d'entrée des utilisateurs : image, recherche web, lecture de document, transcription, voix, fichiers, documents Office ; oriente vers l'agent spécialisé pour un vrai chantier. Sans outil d'administration, et sans détails techniques sur l'installation.",
+      "limites": "Réponses générales : peut se tromper, ne remplace un expert (juridique, comptable) sur aucun point engagé. N'a pas les outils d'administration.",
+      "validation": "Un humain valide avant toute décision, envoi ou engagement.",
       "suggestions": [
         {
           "title": [

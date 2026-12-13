@@ -73,6 +73,7 @@ def donnees(env):
                         vus.add(s["id"])
                         skills.append({"id": s["id"], "titre": titres[s["id"]], "agent": a["name"]})
         agents.append({"id": a["id"], "nom": a["name"], "description": a.get("description", ""),
+                       "limites": a.get("limites", ""), "validation": a.get("validation", ""),
                        "admin": a.get("acces") == "admin", "icone": os.path.isfile(icone),
                        "exemples": [" — ".join(s["title"]) if isinstance(s["title"], list) else s["title"]
                                     for s in a.get("suggestions", [])], "skills": siennes,

@@ -125,7 +125,7 @@ Référentiels : `docs/ROADMAP-AMELIORATIONS-2026-12.md`, `docs/PRODUIT-TOP10-20
 - [ ] `[moyen/moyen]` **Rétention vs cession traduite dans les artefacts** — manifeste de livraison (prompts, skills, KB, workflows) pour rendre la clause IP applicable.
 - [ ] `[moyen/fort]` **Vendre la souveraineté avec les chiffres publics** — 53 % peur données, 39 % incidents, 19 % paient ; adossé page Sovereign AI + CNIL (à re-vérifier).
 - [x] `[facile/fort]` **Le « matin de KM » à 08:30** — une page : factures en retard, échéances 30 j, incidents, patchs, accès inactifs, RDV. Silence si tout vert. → **outil PERSO du propriétaire** (`scripts/matin.py`, gitignoré, jamais livré au client) ; agrège surveillance + fleet.db + comptes.db ; lancer par `python3 scripts/matin.py` (ou cron). RDV à brancher via CalDAV.
-- [ ] `[facile/fort]` **Pack d'ouverture + « une page par agent »** — ce qu'il fait, ce qu'il ne sait pas faire, quel humain valide (AI Act art. 4.3 `[À REMPLIR]`).
+- [x] `[facile/fort]` **Pack d'ouverture + « une page par agent »** — ce qu'il fait, ce qu'il ne sait pas faire, quel humain valide (AI Act art. 4.3 `[À REMPLIR]`). → Bouton flottant « Mes agents » (à gauche du « ? ») + liste déroulante + fiche par agent (`openwebui-ui/mes-agents.html`, CSS idem `aide.html`) ; champs `limites` + `validation` ajoutés aux 9 agents du manifest et exposés dans `guide.json` ; monté prod+test. Ébauche AI Act à valider par le dirigeant. Testé Playwright sur instance de test (captures).
 - [ ] `[moyen/fort]` **Comité de pile mensuel 30 min + « scorecard de renouvellement » à J-90** — TCO + valeur mesurée + incidents résolus + roadmap.
 
 ## I. Ce que la veille n'a PAS couvert (à traiter en premier)

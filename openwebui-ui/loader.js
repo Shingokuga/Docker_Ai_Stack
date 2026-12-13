@@ -15,7 +15,7 @@
 // montre que si son filtre existe pour le modele choisi (service actif). Sans ce script, les memes
 // filtres restent dans \u00ab + \u00bb > Integrations.
 //
-// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.5.0
+// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.6.2
 (function () {
 	'use strict';
 	if (window.__ustackBoutons) return;
@@ -92,6 +92,15 @@
 		'#ustack-aide-menu a:hover{background:rgba(128,128,128,.18)}' +
 		'#ustack-aide-menu .ustack-aide-titre{padding:6px 10px 2px;font-size:11px;opacity:.6;text-transform:uppercase;letter-spacing:.04em}' +
 		'@media (max-width:768px){#ustack-aide{display:none}}' +
+		'#ustack-agents{position:fixed;right:56px;bottom:14px;z-index:40;font:13px/1.35 system-ui,sans-serif}' +
+		'#ustack-agents-btn{height:34px;padding:0 12px;border-radius:9999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.92);color:#333;cursor:pointer;font-size:12.5px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}' +
+		'.dark #ustack-agents-btn{background:rgba(40,40,40,.95);color:#eee}' +
+		'#ustack-agents-menu{position:absolute;right:0;bottom:42px;min-width:220px;max-height:60vh;overflow:auto;padding:6px;border-radius:12px;border:1px solid rgba(128,128,128,.3);background:#fff;color:#222;box-shadow:0 4px 18px rgba(0,0,0,.2)}' +
+		'.dark #ustack-agents-menu{background:#262626;color:#eee}' +
+		'#ustack-agents-menu a{display:block;padding:7px 10px;border-radius:8px;color:inherit;text-decoration:none}' +
+		'#ustack-agents-menu a:hover{background:rgba(128,128,128,.18)}' +
+		'#ustack-agents-menu .ustack-agents-titre{padding:6px 10px 2px;font-size:11px;opacity:.6;text-transform:uppercase;letter-spacing:.04em}' +
+		'@media (max-width:768px){#ustack-agents{display:none}}' +
 		'.ustack-erreur{display:flex;flex-direction:column;gap:4px;font-size:13.5px;line-height:1.45;color:inherit}' +
 		'.ustack-erreur-titre{font-weight:600}' +
 		'.ustack-erreur details{font-size:11.5px;opacity:.75}.ustack-erreur summary{cursor:pointer}' +
@@ -288,7 +297,7 @@
 	new MutationObserver(function () {
 		if (prevu) return;
 		prevu = true;
-		setTimeout(function () { prevu = false; installer(); peindreTout(); try { rendreEntrees(); } catch (e) { /* rien */ } try { chargerRole(); rendreErreurs(false); } catch (e) { /* rien */ } try { menuAide(); } catch (e) { /* rien */ } }, 120);
+		setTimeout(function () { prevu = false; installer(); peindreTout(); try { rendreEntrees(); } catch (e) { /* rien */ } try { chargerRole(); rendreErreurs(false); } catch (e) { /* rien */ } try { menuAide(); } catch (e) { /* rien */ } try { menuAgents(); } catch (e) { /* rien */ } }, 120);
 	}).observe(document.documentElement, { childList: true, subtree: true });
 
 	// Changement de modele : sessionStorage.selectedModels change sans evenement : on surveille.
@@ -595,7 +604,53 @@
 		document.body.appendChild(boite);
 	}
 
+	// ------------------------------------------------------------ bouton flottant « Mes agents » (a gauche du « ? »)
+	// Liste deroulante des agents (guide.json) ; chaque entree mene a la fiche de l'agent (mes-agents.html?agent=id),
+	// qui explique ce qu'il fait, ce qu'il ne sait pas faire et qui valide. Repli : page liste complete.
+	function menuAgents() {
+		if (document.getElementById('ustack-agents') || !document.body) return;
+		var g = window.__ustackGuideData;
+		if (!g || !g.agents || !g.agents.length) return;
+		var boite = document.createElement('div');
+		boite.id = 'ustack-agents';
+		var btn = document.createElement('button');
+		btn.id = 'ustack-agents-btn';
+		btn.type = 'button';
+		btn.textContent = 'Mes agents';
+		btn.title = 'Mes agents';
+		var menu = document.createElement('div');
+		menu.id = 'ustack-agents-menu';
+		menu.style.display = 'none';
+		function remplir() {
+			menu.innerHTML = '';
+			var t = document.createElement('div');
+			t.className = 'ustack-agents-titre'; t.textContent = 'Agents';
+			menu.appendChild(t);
+			var rang = function (a) { return a.entree && !a.admin ? 0 : a.admin ? 2 : 1; };
+			g.agents.slice().sort(function (a, b) { return rang(a) - rang(b); }).forEach(function (a) {
+				var link = document.createElement('a');
+				link.href = '/static/mes-agents.html?agent=' + encodeURIComponent(a.id);
+				link.textContent = a.nom + (a.admin ? ' (admin)' : '');
+				link.title = a.description || '';
+				menu.appendChild(link);
+			});
+			var plus = document.createElement('a');
+			plus.href = '/static/mes-agents.html';
+			plus.textContent = 'Tous les agents \u2192';
+			menu.appendChild(plus);
+		}
+		btn.addEventListener('click', function (e) {
+			e.stopPropagation();
+			if (menu.style.display === 'none') { remplir(); menu.style.display = 'block'; } else menu.style.display = 'none';
+		});
+		document.addEventListener('click', function () { menu.style.display = 'none'; });
+		boite.appendChild(menu);
+		boite.appendChild(btn);
+		document.body.appendChild(boite);
+	}
+
 	try { menuAide(); } catch (e) { /* rien */ }
+	try { menuAgents(); } catch (e) { /* rien */ }
 	installer();
 	chargerModeles();
 	setTimeout(chargerModeles, 4000); // apres la connexion, le jeton n'existe parfois pas encore au chargement
