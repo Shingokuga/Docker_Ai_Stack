@@ -588,11 +588,15 @@
         "LANGFUSE_URL": "http://langfuse-web:3000",
         "PUBLIC_KEY": "env:LANGFUSE_INIT_PROJECT_PUBLIC_KEY",
         "SECRET_KEY": "env:LANGFUSE_INIT_PROJECT_SECRET_KEY",
-        "LITELLM_URL": "http://litellm:4000",
-        "MASTER_KEY": "env:LITELLM_MASTER_KEY"
-      },
-      "acces": "admin",
-      "type": "pipe"
+      "LITELLM_URL": "http://litellm:4000",
+      "MASTER_KEY": "env:LITELLM_MASTER_KEY",
+      "SERVICES": "special:health"
+    },
+    "refresh": [
+      "SERVICES"
+    ],
+    "acces": "admin",
+    "type": "pipe"
     },
     {
       "id": "veille",

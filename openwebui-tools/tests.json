@@ -4386,21 +4386,22 @@
      ]
     }
    },
-   "attendu": {
-    "type": "str",
-    "min_longueur": 200,
-    "contient": [
-     "|",
-     "Signalements des utilisateurs"
-    ],
-    "absent": [
-     "Traceback",
-     "Reserve aux administrateurs"
-    ]
-   }
-  },
-  {
-   "id": "veille-hebdo",
+    "attendu": {
+     "type": "str",
+     "min_longueur": 200,
+     "contient": [
+      "|",
+      "### Services",
+      "Signalements des utilisateurs"
+     ],
+     "absent": [
+      "Traceback",
+      "Reserve aux administrateurs"
+     ]
+    }
+   },
+   {
+    "id": "veille-hebdo",
    "outil": "veille",
    "fonction": "pipe",
    "args": {

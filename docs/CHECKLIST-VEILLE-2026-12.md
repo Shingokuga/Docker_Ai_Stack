@@ -9,7 +9,7 @@ Référentiels : `docs/ROADMAP-AMELIORATIONS-2026-12.md`, `docs/PRODUIT-TOP10-20
 - [ ] `[moyen/fort]` **MCP server « KM Consult »** sur la brique comptable (`extraire_facture` / `verifier_identifiants` / `exporter_factures_excel`) — réutilisable hors Open WebUI, vendable en briques.
 - [ ] `[moyen/moyen]` **MCP server Fileshed** — zones storage/documents avec modes owner/group/owner_ro pour agents externes.
 - [x] `[moyen/fort]` **Auditer/tuer les Pipelines** — vérifié : pas de dette de pipelines (2 pipes + 20 filtres = fonctions natives). Décision C-4 close.
-- [ ] `[facile/fort]` **Tool « sante-stack » callable** — exposer `etat_de_la_stack` (18 services) en Tool/endpoint n8n (auto-diagnostic hors chat). *Complété par la sonde `/health` de `surveillance.py` (e86a070) ; reste l'expo en Tool/n8n.*
+- [x] `[facile/fort]` **Tool « sante-stack » callable** — exposer l'état des services. → déjà un outil natif (`stack_health.etat_de_la_stack`) ; **complété** en ajoutant une rubrique « Services » (pur code, valve `special:health`) au **pipe natif `rapport_quotidien`** (rapport d'exploitation quotidien, dossier Administration) au lieu de créer un nouveau script. La sonde `/health` de `surveillance.py` (e86a070) couvre l'alerting temps réel.
 - [ ] `[moyen/moyen]` **Tool « docker-ps » via API Portainer** — répondre « quel conteneur a redémarré 3 fois cette nuit ? » (sandbox = réseau coupé).
 - [ ] `[moyen/moyen]` **Tool « qdrant-doctor »** — stats/collection, points orphelins vs KB, vecteurs sans document source.
 - [ ] `[facile/moyen]` **Réparer `lister_objets` / `lire_texte`** — bug réel : clé du bucket `langfuse` listée puis « introuvable ». Livrer un Tool S3 boto3 (upload/download/delete/presigned).

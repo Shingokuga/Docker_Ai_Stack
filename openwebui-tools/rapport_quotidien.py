@@ -1,11 +1,12 @@
 """
 title: Rapport quotidien
 author: Stack Universelle AI
-version: 1.1.0
-description: Modele « Rapport quotidien » (fonction pipe, sans LLM) : rapport chiffre des dernieres 24 h par modele (Langfuse) et par instance (LiteLLM). Administrateurs seulement ; utilise par l'automatisation du dossier « Administration ».
+version: 1.2.0
+description: Modele « Rapport quotidien » (fonction pipe, sans LLM) : etat des services + rapport chiffre des dernieres 24 h par modele (Langfuse) et par instance (LiteLLM). Administrateurs seulement ; utilise par l'automatisation du dossier « Administration ».
 requirements: httpx, pydantic
 """
 
+import asyncio
 import datetime
 import json
 
@@ -24,6 +25,7 @@ class Pipe:
         SECRET_KEY: str = Field(default="", description="Cle secrete du projet Langfuse", json_schema_extra={"input": {"type": "password"}})
         LITELLM_URL: str = Field(default="http://litellm:4000", description="URL interne de LiteLLM")
         MASTER_KEY: str = Field(default="", description="Cle maitre LiteLLM (lecture des journaux de consommation)", json_schema_extra={"input": {"type": "password"}})
+        SERVICES: str = Field(default="{}", description='JSON {nom: url_de_sante} des services a verifier (rempli automatiquement avec les services actifs, comme la supervision). Vide = rubrique Services ignoree.')
         TIMEOUT: float = Field(default=30.0, description="Delai maximal d'une requete (secondes)")
 
     def __init__(self):
@@ -95,6 +97,30 @@ class Pipe:
                                                        cellule(s.get("erreur")), lien))
         return sortie + [""]
 
+    async def _sonder_service(self, c, nom: str, url: str):
+        try:
+            r = await c.get(url)
+            if r.status_code >= 400:
+                return "%s — HTTP %s" % (nom, r.status_code)
+        except httpx.HTTPError:
+            return "%s — injoignable" % nom
+        return None
+
+    async def _services(self, c) -> list:
+        """Rubrique « Services » : sonde les /health des services actifs (pur code, sans IA).
+        Meme liste que la supervision (valve SERVICES = special:health). Ne signale que les difficultes."""
+        try:
+            services = json.loads(self.valves.SERVICES or "{}")
+        except ValueError:
+            return ["### Services", "", "Valve SERVICES non-RSS (JSON invalide) : rubrique ignoree.", ""]
+        if not services:
+            return ["### Services", "", "Valve SERVICES vide : rubrique ignoree (remplie automatiquement a l'installation).", ""]
+        lignes = await asyncio.gather(*[self._sonder_service(c, n, u) for n, u in services.items()])
+        pannes = [l for l in lignes if l]
+        if not pannes:
+            return ["### Services", "", "✅ Tous les services repondent (%d)." % len(services), ""]
+        return ["### Services", "", "⚠️ %d service(s) en difficulte sur %d :" % (len(pannes), len(services))] + ["- " + p for p in sorted(pannes)] + [""]
+
     async def rapport_du_jour(self, heures: int = 24) -> str:
         """
         Rapport d'exploitation chiffre des dernieres heures (24 par defaut), en Markdown, a recopier tel quel.
@@ -162,7 +188,9 @@ class Pipe:
                     sortie += ["LiteLLM indisponible : " + str(e)[:200], ""]
             else:
                 sortie += ["LiteLLM : MASTER_KEY non renseignée.", ""]
-        # 3. Signalements des utilisateurs (action « Signaler un probleme ») : vus ici meme si Telegram n'est pas branche
+            # 3. Services : etat des endpoints de sante (pur code, sans IA) — rubrique ajoutee
+            sortie += await self._services(c)
+        # 4. Signalements des utilisateurs (action « Signaler un probleme ») : vus ici meme si Telegram n'est pas branche
         sortie += self._signalements(debut)
         sortie.append("_Généré automatiquement (fonction rapport_quotidien, sans IA)._")
         return "\n".join(sortie)
