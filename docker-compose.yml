@@ -1257,7 +1257,7 @@ services:
     profiles: ["crawl4ai"]
     build:
       context: ./crawl4ai-parefeu
-    image: ustack-crawl4ai-parefeu:1
+    image: ustack-crawl4ai-parefeu:2
     restart: unless-stopped
     cap_drop: [ALL]
     cap_add: [NET_ADMIN, NET_RAW]
@@ -1301,8 +1301,10 @@ services:
   #   - pas de socket Docker, pas de GPU, pas de dossier de l'hote (volume nomme seulement), pas de port publie ;
   #   - aucun secret de la stack dans l'environnement (seulement sa propre cle) ;
   #   - cap_drop ALL + no-new-privileges : le sudo sans mot de passe de l'image ne marche plus (pas de root) ;
-  #   - reseau porte par terminal-reseau (pare-feu de sortie) : internet public seulement, rien de prive
-  #     (LAN, box, hote, LiteLLM, bases, Qdrant, n8n...) ; s'il s'arrete, plus de reseau (echec ferme) ;
+  #   - reseau porte par terminal-reseau (pare-feu de sortie) : rien de prive (LAN, box, hote, LiteLLM, bases,
+  #     Qdrant, n8n...) et pas d'internet direct : seulement HTTPS vers une liste de sites (pip, npm, GitHub ;
+  #     TERMINAL_SITES_AUTORISES pour en ajouter) par le relais du pare-feu. Un programme telecharge ne peut ni
+  #     ouvrir de tunnel (cloudflared, ngrok...) ni envoyer de donnees ailleurs. S'il s'arrete, plus de reseau ;
   #   - gVisor (TERMINAL_RUNTIME) : JAMAIS « runsc » tel quel. Sa pile reseau contourne le pare-feu (LAN joignable,
   #     constate le 13/12/2026) et casse le DNS de Docker. Il faut un runtime avec --network=host :
   #     sudo runsc install --runtime=runsc-terminal -- --network=host --overlay2=none && sudo systemctl reload docker
@@ -1346,11 +1348,20 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       OPEN_TERMINAL_API_KEY: ${OPEN_TERMINAL_API_KEY:-}
+      # Seule sortie vers internet : le relais du pare-feu (liste de sites). localhost reste direct (Playwright).
+      HTTP_PROXY: http://127.0.0.1:3128
+      HTTPS_PROXY: http://127.0.0.1:3128
+      http_proxy: http://127.0.0.1:3128
+      https_proxy: http://127.0.0.1:3128
+      NO_PROXY: localhost,127.0.0.1,::1
+      no_proxy: localhost,127.0.0.1,::1
       # Playwright (Python) installe pour l'utilisateur au demarrage ; navigateur = /usr/bin/chromium de l'image
       OPEN_TERMINAL_PIP_PACKAGES: "playwright"
       # Ajoute au prompt systeme du terminal : la boucle coder -> lancer -> regarder -> corriger
       OPEN_TERMINAL_INFO: >-
-        Bac a sable isole : pas de root, internet public seulement, aucun acces au reseau local.
+        Bac a sable isole : pas de root, aucun acces au reseau local, et internet seulement en HTTPS vers une
+        liste de sites (pip, npm, GitHub) : tout autre site est refuse (403), y compris les tunnels. Pour lire le web,
+        utilise tes autres outils (recherche, lecture de page), pas ce terminal.
         Pour toute page ou application web : lance-la sur localhost, puis verifie-la avec Playwright (Python,
         installe ; chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])) en relevant les
         erreurs de console et pageerror et en prenant une capture que tu regardes ; corrige et recommence
@@ -1364,20 +1375,27 @@ services:
         restart: true
     logging: *default-logging
 
-  # Porte le reseau d'open-terminal (nom « terminal-isole » sur code_net, ou seul Open WebUI le rejoint) et refuse
-  # toute sortie vers les adresses privees. Meme image que le pare-feu de crawl4ai.
+  # Porte le reseau d'open-terminal (nom « terminal-isole » sur code_net, ou seul Open WebUI le rejoint) : refuse
+  # toute sortie, sauf celle de son relais (proxy.py, compte « relais », 127.0.0.1:3128) vers la liste de sites.
+  # Meme image que le pare-feu de crawl4ai (qui, lui, n'a pas de relais : internet public direct).
   terminal-reseau:
     profiles: ["terminal"]
     build:
       context: ./crawl4ai-parefeu
-    image: ustack-crawl4ai-parefeu:1
+    image: ustack-crawl4ai-parefeu:2
     restart: unless-stopped
     cap_drop: [ALL]
-    cap_add: [NET_ADMIN, NET_RAW]
+    # SETUID/SETGID : seulement pour lancer le relais sous son propre compte (le pare-feu ne laisse sortir que lui)
+    cap_add: [NET_ADMIN, NET_RAW, SETUID, SETGID]
     security_opt:
       - "no-new-privileges:true"
     environment:
       PAREFEU_NOM: open-terminal
+      PAREFEU_RELAIS_PORT: "3128"
+      # HTTPS seulement ; un site couvre ses sous-domaines. « * » dans TERMINAL_SITES_AUTORISES : tout site public.
+      SITES_AUTORISES: >-
+        pypi.org pythonhosted.org npmjs.org npmjs.com yarnpkg.com
+        github.com githubusercontent.com ${TERMINAL_SITES_AUTORISES:-}
     expose:
       - "8000"
     networks:
