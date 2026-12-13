@@ -1302,7 +1302,10 @@ services:
   #   - cap_drop ALL + no-new-privileges : le sudo sans mot de passe de l'image ne marche plus (pas de root) ;
   #   - reseau porte par terminal-reseau (pare-feu de sortie) : internet public seulement, rien de prive
   #     (LAN, box, hote, LiteLLM, bases, Qdrant, n8n...) ; s'il s'arrete, plus de reseau (echec ferme) ;
-  #   - runtime TERMINAL_RUNTIME=runsc (gVisor) recommande : noyau intercepte, evasion par faille noyau bloquee.
+  #   - gVisor (TERMINAL_RUNTIME) : JAMAIS « runsc » tel quel. Sa pile reseau contourne le pare-feu (LAN joignable,
+  #     constate le 13/12/2026) et casse le DNS de Docker. Il faut un runtime avec --network=host :
+  #     sudo runsc install --runtime=runsc-terminal -- --network=host && sudo systemctl reload docker
+  #     puis TERMINAL_RUNTIME=runsc-terminal, et revalider que le reseau local reste injoignable.
   open-terminal:
     profiles: ["terminal"]
     image: ${IMG_OPEN_TERMINAL:?IMG_OPEN_TERMINAL manquant (versions.env)}
