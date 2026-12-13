@@ -40,6 +40,23 @@ def compose(*args):
     )
 
 
+def _owner_env():
+    """(dir, env) des services PARTAGES quand ils tournent dans un AUTRE projet compose que le notre.
+    - Instance client (./stack client) : PROPRIETAIRE_DIR = repo du proprietaire, SERVICES_PARTAGES = liste.
+    - Machine de test (STACK=test) : le checkout dev (projet ustack-test) ne lance AUCUN service lourd ;
+      litellm/comfyui/etc. sont ceux de la prod. On les resout depuis PROPRIETAIRE_DIR (repo prod) declare
+      dans le .env dev. Le compose tourne avec le .env PROPRE au proprietaire (jamais celui du demandeur,
+      dont COMPOSE_PROJECT_NAME pointerait sur le mauvais projet)."""
+    try:
+        with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
+            env = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#"))
+    except OSError:
+        env = {}
+    partages = [s.strip() for s in (env.get("SERVICES_PARTAGES") or "").split(",") if s.strip()]
+    proprio = env.get("PROPRIETAIRE_DIR")
+    return (proprio, partages) if (proprio and partages and os.path.isdir(proprio)) else (None, [])
+
+
 def active_services(env=None):
     actifs = set(compose("ps", "--services", "--status", "running").stdout.split())
     # En STACK=test, l'Open WebUI cible est l'instance de test (autre projet compose) : le service
@@ -51,17 +68,12 @@ def active_services(env=None):
     if stack_mode(env) == "test" and _container_by_name(env.get("TEST_OWUI_CONTAINER", TEST_OWUI_CONTAINER)):
         actifs.add(target_openwebui(env)[0])
         actifs.add("open-webui")
-    # Instance client (./stack client) : les services GPU et de recherche sont ceux du proprietaire, dans SON projet
-    # compose. SERVICES_PARTAGES (liste) et PROPRIETAIRE_DIR sont ecrits dans le .env du client.
-    try:
-        with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
-            env = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#"))
-    except OSError:
-        env = {}
-    partages = [s for s in (env.get("SERVICES_PARTAGES") or "").split(",") if s]
-    if partages and env.get("PROPRIETAIRE_DIR"):
+    # Instance client (./stack client) et machine de test (STACK=test) : les services partages (GPU, recherche,
+    # embeddings…) sont dans un AUTRE projet compose (celui du proprietaire / de la prod). On les ajoute s'ils tournent.
+    proprio, partages = _owner_env()
+    if proprio:
         r = subprocess.run(["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", "ps", "--services",
-                            "--status", "running"], cwd=env["PROPRIETAIRE_DIR"], capture_output=True, text=True)
+                            "--status", "running"], cwd=proprio, capture_output=True, text=True)
         actifs |= set(r.stdout.split()) & set(partages)
     return actifs
 
@@ -69,13 +81,11 @@ def active_services(env=None):
 def container_ip(service):
     cid = compose("ps", "-q", service).stdout.split()
     if not cid:
-        # Instance client : le service partage tourne dans le projet du proprietaire (PROPRIETAIRE_DIR, .env du client)
-        try:
-            with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
-                proprio = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#")).get("PROPRIETAIRE_DIR")
-        except OSError:
-            proprio = None
-        if proprio and os.path.isdir(proprio):
+        # Service partage : il tourne dans un autre projet compose (repo du proprietaire / prod). On le resout
+        # depuis ce projet, avec SON .env (jamais le notre, dont COMPOSE_PROJECT_NAME pointerait ailleurs).
+        # Le service « open-webui » n'est jamais dans SERVICES_PARTAGES : il reste garde-foue vers la prod.
+        proprio, partages = _owner_env()
+        if proprio and service in partages:
             cid = subprocess.run(["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", "ps", "-q", service],
                                  cwd=proprio, capture_output=True, text=True).stdout.split()
     if not cid:
