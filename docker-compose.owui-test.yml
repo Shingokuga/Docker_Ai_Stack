@@ -1,0 +1,67 @@
+# Instance de TEST = uniquement Open WebUI (branche dev), branche sur les services de la PROD.
+#
+# Tout le reste (postgres, LiteLLM, Qdrant, TTS/STT, ComfyUI, n8n, recherche…) est celui de la prod :
+# on ne lance JAMAIS une 2e copie de ces services (deux serveurs sur le meme dossier de donnees = corruption).
+#
+# Lancer :   docker compose -p ustack-owui-test -f docker-compose.owui-test.yml up -d
+# Arreter :  docker compose -p ustack-owui-test -f docker-compose.owui-test.yml down
+#
+# Separation par rapport a la prod :
+#   - base postgres     : openwebui-test (serveur postgres de la prod, base distincte)
+#   - collections Qdrant : prefixe owuitest (prod : owui14)
+#   - fichiers/donnees   : ./data-test/open-webui
+#   - nom DNS            : open-webui-test (JAMAIS « open-webui » : sur le reseau de la prod, ce nom
+#                          ferait partager le trafic du tunnel chat-ai.consulting-ai.eu avec le test)
+# Tunnel Cloudflare : chat-ai-test.consulting-ai.eu -> http://open-webui-test:8080
+services:
+  open-webui-test:
+    extends:
+      file: docker-compose.yml
+      service: open-webui
+    container_name: ustack-owui-test
+    depends_on: !reset []
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}@postgres:5432/openwebui-test
+      QDRANT_COLLECTION_PREFIX: owuitest
+      WEBUI_NAME: Novacore (TEST)
+      WEBUI_URL: https://chat-ai-test.consulting-ai.eu
+      CORS_ALLOW_ORIGIN: https://chat-ai-test.consulting-ai.eu
+    volumes:
+      # Remplace le dossier de donnees de la prod (meme chemin dans le conteneur => ce montage gagne)
+      - ./data-test/open-webui:/app/backend/data
+    networks: !override
+      ai_net:
+        aliases: [open-webui-test]
+      studio_net: {}
+      web_net: {}
+      code_net: {}
+
+  # Bac a sable de code (Open Terminal) : lance DANS le projet de test, reseau code_net propre au test.
+  terminal-reseau:
+    extends:
+      file: docker-compose.yml
+      service: terminal-reseau
+    profiles: !reset []
+
+  open-terminal:
+    extends:
+      file: docker-compose.yml
+      service: open-terminal
+    profiles: !reset []
+
+volumes:
+  terminal-home: {}
+
+networks:
+  code_net:
+    driver: bridge
+
+  ai_net:
+    external: true
+    name: ustack_ai_net
+  studio_net:
+    external: true
+    name: ustack_studio_net
+  web_net:
+    external: true
+    name: ustack_web_net
