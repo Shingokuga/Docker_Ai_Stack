@@ -846,6 +846,12 @@ services:
       qdrant:
         condition: service_healthy
     environment:
+      # Bac a sable de code (profil terminal) declare comme « machine », administrateur seul (access_grants vide).
+      # Valeur de depart seulement : des qu'Open WebUI a enregistre ses machines, sa base fait foi.
+      MACHINE_CONNECTIONS: >-
+        [{"id":"terminal-isole","name":"Bac a sable de code (isole)","enabled":true,
+        "url":"http://terminal-isole:8000","path":"/openapi.json","auth_type":"bearer",
+        "key":"${OPEN_TERMINAL_API_KEY:-}","forward_cookies":false,"config":{"access_grants":[]}}]
       TZ: ${TZ:-Europe/Paris}
       # URL LAN par défaut; si WEBUI_URL_PUBLIC est défini dans .env (ex. tunnel Cloudflare), c'est lui qui prime.
       WEBUI_URL: ${WEBUI_URL_PUBLIC:-https://chat-ai.${BASE_DOMAIN:-local}${HTTPS_PORT_SUFFIX:-}}

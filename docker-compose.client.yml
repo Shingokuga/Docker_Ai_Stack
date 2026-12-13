@@ -25,6 +25,8 @@ services:
       # Jamais la cle maitre du proprietaire : sans cle d'instance, l'instance ne demarre pas.
       OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:?LITELLM_INSTANCE_KEY manquant, jamais la cle maitre sur un client}
       RAG_OPENAI_API_KEY: ${LITELLM_INSTANCE_KEY:?LITELLM_INSTANCE_KEY manquant}
+      # Pas de bac a sable chez les clients : ni la machine ni la cle du proprietaire
+      MACHINE_CONNECTIONS: "[]"
     depends_on: !override
       postgres: {condition: service_healthy}
       qdrant: {condition: service_healthy}

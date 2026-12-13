@@ -1313,6 +1313,7 @@ cmd_upgrade() {
     bash scripts/gen-secrets.sh .env >/dev/null || { echo "❌ generation des secrets impossible" >&2; upgrade_rollback; return 1; }
     ensure_chat_profile
     ensure_voix_profile
+    ensure_terminal_profile
     local changed
     changed=$(git diff --name-only "$old_head" HEAD)
 
@@ -1345,6 +1346,7 @@ cmd_upgrade() {
     local a_construire=(studio-video)
     [[ ",$(env_file_value .env COMPOSE_PROFILES || echo "")," == *,voix-fr,* ]] && a_construire+=(voix-fr)
     [[ ",$(env_file_value .env COMPOSE_PROFILES || echo "")," == *,crawl4ai,* ]] && a_construire+=(crawl4ai-reseau)
+    [[ ",$(env_file_value .env COMPOSE_PROFILES || echo "")," == *,terminal,* ]] && a_construire+=(terminal-reseau)
     if ! "${dc[@]}" build "${a_construire[@]}" >/dev/null 2>&1; then
         echo "❌ construction de ${a_construire[*]} impossible (relancer : ./stack build ${a_construire[*]})" >&2
         upgrade_rollback; return 1
@@ -1484,6 +1486,18 @@ ensure_voix_profile() {
     set_env_value .env VOIXFR_PROFIL propose
 }
 
+# Bac a sable de code (Open Terminal) : profil ajoute une seule fois aux installations existantes.
+# TERMINAL_PROFIL=propose marque que c'est fait : si l'administrateur retire le profil, il n'est pas remis.
+ensure_terminal_profile() {
+    [ -n "$(env_file_value .env TERMINAL_PROFIL || echo "")" ] && return 0
+    local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
+    if [[ ",${profils}," != *,terminal,* ]]; then
+        set_env_value .env COMPOSE_PROFILES "${profils:+${profils},}terminal"
+        echo "    ✅ Profil terminal ajoute (bac a sable de code Open Terminal, administrateur seul ; image d'environ 8 Go)"
+    fi
+    set_env_value .env TERMINAL_PROFIL propose
+}
+
 # Nettoyage complet de l installation (conteneurs, volumes, donnees, depot).
 # Les conteneurs (ClickHouse, Redis, Open WebUI...) creent des fichiers root dans data/ :
 # sans chown, un « rm -rf » utilisateur echoue. On retablit les droits d abord.
@@ -1492,7 +1506,7 @@ cmd_clean() {
     [ "${1:-}" = "--all" ] && tout=1
     echo "🧹 Nettoyage de la stack"
     local p
-    for p in llamacpp vllm vllm-b12x sglang comfyui voix-fr; do
+    for p in llamacpp vllm vllm-b12x sglang comfyui voix-fr terminal; do
         docker compose --env-file versions.env --env-file .env --profile "$p" stop >/dev/null 2>&1 || true
     done
     docker compose --env-file versions.env --env-file .env --profile llamacpp --profile vllm --profile vllm-b12x --profile sglang --profile comfyui down -v --remove-orphans >/dev/null 2>&1 || true
