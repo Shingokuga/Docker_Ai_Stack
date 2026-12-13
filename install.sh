@@ -916,6 +916,14 @@ create_data_dirs() {
     $run_as mkdir -p "$DATA_DIR/s3"
     $run_as chown -R 10001:10001 "$DATA_DIR/s3"
 
+    # Bases d'exploitation (fleet.db / comptes.db, via ./stack fleet et ./stack facturation) : dossier
+    # edite par l'utilisateur (pas un service). Sans ceci, le premier « ./stack fleet init » creerait le
+    # dossier en root et serait ensuite non edite. Le code relit EXPLOITATION_DIR, a defaut DATA_DIR.
+    local EXPLOITATION_DIR="$(get_env EXPLOITATION_DIR)"; EXPLOITATION_DIR="${EXPLOITATION_DIR:-$DATA_DIR}"
+    if [[ "$EXPLOITATION_DIR" != /* ]]; then EXPLOITATION_DIR="$REPO_ROOT/$EXPLOITATION_DIR"; fi
+    $run_as mkdir -p "$EXPLOITATION_DIR/exploitation"
+    if [ "$(id -u)" -ne 0 ]; then $run_as chown -R "$(id -u):$(id -g)" "$EXPLOITATION_DIR/exploitation" 2>/dev/null || true; fi
+
     # ComfyUI : ne créer ses dossiers que si le profil est activé.
     # Les chemins de montage correspondent à ceux lus par ComfyUI (/root/ComfyUI/...).
     local COMPOSE_PROFILES="$(get_env COMPOSE_PROFILES)"
