@@ -7995,6 +7995,11 @@ async def resolve_terminal_id_from_request_and_metadata(
     metadata_terminal_id = ""
     if isinstance(metadata, dict):
         metadata_terminal_id = _normalize(metadata.get("terminal_id"))
+        # Open WebUI 0.14 renamed the binding to ``machine_id`` and writes
+        # ``metadata['machine_id']``; fall back to it so sub-agents inherit the
+        # machine when the legacy ``terminal_id`` key is absent.
+        if not metadata_terminal_id:
+            metadata_terminal_id = _normalize(metadata.get("machine_id"))
 
     request_terminal_id = ""
     if request is not None:
@@ -8007,11 +8012,17 @@ async def resolve_terminal_id_from_request_and_metadata(
                     if isinstance(body, dict):
                         request_terminal_id = _normalize(body.get("terminal_id"))
                         if not request_terminal_id:
+                            request_terminal_id = _normalize(body.get("machine_id"))
+                        if not request_terminal_id:
                             nested_metadata = body.get("metadata")
                             if isinstance(nested_metadata, dict):
                                 request_terminal_id = _normalize(
                                     nested_metadata.get("terminal_id")
                                 )
+                                if not request_terminal_id:
+                                    request_terminal_id = _normalize(
+                                        nested_metadata.get("machine_id")
+                                    )
             except Exception:
                 request_terminal_id = ""
 
