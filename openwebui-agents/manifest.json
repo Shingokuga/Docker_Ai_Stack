@@ -422,7 +422,8 @@
         "conseil",
         "fileshed",
         "extraction_factures",
-        "mail_imap"
+        "mail_imap",
+        "agenda_caldav"
       ],
       "tags": [
         "Commercial",
@@ -538,7 +539,8 @@
         "conseil",
         "fileshed",
         "web_lecture",
-        "extraction_factures"
+        "extraction_factures",
+        "agenda_caldav"
       ],
       "tags": [
         "Juridique",

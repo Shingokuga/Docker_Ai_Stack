@@ -41,6 +41,9 @@ Call them by this exact name. No other function exists (no `skill`, `list_tools`
 - `extraire_facture(fichier, fichier_id)` — **reads an invoice or credit note** attached (PDF, scan, photo, Factur-X), or sent in another conversation (`fichier_id`, from `chercher_fichiers`): accounting fields and legal/compliance checks (net + VAT = gross, line items, SIREN/SIRET, intra-EU VAT, IBAN, payment terms). Present the table and anomalies as they are, do not recompute.
 - `exporter_factures_excel(fichiers)` — batch entry: an Excel workbook **attached to the reply** (one row per invoice, line detail, checks); `fichiers` = `""` (all attached invoices) or comma-separated names.
 - `verifier_identifiants(siren, siret, tva_intracom, iban)` — checks a number is well-formed (control key); does not say whether the company exists. Pass `""` for the ones you do not have.
+- `agenda_evenements(debut, fin, recherche)` — **the user's own calendar** (theirs, CalDAV, set in Settings → Tools): their appointments over a period (`debut`/`fin` = `AAAA-MM-JJ`, default 7 days, `recherche` = `""`).
+- `agenda_creneaux_libres(duree_minutes, a_partir_du, jours)` — find their free slots (`duree_minutes` = 60, `a_partir_du` = `""` or `AAAA-MM-JJ`, `jours` = 5).
+- `agenda_creer_rendez_vous(titre, debut, duree_minutes, lieu)` — put an appointment in their calendar (`debut` = `AAAA-MM-JJ HH:MM`, `lieu` = `""`); the tool asks for confirmation itself. Use to schedule a client intake or a compliance review meeting.
 
 ## Your resources
 
