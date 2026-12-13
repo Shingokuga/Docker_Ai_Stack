@@ -64,7 +64,7 @@ Référentiels : `docs/ROADMAP-AMELIORATIONS-2026-12.md`, `docs/PRODUIT-TOP10-20
 - [x] `[facile/fort]` **Brancher outils facture sur juridique et commercial** — valves `extraire_facture`/`verifier_identifiants` (QW-1, commit 40faef3).
 - [x] `[facile/fort]` **Brancher brouillons mail sur commercial et marketing** — `mail_rechercher`/`mail_lire`/`mail_creer_brouillon`, jamais d'envoi auto (QW-2, commit 40faef3).
 - [ ] `[facile/fort]` **Brancher agenda + créneaux libres sur commercial et juridique** — fin de prospection = RDV ; côté juridique = échéances de procédure.
-- [ ] `[facile/fort]` **Exiger la citation au paragraphe dans le prompt du juridique** — « aucune affirmation sur une clause sans réf. page+paragraphe ».
+- [x] `[facile/fort]` **Exiger la citation au paragraphe dans le prompt du juridique** — règle « Cite every clause by its location » (article/page/paragraphe + citation exacte) ajoutée au prompt ; installable (sets clients), prêt merge.
 - [x] `[facile/fort]` **Réparer la contradiction du directeur artistique** — son prompt interdisait « avoir regardé une image » alors que `vision_images`/`voir_image` est branché. → corrigé (prompt l.9 : vérifier avec `voir_image` avant de livrer) ; installable (agent `sets: owner,clients`), prêt merge.
 - [ ] `[moyen/fort]` **Mémoire de projet par client (« Folder only »)** — un dossier = un client, mémoire cloisonnée ; aligner sur l'arborescence Fileshed.
 - [ ] `[moyen/fort]` **Séparer KB méthode et KB client dans le partage par équipe** — les KB méthode ne sortent jamais d'une équipe interne (défense IP).
