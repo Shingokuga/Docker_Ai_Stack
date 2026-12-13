@@ -36,6 +36,8 @@ openwebui-ui/marque/agents/
 docs/DEMO-DIRIGEANT.docx
 docs/TODO.md
 scripts/demo-dirigeant.py
+# Le « matin de KM » est un outil perso du proprietaire (rapport d'exploitation KM), jamais livre au client
+scripts/matin.py
 AGENTS.md
 .mtp-graft.sha256
 Mon dossier/

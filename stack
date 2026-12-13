@@ -1760,10 +1760,6 @@ case "${1:-}" in
     facturation|ca)        # facturation et CA par ligne/agent : <DATA_DIR>/exploitation/comptes.db
         exec python3 scripts/comptes.py "${@:2}"
         ;;
-    matin)
-        # « matin de KM » : 1 page (sante + incidents + factures + echeances + acces + patchs), muet si tout vert
-        exec python3 scripts/matin.py "${@:2}"
-        ;;
     cles-api|api-keys)
         exec python3 scripts/init-api-keys.py
         ;;
