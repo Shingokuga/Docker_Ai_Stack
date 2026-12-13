@@ -1306,6 +1306,7 @@ services:
   #     constate le 13/12/2026) et casse le DNS de Docker. Il faut un runtime avec --network=host :
   #     sudo runsc install --runtime=runsc-terminal -- --network=host && sudo systemctl reload docker
   #     puis TERMINAL_RUNTIME=runsc-terminal, et revalider que le reseau local reste injoignable.
+#     Valide sur l'instance test (runsc 20261207.4) : pare-feu, DNS et Playwright OK.
   open-terminal:
     profiles: ["terminal"]
     image: ${IMG_OPEN_TERMINAL:?IMG_OPEN_TERMINAL manquant (versions.env)}
