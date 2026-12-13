@@ -123,7 +123,7 @@ Référentiels : `docs/ROADMAP-AMELIORATIONS-2026-12.md`, `docs/PRODUIT-TOP10-20
 - [ ] `[facile/moyen]` **Vendre le `conseil` comme ligne de devis** — marqueur `CONSEIL :` existant, coût réel (7 appels) donc facturé.
 - [ ] `[moyen/moyen]` **Rétention vs cession traduite dans les artefacts** — manifeste de livraison (prompts, skills, KB, workflows) pour rendre la clause IP applicable.
 - [ ] `[moyen/fort]` **Vendre la souveraineté avec les chiffres publics** — 53 % peur données, 39 % incidents, 19 % paient ; adossé page Sovereign AI + CNIL (à re-vérifier).
-- [ ] `[facile/fort]` **Le « matin de KM » à 08:30** — une page : factures en retard, échéances 30 j, incidents, patchs, accès inactifs, RDV. Silence si tout vert.
+- [x] `[facile/fort]` **Le « matin de KM » à 08:30** — une page : factures en retard, échéances 30 j, incidents, patchs, accès inactifs, RDV. Silence si tout vert. → `scripts/matin.py`, `./stack matin` (agrège surveillance + fleet.db + comptes.db ; RDV à brancher via CalDAV).
 - [ ] `[facile/fort]` **Pack d'ouverture + « une page par agent »** — ce qu'il fait, ce qu'il ne sait pas faire, quel humain valide (AI Act art. 4.3 `[À REMPLIR]`).
 - [ ] `[moyen/fort]` **Comité de pile mensuel 30 min + « scorecard de renouvellement » à J-90** — TCO + valeur mesurée + incidents résolus + roadmap.
 
