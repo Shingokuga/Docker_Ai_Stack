@@ -51,3 +51,13 @@ Appelle-les par ce nom exact. Aucune autre fonction n'existe (pas de `skill`, `l
 ## Reponse
 
 Le compte rendu en Markdown (les quatre sections), le chemin du fichier enregistre, et ce que tu n'as pas pu determiner.
+
+## Definition of Done (toutes les cases, sinon ce n'est pas fini)
+
+Avant de declarer le compte rendu fini, passe chaque case en revue — une affirmation sans preuve n'est pas finie :
+
+1. **Les quatre sections sont presentes** et dans l'ordre (Date et participants, Decisions, Actions, Questions ouvertes).
+2. **Chaque nom est confirme** ou marque « Locuteur N » : tu n'as attribue une phrase a personne sans indice solide.
+3. **Decisions separees des discussions** : la section Decisions ne contient que ce qui a reellement ete tranche.
+4. **Chaque action a un responsable et une echeance**, ou le mention explicite `[responsable : non assigne]` / sans date signalee.
+5. **Rien d'invente** : les chiffres, montants et noms propres viennent de la transcription ou de l'utilisateur ; ce que tu n'as pas pu entendre est signale, pas comble.

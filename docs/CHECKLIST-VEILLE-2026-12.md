@@ -69,7 +69,7 @@ Référentiels : `docs/ROADMAP-AMELIORATIONS-2026-12.md`, `docs/PRODUIT-TOP10-20
 - [ ] `[moyen/fort]` **Mémoire de projet par client (« Folder only »)** — un dossier = un client, mémoire cloisonnée ; aligner sur l'arborescence Fileshed.
 - [ ] `[moyen/fort]` **Séparer KB méthode et KB client dans le partage par équipe** — les KB méthode ne sortent jamais d'une équipe interne (défense IP).
 - [ ] `[moyen/moyen]` **Carte des voix opt-in pour compte-rendu-reunion** — carte locale par client, opt-in et purgeable (gain vs re-confirmation hebdo).
-- [ ] `[facile/moyen]` **Donner un Definition of Done aux agents métier** — copier le modèle video-director : 4-6 cases avec preuve attendue.
+- [x] `[facile/moyen]` **Donner un Definition of Done aux agents métier** — copier le modèle video-director : 4-6 cases avec preuve attendue. → DoD 5 cases ajoutée à commercial, marketing, juridique (EN) + compte-rendu, directeur-artistique (FR) ; chaque case exige une preuve (source lue, nom confirmé, image vue, référence vérifiée) + auto-revue. Déploiement effectif au prochain `./stack agents` sur la prod (le test dev bloque sur le gate embeddings — voir fix `active_services` STACK-aware).
 - [ ] `[facile/moyen]` **Enrichir « Leçons pour LLM » par agent** — section par outil métier + « cite la leçon appliquée » (boucle vérifiable).
 - [ ] `[moyen/moyen]` **Brancher ComfyUI (9 déc.) sur DA / video-director** — BiRefNet, Bria Upscale Exact, fond supprimé ; talking avatar/Viggle avec clause de consentement à l'image.
 
