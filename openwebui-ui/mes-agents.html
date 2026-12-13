@@ -31,6 +31,8 @@
 	.carte.attention { border-color: rgba(214,158,46,.5); }
 	.carte.attention h2 { border-color: rgba(214,158,46,.4); }
 	.exemples { margin: 0; padding-left: 18px; color: var(--discret); font-size: 14px; }
+	.puces { margin: 0; padding-left: 20px; }
+	.puces li { margin: 4px 0; }
 	details { margin-top: 8px; font-size: 14px; }
 	summary { cursor: pointer; color: var(--vert-clair); }
 	details ul { margin: 6px 0 0; padding-left: 18px; color: var(--discret); }
@@ -58,9 +60,10 @@
 	var params = new URLSearchParams(location.search);
 	var id = params.get('agent');
 
-	function lancer(a) {
-		// Retour a l'accueil : l'agent se choisit ensuite dans le selecteur de modele (ou « @ » + son nom).
-		location.href = '/';
+	function puces(txt) {
+		var lignes = String(txt || '').split('\n').map(function (s) { return s.replace(/^\s*[-•]\s*/, '').trim(); }).filter(Boolean);
+		if (!lignes.length) return '<p class="note">À préciser.</p>';
+		return '<ul class="puces">' + lignes.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul>';
 	}
 
 	function fiche(a) {
@@ -68,13 +71,9 @@
 		var html = '<header><img src="' + img + '" alt=""><h1>' + esc(a.nom) +
 			(a.admin ? '<span class="badge">Administrateurs</span>' : '') + '</h1></header>';
 		html += '<p class="intro">' + esc(a.description) + '</p>';
-		html += '<button class="bouton" id="lancer" type="button">Parler à ' + esc(a.nom) + '</button>';
-		html += '<p class="note">Puis choisissez « ' + esc(a.nom) + ' » dans le sélecteur de modèle en haut du chat, ou tapez <b>@</b> suivi de son nom.</p>';
 
-		html += '<div class="carte attention"><h2>Ce qu’il ne sait pas faire</h2><p>' +
-			(a.limites ? esc(a.limites) : '<span class="note">À préciser.</span>') + '</p></div>';
-		html += '<div class="carte attention"><h2>Qui valide le résultat</h2><p>' +
-			(a.validation ? esc(a.validation) : '<span class="note">À préciser.</span>') + '</p></div>';
+		html += '<div class="carte attention"><h2>Ce qu’il ne sait pas faire</h2>' + puces(a.limites) + '</div>';
+		html += '<div class="carte attention"><h2>Qui valide le résultat</h2>' + puces(a.validation) + '</div>';
 
 		if ((a.exemples || []).length) {
 			html += '<h2>Exemples de demandes</h2><ul class="exemples">' +
@@ -85,7 +84,6 @@
 				a.skills.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ul></details>';
 		}
 		document.getElementById('contenu').innerHTML = html;
-		document.getElementById('lancer').addEventListener('click', function () { lancer(a); });
 		document.title = a.nom;
 	}
 
