@@ -1305,9 +1305,11 @@ services:
   #     (LAN, box, hote, LiteLLM, bases, Qdrant, n8n...) ; s'il s'arrete, plus de reseau (echec ferme) ;
   #   - gVisor (TERMINAL_RUNTIME) : JAMAIS « runsc » tel quel. Sa pile reseau contourne le pare-feu (LAN joignable,
   #     constate le 13/12/2026) et casse le DNS de Docker. Il faut un runtime avec --network=host :
-  #     sudo runsc install --runtime=runsc-terminal -- --network=host && sudo systemctl reload docker
+  #     sudo runsc install --runtime=runsc-terminal -- --network=host --overlay2=none && sudo systemctl reload docker
   #     puis TERMINAL_RUNTIME=runsc-terminal, et revalider que le reseau local reste injoignable.
-  #     Valide sur l'instance test (runsc 20261207.4) : pare-feu, DNS et Playwright OK.
+  #     --overlay2=none : sans lui, apres un arret brutal (coupure, reboot force), le conteneur ne redemarre plus
+  #     (« mount source already has a filestore file », constate le 13/12/2026).
+  #     Valide sur l'instance test (runsc 20261207.4) : pare-feu, DNS, Playwright et redemarrage apres SIGKILL OK.
   open-terminal:
     profiles: ["terminal"]
     image: ${IMG_OPEN_TERMINAL:?IMG_OPEN_TERMINAL manquant (versions.env)}
