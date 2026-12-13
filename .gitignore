@@ -41,3 +41,7 @@ AGENTS.md
 Mon dossier/
 .derniere-maj.json
 .stack-maj.sh
+
+# Etat local des outils d'agent (Kilo / Claude) : propre a chaque installation, jamais livre
+.kilo/
+.claude/
