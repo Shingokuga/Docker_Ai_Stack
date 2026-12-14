@@ -8,8 +8,8 @@ et version du pilote, puis recommande le moteur du modele de chat :
              RTX 6000D, GB10) et le pilote est >= 580. Basalt ne tourne sur aucune autre architecture.
   - sglang : toutes les cartes sont des cartes de centre de donnees Hopper (H100, H200, sm_90) ou Blackwell
              datacenter (B200, B300, sm_100 / sm_103).
-  - actuel : autre cas (Ada, Ampere, cartes melangees, pilote trop ancien pour Basalt) : install.sh garde sa
-             question habituelle (vllm / llamacpp), donc rien ne change pour les installations existantes.
+             Aussi : Ada, Ampere, cartes melangees, Blackwell pro avec un pilote trop ancien pour Basalt.
+  - actuel : aucune carte, ou cartes d'avant Ampere : ni Basalt ni SGLang, install.sh garde son choix habituel.
 
 Usage :
   gpu_inventaire.py            resume lisible
@@ -27,6 +27,8 @@ import sys
 
 REQUETE = "index,name,memory.total,compute_cap,driver_version"
 PILOTE_MIN_BASALT = 580
+# Familles que SGLang sait servir (Ampere et apres).
+SGLANG_FAMILLES = {"ampere", "ada", "hopper", "blackwell-dc", "blackwell-pro"}
 
 # Repli quand le pilote ne sait pas donner compute_cap : architecture deduite du nom (le plus precis d'abord).
 NOMS_ARCH = [
@@ -135,13 +137,15 @@ def recommander(cartes):
         if all(p >= PILOTE_MIN_BASALT for p in pilotes):
             return "basalt", "toutes les cartes sont des Blackwell pro/grand public (sm_120/121)"
         if any(p == 0 for p in pilotes):
-            return "actuel", "Blackwell pro, mais version du pilote illisible : Basalt demande le pilote >= 580"
-        return "actuel", f"Blackwell pro, mais pilote < {PILOTE_MIN_BASALT} : Basalt ne demarrerait pas (mettre a jour le pilote)"
-    if familles <= {"hopper", "blackwell-dc"}:
-        return "sglang", "cartes de centre de donnees (H100/H200, B200/B300) : Basalt ne les prend pas en charge"
-    if len(familles) > 1:
-        return "actuel", "cartes d'architectures differentes (" + ", ".join(sorted(familles)) + ")"
-    return "actuel", f"cartes {next(iter(familles))} : choix habituel (vllm / llamacpp)"
+            return "sglang", "Blackwell pro, mais version du pilote illisible : Basalt demande le pilote >= 580"
+        return "sglang", f"Blackwell pro, mais pilote < {PILOTE_MIN_BASALT} : mettre a jour le pilote pour Basalt"
+    if familles <= SGLANG_FAMILLES:
+        if familles <= {"hopper", "blackwell-dc"}:
+            return "sglang", "cartes de centre de donnees (H100/H200, B200/B300) : Basalt ne les prend pas en charge"
+        if len(familles) > 1:
+            return "sglang", "cartes d'architectures differentes (" + ", ".join(sorted(familles)) + ") : Basalt exige que des Blackwell pro"
+        return "sglang", f"cartes {next(iter(familles))} : Basalt ne les prend pas en charge"
+    return "actuel", "cartes trop anciennes ou inconnues (avant Ampere) : ni Basalt ni SGLang, choix habituel"
 
 
 def inventaire(cartes):

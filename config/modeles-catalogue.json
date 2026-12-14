@@ -1,0 +1,244 @@
+{
+  "_doc": "Catalogue des modeles de chat pour l'installation multi-GPU (Basalt ou SGLang). Lu par scripts/catalogue_modeles.py. Tailles et licences relevees sur Hugging Face (API, fichiers actuels seulement) ; modes Basalt lus dans docs/models/models.json et docs/configuration/gpus.md du depot jesdga95/basalt ; recettes SGLang lues sur docs.sglang.io. Les variantes de chaque moteur sont rangees de la meilleure qualite a la plus compressee. Licence : identifiant SPDX, ou other:<nom> pour une licence propre a l'editeur (a lire avant de livrer).",
+  "verifie_le": "2026-12-14",
+  "moteurs": {
+    "basalt": {
+      "licence": "MIT",
+      "familles": ["blackwell-pro"],
+      "pilote_min": 580,
+      "multi_cartes": "pool : une copie par carte, repartition des requetes et affinite de session dans Basalt ; peer : la carte principale calcule, les autres tiennent des experts ou des couches ; split : couches reparties entre les cartes. max-running par copie, jusqu'a 64.",
+      "source": "https://github.com/jesdga95/basalt (v0.7.3)"
+    },
+    "sglang": {
+      "licence": "Apache-2.0",
+      "familles": ["ampere", "ada", "hopper", "blackwell-dc", "blackwell-pro"],
+      "multi_cartes": "tp (modele reparti), attn-dp (attention en parallele de donnees, debit), ep (experts repartis, gros MoE) ; pour le debit la doc recommande plusieurs serveurs (copies) derriere sgl-router plutot que --dp-size.",
+      "source": "https://docs.sglang.io/docs/advanced_features/dp_dpa_router_guide"
+    }
+  },
+  "precisions_sglang": {
+    "_doc": "Familles de cartes qui executent chaque precision sous SGLang (docs.sglang.io, quantization) : NVFP4 natif sur Blackwell, repli Marlin W4A16 plus lent sur Ampere/Hopper ; FP8 a partir d'Ada/Hopper.",
+    "nvfp4": ["blackwell-dc", "blackwell-pro"],
+    "nvfp4-marlin": ["ampere", "hopper"],
+    "fp8": ["ada", "hopper", "blackwell-dc", "blackwell-pro"],
+    "bf16": ["ampere", "ada", "hopper", "blackwell-dc", "blackwell-pro"]
+  },
+  "modeles": [
+    {
+      "id": "qwen4-35b-a3b",
+      "nom": "Qwen4 35B A3B",
+      "licence": "Apache-2.0",
+      "type": "moe",
+      "actifs_b": 3,
+      "contexte_max": 1048576,
+      "entrees": ["texte", "image", "video"],
+      "usage": "modele de production de la stack : rapide, appels d'outils fiables",
+      "outils": {"sglang": "mesure en production (parseur qwen4)", "basalt": "en production depuis le 12/12/2026"},
+      "basalt": {
+        "depot": "jesdga/Qwen4-35B-A3B-Basalt",
+        "packs": [
+          {"fichier": "Qwen4-35B-A3B-MXFP8.basalt", "precision": "mxfp8", "go": 61.9},
+          {"fichier": "Qwen4-35B-A3B-NVFP4.basalt", "precision": "nvfp4", "go": 34.4}
+        ],
+        "cartes_max": 1,
+        "modes": {"pool": true},
+        "experts_en_ram": true
+      },
+      "sglang": {
+        "variantes": [
+          {"depot": "Qwen/Qwen4-35B-A3B", "precision": "bf16", "go": 113.6},
+          {"depot": "Qwen/Qwen4-35B-A3B-FP8", "precision": "fp8", "go": 60.2},
+          {"depot": "RadixArk/Qwen4-35B-A3B-NVFP4", "precision": "nvfp4", "go": 46.92, "vllm_models": true}
+        ],
+        "parseurs": {"raisonnement": "qwen4", "outils": "qwen4"}
+      }
+    },
+    {
+      "id": "qwen3.6-35b-a3b",
+      "nom": "Qwen3.6 35B A3B",
+      "licence": "Apache-2.0",
+      "type": "moe",
+      "actifs_b": 3,
+      "contexte_max": 262144,
+      "entrees": ["texte", "image", "video"],
+      "usage": "generation precedente de Qwen4, plus legere",
+      "basalt": {
+        "depot": "jesdga/Qwen3.6-35B-A3B-Basalt",
+        "packs": [{"fichier": "Qwen3.6-35B-A3B-NVFP4.basalt", "precision": "nvfp4", "go": 22.6}],
+        "cartes_max": 1,
+        "modes": {"pool": true},
+        "experts_en_ram": false
+      },
+      "sglang": {
+        "variantes": [{"depot": "Qwen/Qwen3.6-35B-A3B-FP8", "precision": "fp8", "go": 37.5}]
+      }
+    },
+    {
+      "id": "qwen3.8-27b",
+      "nom": "Qwen3.8 27B (dense)",
+      "licence": "Apache-2.0",
+      "type": "dense",
+      "contexte_max": 262144,
+      "entrees": ["texte", "image", "video"],
+      "usage": "dense : plus lent par jeton qu'un MoE, mais qualite reguliere",
+      "basalt": {
+        "depot": "jesdga/Qwen3.8-27B-Basalt",
+        "packs": [{"fichier": "Qwen3.8-27B-QUASAR-NVFP4.basalt", "precision": "nvfp4", "go": 21.1}],
+        "cartes_max": 8,
+        "modes": {"pool": true, "peer": 2, "split": 8},
+        "experts_en_ram": false
+      },
+      "sglang": {
+        "variantes": [
+          {"depot": "Qwen/Qwen3.8-27B-FP8", "precision": "fp8", "go": 30.9},
+          {"depot": "nvidia/Qwen3.8-27B-NVFP4-QAD", "precision": "nvfp4", "go": 13.2, "vllm_models": true}
+        ]
+      }
+    },
+    {
+      "id": "inkling-2-mini",
+      "nom": "Inkling 2 Mini",
+      "licence": "Apache-2.0",
+      "type": "moe",
+      "contexte_max": 1048576,
+      "entrees": ["texte", "image"],
+      "usage": "petit modele, contexte tres long",
+      "basalt": {
+        "depot": "jesdga/Inkling-2-Mini-Basalt",
+        "packs": [{"fichier": "Inkling-2-Mini-NVFP4-MX8.basalt", "precision": "nvfp4", "go": 19.6}],
+        "cartes_max": 2,
+        "modes": {"pool": true, "peer": 2, "split": 2},
+        "experts_en_ram": true
+      },
+      "sglang": {
+        "variantes": [{"depot": "thinkingmachines/Inkling-2-Mini", "precision": "fp8", "go": 20.2, "vllm_models": true}],
+        "a_verifier": "prise en charge de l'architecture Inkling2 par SGLang non verifiee"
+      }
+    },
+    {
+      "id": "gemma-4-31b",
+      "nom": "Gemma 4 31B (dense)",
+      "licence": "Apache-2.0",
+      "type": "dense",
+      "contexte_max": 262144,
+      "entrees": ["texte", "image"],
+      "basalt": {
+        "depot": "jesdga/Gemma-4-Basalt",
+        "packs": [{"fichier": "Gemma-4-31B-it-NVFP4-F8.basalt", "precision": "nvfp4", "go": 26.1}],
+        "cartes_max": 1,
+        "modes": {"pool": true},
+        "experts_en_ram": false
+      },
+      "sglang": {
+        "variantes": [{"depot": "google/gemma-4-31B-it", "precision": "bf16", "go": 62.5}]
+      }
+    },
+    {
+      "id": "gemma-4-26b-a4b",
+      "nom": "Gemma 4 26B A4B",
+      "licence": "Apache-2.0",
+      "type": "moe",
+      "actifs_b": 4,
+      "contexte_max": 262144,
+      "entrees": ["texte", "image"],
+      "basalt": {
+        "depot": "jesdga/Gemma-4-Basalt",
+        "packs": [{"fichier": "Gemma-4-26B-A4B-it-NVFP4-F8.basalt", "precision": "nvfp4", "go": 18.4}],
+        "cartes_max": 1,
+        "modes": {"pool": true},
+        "experts_en_ram": true
+      },
+      "sglang": {
+        "variantes": [{"depot": "google/gemma-4-26B-A4B-it", "precision": "bf16", "go": 51.6}]
+      }
+    },
+    {
+      "id": "ernie-5.5-flash",
+      "nom": "ERNIE 5.5 Flash (preview)",
+      "licence": "Apache-2.0",
+      "type": "moe",
+      "contexte_max": 1048576,
+      "entrees": ["texte"],
+      "usage": "gros MoE texte seul ; version preview, pack Basalt communautaire",
+      "basalt": {
+        "depot": "florian862-art/ERNIE-5.5-Flash-Preview-Basalt",
+        "packs": [{"fichier": "ERNIE-5.5-Flash-Preview-MXFP4.basalt", "precision": "mxfp4", "go": 166.7}],
+        "cartes_max": 4,
+        "modes": {"peer": 4, "split": 2},
+        "experts_en_ram": true
+      },
+      "sglang": {
+        "variantes": [{"depot": "baidu/ERNIE-5.5-Flash-Preview", "precision": "fp8", "go": 165.9}],
+        "notes": "recette SGLang : attention TP doit diviser 8 ; debit : attn-dp-size = tp ; ep >= 4 avec deepep"
+      }
+    },
+    {
+      "id": "deepseek-v4.1-flash",
+      "nom": "DeepSeek V4.1 Flash",
+      "licence": "MIT",
+      "type": "moe",
+      "contexte_max": 1048576,
+      "entrees": ["texte", "image"],
+      "usage": "tres gros modele (763 G de parametres) : grappes de plusieurs cartes",
+      "basalt": {
+        "depot": "jesdga/DeepSeek-V4.1-Flash-1017-Basalt",
+        "packs": [
+          {"fichier": "DeepSeek-V4.1-Flash-1017-NVFP4.basalt", "precision": "nvfp4", "go": 428.4},
+          {"fichier": "DeepSeek-V4.1-Flash-1017-UD-IQ2_XXS.basalt", "precision": "iq2_xxs", "go": 285.5},
+          {"fichier": "DeepSeek-V4.1-Flash-1017-UD-IQ1_M.basalt", "precision": "iq1_m", "go": 260.0}
+        ],
+        "cartes_max": 5,
+        "modes": {"peer": 5},
+        "experts_en_ram": true
+      },
+      "sglang": {
+        "variantes": [
+          {"depot": "deepseek-ai/DeepSeek-V4.1-Flash-1017", "precision": "fp8", "go": 510.3},
+          {"depot": "nvidia/DeepSeek-V4.1-Flash-1017-NVFP4", "precision": "nvfp4", "go": 429.0}
+        ],
+        "parseurs": {"raisonnement": "auto", "outils": "deepseekv41"},
+        "notes": "recette SGLang (docs.sglang.io, DeepSeek-V4_1) : H200, B200, B300, GB300 ; RTX PRO 6000 : 8 cartes de 96 Go en TP8 + EP8, image nightly-dev-20261119 ou plus recente ; debit : attn-dp-size = tp. Ne pas ajouter --quantization (poids deja quantifies)."
+      }
+    },
+    {
+      "id": "qwen3.8-flash-next",
+      "nom": "Qwen3.8 Flash-Next",
+      "licence": "other:qwen-community-1.0",
+      "type": "moe",
+      "contexte_max": 262144,
+      "entrees": ["texte", "image", "video"],
+      "usage": "gros MoE, utilise la nuit pour l'audit (1,5 a 1,7 fois plus lent que Qwen4 par flux)",
+      "basalt": {
+        "depot": "jesdga/Qwen3.8-Flash-Next-Basalt",
+        "packs": [
+          {"fichier": "Qwen3.8-FN-NVFP4-DQ8.basalt", "precision": "nvfp4", "go": 132.4},
+          {"fichier": "Qwen3.8-FN-NVFP4-DQ6_K.basalt", "precision": "nvfp4", "go": 131.7},
+          {"fichier": "Qwen3.8-FN-UD-Q4_K_XL.basalt", "precision": "q4_k", "go": 115.3},
+          {"fichier": "Qwen3.8-FN-UD-IQ2_XS.basalt", "precision": "iq2_xs", "go": 79.9}
+        ],
+        "cartes_max": 8,
+        "modes": {"peer": 4, "split": 8},
+        "experts_en_ram": true
+      },
+      "sglang": {
+        "variantes": [{"depot": "nvidia/Qwen3.8-Flash-Next-FP4-Local", "precision": "nvfp4", "go": 73.2, "vllm_models": true}]
+      }
+    },
+    {
+      "id": "hy4-flash",
+      "nom": "Hy4-flash (Tencent)",
+      "licence": "other:tencent-hy-license-1.0",
+      "type": "moe",
+      "contexte_max": 1048576,
+      "entrees": ["texte", "image"],
+      "basalt": {
+        "depot": "jesdga/Hy4-flash-Basalt",
+        "packs": [{"fichier": "Hy4-flash-NVFP4.basalt", "precision": "nvfp4", "go": 158.7}],
+        "cartes_max": 4,
+        "modes": {"peer": 4, "split": 2},
+        "experts_en_ram": true
+      },
+      "sglang": null
+    }
+  ]
+}
