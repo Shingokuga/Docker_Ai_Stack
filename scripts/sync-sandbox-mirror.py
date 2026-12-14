@@ -35,29 +35,26 @@ def main():
         print("❌ aucun fichier suivi (dépôt vide ?) — abandon (ne pas vider le miroir)")
         return 1
 
-    # Miroir reconstruit ailleurs puis déplacé : jamais de fenêtre où le bac à sable voit un miroir vide.
-    tmp = MIRROR + ".new"
-    if os.path.exists(tmp):
-        shutil.rmtree(tmp)
-    os.makedirs(tmp)
-    # Copie des fichiers suivis uniquement, arborescence préservée (tar depuis REPO).
-    p = subprocess.run(["tar", "-cf", "-", "--null", "-T", "-"], input=("\0".join(files) + "\0").encode(),
-                       cwd=REPO, capture_output=True)
-    if p.returncode != 0:
-        print("❌ tar (lecture des fichiers suivis) : " + (p.stderr.decode("utf-8", "replace").strip()[:200] or "?"))
-        return 1
-    u = subprocess.run(["tar", "-xf", "-", "-C", tmp], input=p.stdout, capture_output=True)
-    if u.returncode != 0:
-        print("❌ tar (écriture du miroir) : " + (u.stderr.decode("utf-8", "replace").strip()[:200] or "?"))
-        return 1
-
-    old = MIRROR + ".old"
-    if os.path.exists(old):
-        shutil.rmtree(old)
-    if os.path.isdir(MIRROR):
-        os.rename(MIRROR, old)
-    os.rename(tmp, MIRROR)
-    shutil.rmtree(old, ignore_errors=True)
+    # Rafraîchi EN PLACE (on ne renomme jamais le dossier racine) : le bac à sable monte ce
+    # dossier en bind :ro ; un rename changerait l'inode et le conteneur verrait un miroir vide
+    # jusqu'à sa recréation. On copie donc fichier par fichier, puis on purge le non-suivi.
+    os.makedirs(MIRROR, exist_ok=True)
+    tracked = set(files)
+    for f in files:
+        src = os.path.join(REPO, f)
+        dst = os.path.join(MIRROR, f)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(src, dst)
+    # Purge : tout ce qui traîne dans le miroir et n'est plus suivi par git disparaît.
+    for root, dirs, fnames in os.walk(MIRROR, topdown=False):
+        for name in fnames:
+            rel = os.path.relpath(os.path.join(root, name), MIRROR)
+            if rel not in tracked:
+                os.remove(os.path.join(root, name))
+        for name in dirs:
+            p = os.path.join(root, name)
+            if os.path.relpath(p, MIRROR) not in tracked and not os.listdir(p):
+                os.rmdir(p)
     print("✅ miroir %s : %d fichiers suivis (depuis %s)" % (MIRROR, len(files), REPO))
     return 0
 

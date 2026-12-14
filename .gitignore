@@ -25,6 +25,9 @@ caddy/clients/*.caddy
 docs/CREER-UN-CLIENT.md
 docs/INSTALLER-CHEZ-UN-CLIENT.md
 
+# Checklists d'amélioration : documents de travail perso, jamais livrés au client
+docs/checklists-amelioration/
+
 # Page de liens de la stack (adresses propres a chaque installation)
 Lien-de-connexion-a-vos-outils.html
 
