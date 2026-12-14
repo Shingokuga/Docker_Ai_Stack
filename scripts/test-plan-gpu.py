@@ -32,7 +32,7 @@ def ok(titre, cond, detail=""):
 
 def args(**kw):
     base = dict(politique=None, moteur=None, profil=None, modele=None, precision=None, mode=None, cartes=None,
-                tp=None, requetes=None, contexte=None, image=None)
+                tp=None, requetes=None, contexte=None, image=None, image_cartes=None, image_memoire=None)
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -69,8 +69,18 @@ p = plan(H100, profil="debit")
 ok("8 x H100, debit : Qwen4 FP8 (pas le NVFP4 lent en Marlin), 8 copies",
    p["modele"]["precision"] == "fp8" and p["copies"] == 8, p)
 p = plan(ICI_1, image="oui")
-ok("cette machine + image : Qwen4 Basalt, ComfyUI partage la carte 0 (signale)",
-   p["moteur"] == "basalt" and p["image"]["cartes"] == [0] and any("partagera" in n for n in p["notes"]), p)
+ok("cette machine + image : Qwen4 Basalt, ComfyUI partage la carte 0 (signale), memoire auto",
+   p["moteur"] == "basalt" and p["image"]["mode"] == "partagee" and p["image"]["cartes"] == [0]
+   and p["image"]["memoire"] == "auto" and any("partage la carte" in n for n in p["notes"]), p)
+p = plan(PRO, image="dediee", image_cartes=2, image_memoire="gpu-only")
+ok("8 x RTX Pro 6000, images sur 2 cartes dediees : 6 copies Qwen4, 2 instances ComfyUI (cartes 6 et 7), gpu-only",
+   p["copies"] == 6 and p["image"]["cartes"] == [6, 7] and p["image"]["instances"] == 2 and p["image"]["memoire"] == "gpu-only", p)
+p = plan(PRO, image="dediee")
+ok("images dediees sans precision : 1 carte, highvram par defaut", p["image"]["cartes"] == [7] and p["image"]["memoire"] == "highvram", p)
+p = plan(PRO, profil="puissance", image="dediee", image_cartes=3)
+ok("puissance + 3 cartes images : DeepSeek tient encore sur les 5 cartes restantes", p["modele"]["id"] == "deepseek-v4.1-flash"
+   and max(p["cartes_modele"]) < 5 and p["image"]["cartes"] == [5, 6, 7], p)
+ok("chaque plan explique son mode", bool(plan(PRO)["mode_explication"]))
 
 # Choix imposes valides
 p = plan(H100, modele="qwen4-35b-a3b", precision="bf16", mode="tp", cartes=8, tp=2)
@@ -88,6 +98,9 @@ ok("Basalt refuse sur B200", "impossible ici" in (refuse(B200, moteur="basalt") 
 ok("70 requetes par copie refusees sous Basalt (max 64)", "entre 1 et 64" in (refuse(PRO, requetes=70) or ""))
 ok("contexte au-dela du maximum du modele refuse", "contexte entre" in (refuse(PRO, modele="qwen3.6-35b-a3b", contexte=500000) or ""))
 ok("aucune carte : refus", refuse(gi.inventaire([])) is not None)
+ok("highvram sur carte partagee refuse", "carte dediee" in (refuse(ICI_1, image="partagee", image_memoire="highvram") or ""))
+ok("images dediees sur 8 cartes sur 8 refuse", "entre 1 et 7" in (refuse(PRO, image="dediee", image_cartes=8) or ""))
+ok("images dediees sur une machine a 1 carte refuse", "une seule carte" in (refuse(ICI_1, image="dediee") or ""))
 
 # Bout en bout : questions avec reponses envoyees, plan ecrit
 with tempfile.TemporaryDirectory() as d:
@@ -96,7 +109,8 @@ with tempfile.TemporaryDirectory() as d:
         f.write("\n".join(f"{i}, NVIDIA RTX PRO 6000 Blackwell Server Edition, 97887, 12.0, 590.10" for i in range(8)))
     sortie = os.path.join(d, "plan.json")
     # Premiere tentative impossible (peer sur 9 cartes) -> on reprend, puis valeurs par defaut.
-    reponses = "permissive\nbasalt\npuissance\n\n\npeer\noui\n9\n32\n32768\n" + "\n" * 11 + "o\n"
+    # ordre : politique, moteur, profil, images, cartes images, memoire, modele, precision, mode, cartes, requetes, contexte
+    reponses = "permissive\nbasalt\npuissance\ndediee\n1\nhighvram\n\n\npeer\n9\n32\n32768\n" + "\n" * 14 + "o\n"
     r = subprocess.run([sys.executable, os.path.join(ICI, "plan_gpu.py"), "--interactif", "--csv", csv, "--sortie", sortie],
                        input=reponses, capture_output=True, text=True, timeout=60)
     ok("questions : un choix impossible fait reprendre, puis le plan est ecrit",
