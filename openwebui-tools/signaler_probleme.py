@@ -83,9 +83,16 @@ class Action:
                 erreur = (err.get("content") if isinstance(err, dict) else str(err or ""))[:800]
                 if joindre:
                     share_id = chat.share_id
-                    if not share_id:
+                    if share_id:
+                        # deja partagee : le partage est un instantane, on le met a jour pour qu'il montre la suite
+                        try:
+                            await Chats.update_shared_chat_by_chat_id(chat_id)
+                        except Exception:
+                            pass
+                    else:
+                        # renvoie la conversation d'origine (son id n'est PAS celui du partage) : lire share_id
                         partage = await Chats.insert_shared_chat_by_chat_id(chat_id)
-                        share_id = partage.id if partage else ""
+                        share_id = (getattr(partage, "share_id", "") or "") if partage else ""
                     if share_id:
                         lien = (self.valves.URL_PUBLIQUE.rstrip("/") or "") + "/s/" + share_id
             elif chat:
