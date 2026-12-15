@@ -111,7 +111,7 @@ ok("puissance + image + second auto : DeepSeek peer [0-3], Qwen4 pool sur [4,5,6
    and p["second_modele"]["cartes_modele"] == [4, 5, 6] and p["image"]["cartes"] == [7] and p["cartes_libres"] == [], p)
 ok("routage : rapide = Qwen4, puissant = DeepSeek",
    p["routage"] == {"rapide": "qwen4-35b-a3b", "puissant": "deepseek-v4.1-flash"}, p.get("routage"))
-ok("Basalt a deux modeles : note max-loaded-models", any("max-loaded-models" in n for n in p["notes"]), p["notes"])
+ok("Basalt a deux modeles : deux serveurs (0.7.3 ne garde qu un modele charge)", any("deux serveurs" in n for n in p["notes"]), p["notes"])
 p = plan(PRO, profil="debit", cartes=4, second_modele="auto")
 ok("debit sur 4 cartes + second auto : un modele plus lourd sur les 4 autres, classe puissant",
    p["copies"] == 4 and p["second_modele"] and p["second_modele"]["modele"]["id"] != "qwen4-35b-a3b"

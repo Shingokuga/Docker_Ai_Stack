@@ -245,7 +245,7 @@ SECOND_CLES = ("modele", "precision", "mode", "cartes", "tp", "requetes", "conte
 def construire_plan(cat, inv_total, choix):
     """Valide les choix et renvoie le plan. Leve PlanInvalide avec un message clair sinon.
     choix["second"] (facultatif) : un second modele sur les cartes libres, meme moteur, cartes distinctes
-    (Basalt : max-loaded-models ; SGLang : un serveur de plus). Un routeur choisit ensuite rapide / puissant."""
+    (Basalt 0.7.3 : un second serveur ; SGLang : des serveurs de plus). Un routeur choisit ensuite rapide / puissant."""
     image, reservees, memoire = valider_image(inv_total, choix) if inv_total["nombre"] else ("non", 0, "auto")
     politique, moteur = choix["politique"], choix["moteur"]
     toutes = inv_total["cartes"]
@@ -274,7 +274,9 @@ def construire_plan(cat, inv_total, choix):
         rapide, puissant = sorted((principal["modele"], second["modele"]), key=lambda x: x["poids_go"])
         routage = {"rapide": rapide["id"], "puissant": puissant["id"]}
         if moteur == "basalt":
-            notes.append("Basalt : deux modeles charges (max-loaded-models 2), chacun sur ses cartes")
+            # Basalt 0.7.3 ne garde qu'un modele charge par serveur (max-loaded-models n'est pas encore publie) :
+            # deux serveurs, chacun sur ses cartes, sinon chaque changement de modele recharge des dizaines de Go.
+            notes.append("Basalt : deux serveurs, un par modele, chacun sur ses cartes")
     occupees = set(cartes_modele) | set(cartes_image) | set(second["cartes_modele"] if second else [])
     libres = [i for i in indices if i not in occupees]
     plan = {

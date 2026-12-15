@@ -42,7 +42,9 @@
         ],
         "cartes_max": 1,
         "modes": {"pool": true},
-        "experts_en_ram": true
+        "experts_en_ram": true,
+        "kv": "int8",
+        "images": true
       },
       "sglang": {
         "variantes": [
@@ -67,7 +69,9 @@
         "packs": [{"fichier": "Qwen3.6-35B-A3B-NVFP4.basalt", "precision": "nvfp4", "go": 22.6}],
         "cartes_max": 1,
         "modes": {"pool": true},
-        "experts_en_ram": false
+        "experts_en_ram": false,
+        "kv": "int8",
+        "images": true
       },
       "sglang": {
         "variantes": [{"depot": "Qwen/Qwen3.6-35B-A3B-FP8", "precision": "fp8", "go": 37.5}]
@@ -86,7 +90,9 @@
         "packs": [{"fichier": "Qwen3.8-27B-QUASAR-NVFP4.basalt", "precision": "nvfp4", "go": 21.1}],
         "cartes_max": 8,
         "modes": {"pool": true, "peer": 2, "split": 8},
-        "experts_en_ram": false
+        "experts_en_ram": false,
+        "kv": "int8",
+        "images": true
       },
       "sglang": {
         "variantes": [
@@ -108,7 +114,9 @@
         "packs": [{"fichier": "Inkling-2-Mini-NVFP4-MX8.basalt", "precision": "nvfp4", "go": 19.6}],
         "cartes_max": 2,
         "modes": {"pool": true, "peer": 2, "split": 2},
-        "experts_en_ram": true
+        "experts_en_ram": true,
+        "kv": "int8",
+        "images": true
       },
       "sglang": {
         "variantes": [{"depot": "thinkingmachines/Inkling-2-Mini", "precision": "fp8", "go": 20.2, "vllm_models": true}],
@@ -127,7 +135,8 @@
         "packs": [{"fichier": "Gemma-4-31B-it-NVFP4-F8.basalt", "precision": "nvfp4", "go": 26.1}],
         "cartes_max": 1,
         "modes": {"pool": true},
-        "experts_en_ram": false
+        "experts_en_ram": false,
+        "images": true
       },
       "sglang": {
         "variantes": [{"depot": "google/gemma-4-31B-it", "precision": "bf16", "go": 62.5}]
@@ -146,7 +155,8 @@
         "packs": [{"fichier": "Gemma-4-26B-A4B-it-NVFP4-F8.basalt", "precision": "nvfp4", "go": 18.4}],
         "cartes_max": 1,
         "modes": {"pool": true},
-        "experts_en_ram": true
+        "experts_en_ram": true,
+        "images": true
       },
       "sglang": {
         "variantes": [{"depot": "google/gemma-4-26B-A4B-it", "precision": "bf16", "go": 51.6}]
@@ -165,9 +175,12 @@
         "packs": [{"fichier": "ERNIE-5.5-Flash-Preview-MXFP4.basalt", "precision": "mxfp4", "go": 166.7}],
         "cartes_max": 4,
         "modes": {"peer": 4, "split": 2},
-        "experts_en_ram": true
+        "experts_en_ram": true,
+        "kv": "fp8",
+        "images": false
       },
       "sglang": {
+        "ep": true,
         "variantes": [{"depot": "baidu/ERNIE-5.5-Flash-Preview", "precision": "fp8", "go": 165.9}],
         "notes": "recette SGLang : attention TP doit diviser 8 ; debit : attn-dp-size = tp ; ep >= 4 avec deepep"
       }
@@ -189,9 +202,12 @@
         ],
         "cartes_max": 5,
         "modes": {"peer": 5},
-        "experts_en_ram": true
+        "experts_en_ram": true,
+        "kv": "fp8",
+        "images": true
       },
       "sglang": {
+        "ep": true,
         "variantes": [
           {"depot": "deepseek-ai/DeepSeek-V4.1-Flash-1017", "precision": "fp8", "go": 510.3},
           {"depot": "nvidia/DeepSeek-V4.1-Flash-1017-NVFP4", "precision": "nvfp4", "go": 429.0}
@@ -218,7 +234,9 @@
         ],
         "cartes_max": 8,
         "modes": {"peer": 4, "split": 8},
-        "experts_en_ram": true
+        "experts_en_ram": true,
+        "kv": "int8",
+        "images": true
       },
       "sglang": {
         "variantes": [{"depot": "nvidia/Qwen3.8-Flash-Next-FP4-Local", "precision": "nvfp4", "go": 73.2, "vllm_models": true}]
@@ -236,7 +254,9 @@
         "packs": [{"fichier": "Hy4-flash-NVFP4.basalt", "precision": "nvfp4", "go": 158.7}],
         "cartes_max": 4,
         "modes": {"peer": 4, "split": 2},
-        "experts_en_ram": true
+        "experts_en_ram": true,
+        "kv": "fp8",
+        "images": true
       },
       "sglang": null
     }
