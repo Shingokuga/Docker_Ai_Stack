@@ -1,9 +1,9 @@
 """Extracteur de documents pour Open WebUI (moteur « externe », PUT /process).
 
 - Image (png, jpeg, webp, tiff, bmp) : le modele de chat (LiteLLM) la decrit avec exactitude (zones, textes, liens),
-  puis le texte lu par OCR (Docling) est ajoute tel quel pour garder les mots exacts.
+  seule (l'OCR Docling n'est ajoute que si EXTRACTEUR_IMAGES_OCR=1).
 - Tout le reste (PDF, Word, tableur...) : transmis a Docling comme avant.
-Si le modele vision est indisponible, une image retombe sur l'OCR seul : le televersement n'echoue pas pour autant.
+Si le modele vision est indisponible ou ne repond rien, l'image retombe sur l'OCR (Docling) : le televersement n'echoue pas pour autant.
 """
 import asyncio, base64, io, json, logging, os, urllib.parse
 
@@ -19,6 +19,7 @@ LITELLM = (os.environ.get("LITELLM_URL") or "http://litellm:4000/v1").rstrip("/"
 CLE = os.environ.get("EXTRACTEUR_CLE") or ""            # cle LiteLLM de l'instance : sert aussi a authentifier Open WebUI
 MODELE = os.environ.get("EXTRACTEUR_MODELE") or "chat"
 VLM_ACTIF = (os.environ.get("EXTRACTEUR_IMAGES_VLM") or "1") != "0"
+OCR_AVEC_VLM = (os.environ.get("EXTRACTEUR_IMAGES_OCR") or "0") == "1"   # 1 : ajoute aussi le texte lu par OCR (Docling)
 try:
     MAX_TOKENS = int(os.environ.get("EXTRACTEUR_MAX_TOKENS") or 2500)   # reflexion comprise ; description visee : ~1000 jetons
 except ValueError:
@@ -86,15 +87,16 @@ async def traiter(request: web.Request) -> web.Response:
 
     if mime in IMAGES and VLM_ACTIF:
         description, ocr = "", ""
-        resultats = await asyncio.gather(_decrire(session, data), _docling(session, data, nom, mime), return_exceptions=True)
-        if isinstance(resultats[0], Exception):
-            log.warning("description impossible pour %s : %s", nom, resultats[0])
-        else:
-            description = resultats[0]
-        if isinstance(resultats[1], Exception):
-            log.warning("OCR impossible pour %s : %s", nom, resultats[1])
-        else:
-            ocr = resultats[1].strip()
+        try:
+            description = await _decrire(session, data)
+        except Exception as e:
+            log.warning("description impossible pour %s : %s", nom, e)
+        # OCR : en plus de la description seulement si demande ; sinon en secours quand la description a echoue
+        if OCR_AVEC_VLM or not description:
+            try:
+                ocr = (await _docling(session, data, nom, mime)).strip()
+            except Exception as e:
+                log.warning("OCR impossible pour %s : %s", nom, e)
         if ocr.startswith("<No text content found>"):
             ocr = ""
         morceaux = []
