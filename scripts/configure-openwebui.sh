@@ -263,6 +263,21 @@ configure_models() {
         fi
     fi
 
+    # 1c. Extraction des documents par le service « extracteur » : une image est decrite par le modele de chat, le
+    #     reste est transmis a Docling. Reglage enregistre en base (prime sur l environnement) : pose par l API, et
+    #     seulement si le moteur est encore Docling ou vide (un autre choix de l administrateur est respecte).
+    cle_ext="${LITELLM_INSTANCE_KEY:-${LITELLM_MASTER_KEY:-}}"
+    url_ext="${EXTRACTEUR_URL:-http://extracteur:8090}"
+    if [ -n "$cle_ext" ] && echo "$rcfg" | jq -e 'type == "object" and ((.CONTENT_EXTRACTION_ENGINE // "") as $m | $m == "" or $m == "docling")' >/dev/null 2>&1; then
+        body=$(jq -n --arg u "$url_ext" --arg k "$cle_ext" '{CONTENT_EXTRACTION_ENGINE: "external", EXTERNAL_DOCUMENT_LOADER_URL: $u, EXTERNAL_DOCUMENT_LOADER_API_KEY: $k}')
+        resp=$(exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/retrieval/config/update")
+        if echo "$resp" | jq -e 'type == "object" and .CONTENT_EXTRACTION_ENGINE == "external"' >/dev/null 2>&1; then
+            ok "Extraction des documents : images decrites par le modele de chat, le reste par Docling"
+        else
+            warn "Extraction des documents : reglage non applique (Admin > Parametres > Documents)"
+        fi
+    fi
+
     # 2. Masquage des modeles d embeddings (ce ne sont pas des modeles de chat)
     #    Les modeles de chat SECONDAIRES (spark, inkling) sont seulement caches du selecteur (meta.hidden) :
     #    desactives, ils casseraient les agents qui reposent sur eux (« L'orchestrateur (Spark, test) »).

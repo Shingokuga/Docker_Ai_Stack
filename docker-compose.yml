@@ -915,7 +915,11 @@ services:
       RAG_EXTERNAL_RERANKER_API_KEY: ${RAG_EXTERNAL_RERANKER_API_KEY:-none}
       RAG_EXTERNAL_RERANKER_TIMEOUT: ${RAG_EXTERNAL_RERANKER_TIMEOUT:-30}
       RAG_TOP_K_RERANKER: ${RAG_TOP_K_RERANKER:-3}
-      CONTENT_EXTRACTION_ENGINE: docling
+      # Extraction : le service « extracteur » (images decrites par le modele de chat, le reste transmis a Docling).
+      # Valeur de depart seulement : enregistre en base, ce reglage prime (voir l'etape de configure-openwebui.sh).
+      CONTENT_EXTRACTION_ENGINE: external
+      EXTERNAL_DOCUMENT_LOADER_URL: ${EXTRACTEUR_URL:-http://extracteur:8090}
+      EXTERNAL_DOCUMENT_LOADER_API_KEY: ${LITELLM_INSTANCE_KEY:-${LITELLM_MASTER_KEY}}
       # Sans cette liste, Open WebUI refuse toute image dans une base de connaissances (« File type image/png is not
       # supported ») meme si Docling sait en lire le texte (OCR). Une image sans texte est quand meme rejetee (contenu vide).
       CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES: ${CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES:-image/png,image/jpeg,image/webp,image/tiff,image/bmp}
@@ -1113,6 +1117,33 @@ services:
     logging: *default-logging
     #   mem_limit: 8g
     #   cpus: 4.0
+
+  # MARK: extracteur
+  # ---------------- extracteur (documents -> texte pour les bases de connaissances) ----------------
+  # Une image est decrite avec exactitude par le modele de chat (zones, textes, liens) ; le texte lu par OCR est ajoute.
+  # Les autres documents passent par Docling comme avant. Modele : EXTRACTEUR_MODELE (defaut chat), EXTRACTEUR_IMAGES_VLM=0 pour OCR seul.
+  extracteur:
+    build:
+      context: ./extracteur
+    image: ustack-extracteur:1
+    restart: unless-stopped
+    environment:
+      DOCLING_URL: http://docling-serve:5001
+      LITELLM_URL: http://litellm:4000/v1
+      EXTRACTEUR_CLE: ${LITELLM_INSTANCE_KEY:-${LITELLM_MASTER_KEY}}
+      EXTRACTEUR_MODELE: ${EXTRACTEUR_MODELE:-chat}
+      EXTRACTEUR_IMAGES_VLM: ${EXTRACTEUR_IMAGES_VLM:-1}
+      EXTRACTEUR_MAX_TOKENS: ${EXTRACTEUR_MAX_TOKENS:-2500}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8090/sante',timeout=3)"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+    networks: [ai_net]
+    logging: *default-logging
 
   # MARK: searxng
   # ---------------- SearXNG (méta-recherche pour Open WebUI) ----------------
