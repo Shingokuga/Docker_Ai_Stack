@@ -84,7 +84,8 @@ def lire(cle, defaut=''):
 
 
 backend = lire('LLM_BACKEND', 'llamacpp')
-attendu = 'http://vllm:8000/v1' if backend == 'vllm' else 'http://llama-server:8080/v1'
+# basalt et sglang (plan multi-GPU) repondent aussi sous l'alias reseau vllm
+attendu = 'http://vllm:8000/v1' if backend in ('vllm', 'basalt', 'sglang') else 'http://llama-server:8080/v1'
 actuel = lire('LLM_API_BASE')
 if actuel != attendu:
     poser('LLM_API_BASE', attendu)

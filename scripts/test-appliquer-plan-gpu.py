@@ -49,8 +49,11 @@ def plan(inventaire, **kw):
     return pg.construire_plan(cat, inventaire, pg.sans_question(cat, inventaire, a))
 
 
+BASE_LITELLM = open(os.path.join(DEPOT, "config", "litellm", "config.yaml"), encoding="utf-8").read()
+
+
 def generer(p):
-    contenu, svcs = ap.fichiers(cat, p)
+    contenu, svcs = ap.fichiers(cat, p, BASE_LITELLM)
     return contenu, {s["service"]: s for s in svcs}
 
 
@@ -76,12 +79,20 @@ ok("ComfyUI sur la carte 7 en highvram", s["comfyui"]["cartes"] == [7] and s["co
 compose = f_pro["docker-compose.gpu.yml"]
 ok("surcharge : basalt-2 etend basalt, sans l'alias vllm, avec son propre /data",
    "service: basalt" in compose and "ai_net: {}" in compose and "basalt-2:/data" in compose, compose)
-lite = f_pro["litellm-modeles.yaml"]
+lite = f_pro["config/gpu/litellm-modeles.yaml"]
 ok("LiteLLM : chat -> basalt, chat-puissant -> basalt-2",
    "model_name: chat\n" in lite and "api_base: http://basalt:8000/v1" in lite
    and "model_name: chat-puissant" in lite and "api_base: http://basalt-2:8000/v1" in lite, lite)
-ok("plan.env : instance ComfyUI et noms rapide/puissant", "COMFYUI_URLS=http://comfyui:8188" in f_pro["plan.env"]
-   and "LLM_ALIAS_PUISSANT=chat-puissant" in f_pro["plan.env"], f_pro["plan.env"])
+ok("plan.env : moteur, COMPOSE_FILE avec la surcharge, une instance d'images",
+   "LLM_BACKEND=basalt" in f_pro["config/gpu/plan.env"] and "COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml" in f_pro["config/gpu/plan.env"]
+   and "IMAGES_INSTANCES=1" in f_pro["config/gpu/plan.env"], f_pro["config/gpu/plan.env"])
+cg = f_pro["config/litellm/config.gpu.yaml"]
+ok("config.gpu.yaml : chat -> basalt, chat-puissant -> basalt-2, plus d'LLM_API_BASE pour chat, inkling garde",
+   "api_base: http://basalt:8000/v1" in cg and "model_name: chat-puissant" in cg and "os.environ/LLM_API_BASE" not in cg
+   and "model_name: inkling" in cg and "model_name: bge-m3" in cg, cg[:900])
+ok("config.gpu.yaml : chat-puissant se replie sur chat", '{"chat-puissant": ["chat"]}' in cg)
+ok("une seule instance d'images : la porte garde COMFYUI_URL (pas de COMFYUI_URLS)", "COMFYUI_URLS" not in f_pro["docker-compose.gpu.yml"])
+ok("surcharge : LiteLLM lit config.gpu.yaml", "/app/config.gpu.yaml" in f_pro["docker-compose.gpu.yml"])
 
 # Une seule carte (cette machine) + image partagee : la config d'aujourd'hui
 f1, s1 = generer(plan(UNE, image="partagee"))
@@ -90,14 +101,15 @@ ok("une carte : gpu 0 sans gpu-mode (refuse sur une carte), alias chat", c1["gpu
    and c1["alias"] == "chat", c1)
 ok("une carte : ComfyUI partage la carte 0 avec le reglage actuel",
    s1["comfyui"]["cartes"] == [0] and s1["comfyui"]["cli_args"].startswith("--cache-none"), s1["comfyui"])
-ok("une carte : pas de chat-puissant", "chat-puissant" not in f1["litellm-modeles.yaml"])
+ok("une carte : pas de chat-puissant", "chat-puissant" not in f1["config/gpu/litellm-modeles.yaml"])
 
 # 2 cartes images gpu-only : deux instances ComfyUI
 f2, s2 = generer(plan(PRO, image="dediee", image_cartes=2, image_memoire="gpu-only"))
 ok("deux cartes images : comfyui (6) et comfyui-2 (7), container_name propre, gpu-only",
    s2["comfyui"]["cartes"] == [6] and s2["comfyui-2"]["cartes"] == [7] and "container_name: comfyui-2" in f2["docker-compose.gpu.yml"]
    and s2["comfyui-2"]["cli_args"] == "--gpu-only", list(s2))
-ok("COMFYUI_URLS liste les deux instances", "COMFYUI_URLS=http://comfyui:8188,http://comfyui-2:8188" in f2["plan.env"], f2["plan.env"])
+ok("deux instances : la porte les recoit (COMFYUI_URLS dans la surcharge)", 'COMFYUI_URLS: "http://comfyui:8188,http://comfyui-2:8188"' in f2["docker-compose.gpu.yml"])
+ok("deux instances : IMAGES_INSTANCES=2", "IMAGES_INSTANCES=2" in f2["config/gpu/plan.env"])
 
 # 8 x B200 : SGLang DeepSeek FP8, 2 copies tp 4
 f3, s3 = generer(plan(B200, profil="puissance"))
@@ -107,7 +119,8 @@ ok("B200 : tp 4, ep 4, parseur d'outils deepseekv41, poids /models/DeepSeek-V4.1
    "--tp-size 4" in cmd and "--ep-size 4" in cmd and "--tool-call-parser deepseekv41" in cmd
    and "/models/DeepSeek-V4.1-Flash-1017 " in cmd and "--reasoning-parser" not in cmd, cmd)
 ok("B200 : LiteLLM, deux deploiements sous le meme nom chat (repartition)",
-   f3["litellm-modeles.yaml"].count("model_name: chat\n") == 2, f3["litellm-modeles.yaml"])
+   f3["config/gpu/litellm-modeles.yaml"].count("model_name: chat\n") == 2, f3["config/gpu/litellm-modeles.yaml"])
+ok("B200 : routing_strategy least-busy", "routing_strategy: least-busy" in f3["config/litellm/config.gpu.yaml"])
 
 # 8 x H100 debit : 8 copies Qwen4 FP8
 f4, s4 = generer(plan(H100, profil="debit"))

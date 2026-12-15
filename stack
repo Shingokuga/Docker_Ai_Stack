@@ -1117,7 +1117,7 @@ non_gpu_services() {
     # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
     # Tous les profils sont listes : un service sous profil (comfyui, llamacpp, vllm) doit
     # etre vu ici, sinon il serait compte a tort comme « sans GPU ».
-    docker compose --env-file versions.env --env-file .env --profile comfyui --profile llamacpp --profile vllm --profile sglang config --format json 2>/dev/null | python3 -c '
+    docker compose --env-file versions.env --env-file .env --profile comfyui --profile llamacpp --profile vllm --profile sglang --profile basalt config --format json 2>/dev/null | python3 -c '
 import json, sys
 
 raw = sys.stdin.read()
@@ -1459,12 +1459,13 @@ ensure_chat_profile() {
         return 0
     fi
     local profils="$(env_file_value .env COMPOSE_PROFILES || echo "")"
-    if [[ ",${profils}," == *,llamacpp,* || ",${profils}," == *,vllm,* || ",${profils}," == *,sglang,* ]]; then
+    # basalt : serveur de chat du plan multi-GPU (./stack gpu) ou bascule manuelle (./stack basalt).
+    if [[ ",${profils}," == *,llamacpp,* || ",${profils}," == *,vllm,* || ",${profils}," == *,sglang,* || ",${profils}," == *,basalt,* ]]; then
         return 0
     fi
     local backend
     backend=$(env_file_value .env LLM_BACKEND || echo llamacpp)
-    [ "$backend" = "vllm" ] || backend="llamacpp"
+    case "$backend" in vllm|basalt|sglang) ;; *) backend="llamacpp" ;; esac
     if [ -n "$profils" ]; then
         set_env_value .env COMPOSE_PROFILES "${backend},${profils}"
     else
@@ -1877,7 +1878,16 @@ case "${1:-}" in
         ;;
     basalt)
         # modele servi par Basalt sous l'alias « chat » : ./stack basalt qwen4 | flash | status
+        # Avec un plan multi-GPU, data/basalt/basalt_config.json vient du plan : une bascule l'ecraserait.
+        if [ -n "$(env_file_value .env GPU_PLAN || echo "")" ] && [ "${2:-status}" != "status" ]; then
+            echo "❌ Plan multi-GPU actif : les modeles se choisissent avec ./stack gpu configurer (pas ./stack basalt)." >&2
+            exit 1
+        fi
         exec python3 scripts/basalt-modele.py "${@:2}"
+        ;;
+    gpu|multi-gpu)
+        # repartition des cartes (multi-GPU) : ./stack gpu [etat|configurer|telecharger|retirer]
+        exec python3 scripts/multi_gpu.py "${@:2}"
         ;;
     rapport-quotidien)
         # dossier « Administration » + rapport d'exploitation chaque matin (pipe rapport_quotidien) ; --maintenant

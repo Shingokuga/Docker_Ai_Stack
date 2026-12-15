@@ -8,6 +8,12 @@ autres (essai du 2026-12-09 : 61 travaux d'autres utilisateurs lisibles). Cette 
   - limite le nombre de travaux en attente par client (equite) ;
   - refuse /interrupt, /free et tout ce qui n'est pas dans la liste ci-dessous.
 Le proprietaire (ses utilisateurs internes) joint toujours ComfyUI directement, sur le reseau interne : rien ne change pour lui.
+
+Plusieurs instances ComfyUI (multi-GPU, une par carte) : COMFYUI_URLS liste leurs adresses. La porte envoie chaque travail a
+l'instance la moins chargee, retient laquelle l'a pris (registre), et regroupe file d'attente, historique et websocket. Les
+instances partagent les dossiers input/output : une sortie se lit sur n'importe laquelle. Pour que deux instances ne
+numerotent pas le meme fichier en meme temps, chaque filename_prefix recoit le prefixe de son instance (i1_, i2_...). Dans
+ce cas les utilisateurs internes passent aussi par la porte, avec leur propre cle (COMFYUI_BASE_URL / COMFYUI_PORTE_KEY).
 """
 import asyncio
 import hashlib
@@ -20,6 +26,8 @@ import aiohttp
 from aiohttp import web
 
 COMFY = os.environ.get("COMFYUI_URL", "http://comfyui:8188").rstrip("/")
+# Instances ComfyUI, separees par des virgules ; absente ou vide : la seule instance COMFYUI_URL (installation a une carte).
+INSTANCES = [u.strip().rstrip("/") for u in os.environ.get("COMFYUI_URLS", "").split(",") if u.strip()] or [COMFY]
 CLES = os.environ.get("PORTE_CLES", "/data/cles.json")
 REGISTRE = os.environ.get("PORTE_REGISTRE", "/registre/registre.jsonl")
 MAX_ATTENTE = int(os.environ.get("PORTE_MAX_ATTENTE", "4"))      # travaux en cours + en file, par client
@@ -29,6 +37,7 @@ PREFIXE = re.compile(r"(?:^|/)c-([0-9a-f]{8})_")
 
 _cles = {"mtime": 0.0, "map": {}}
 pids = {}        # prompt_id -> client
+ou = {}          # prompt_id -> instance qui l'execute
 fichiers = {}    # nom de fichier (sortie ou televerse) -> client
 resolus = set()  # prompt_id dont les fichiers de sortie sont connus
 
@@ -41,6 +50,9 @@ def charger_registre():
                     e = json.loads(l)
                 except ValueError:
                     continue
+                if e["t"] == "i":
+                    ou[e["id"]] = e["c"]
+                    continue
                 (pids if e["t"] == "p" else fichiers)[e["id"]] = e["c"]
                 if e["t"] == "r":
                     resolus.add(e["id"])
@@ -49,7 +61,7 @@ def charger_registre():
 
 
 def noter(t, id_, client):
-    d = pids if t == "p" else fichiers
+    d = pids if t == "p" else ou if t == "i" else fichiers
     if d.get(id_) == client:
         return
     d[id_] = client
@@ -91,9 +103,41 @@ async def garde(request, handler):
     return await handler(request)
 
 
-async def comfy_json(session, chemin, **kw):
-    async with session.get(COMFY + chemin, **kw) as r:
+async def comfy_json(session, chemin, base=None, **kw):
+    async with session.get((base or INSTANCES[0]) + chemin, **kw) as r:
         return r.status, (await r.json(content_type=None) if r.status == 200 else None)
+
+
+async def toutes(session, chemin, **kw):
+    """[(instance, reponse JSON)] des instances qui repondent (une instance arretee ne bloque pas les autres)."""
+    kw.setdefault("timeout", aiohttp.ClientTimeout(total=10))
+
+    async def une(base):
+        try:
+            s, d = await comfy_json(session, chemin, base, **kw)
+            return (base, d) if s == 200 else None
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            return None
+    return [r for r in await asyncio.gather(*(une(b) for b in INSTANCES)) if r]
+
+
+def instance_de(pid):
+    return ou.get(pid) if ou.get(pid) in INSTANCES else None
+
+
+def prefixer_sorties(data, base):
+    """filename_prefix de chaque noeud de sortie precede de l'instance (i1_, i2_...) : deux instances qui ecrivent dans le
+    meme dossier ne prennent jamais le meme numero de fichier. Rien ne change avec une seule instance."""
+    if len(INSTANCES) < 2:
+        return data
+    marque = "i%d_" % (INSTANCES.index(base) + 1)
+    for noeud in (data.get("prompt") or {}).values():
+        entrees = noeud.get("inputs") if isinstance(noeud, dict) else None
+        if isinstance(entrees, dict) and isinstance(entrees.get("filename_prefix"), str):
+            v = entrees["filename_prefix"]
+            tete, _, nom = v.rpartition("/")
+            entrees["filename_prefix"] = (tete + "/" if tete else "") + (nom if nom.startswith(marque) else marque + nom)
+    return data
 
 
 def enregistrer_sorties(client, pid, histo):
@@ -110,12 +154,20 @@ def enregistrer_sorties(client, pid, histo):
 async def sorties_du_client(session, client):
     """Fichiers de sortie des travaux termines du client (resolus a la demande)."""
     for pid in [p for p, c in pids.items() if c == client and p not in resolus][-100:]:
+        for base, h in await historique_de(session, pid):
+            enregistrer_sorties(client, pid, h)
+
+
+async def historique_de(session, pid):
+    """[(instance, historique)] du travail : sur son instance si elle est connue, sinon sur toutes."""
+    base = instance_de(pid)
+    if base:
         try:
-            s, h = await comfy_json(session, "/history/" + pid, timeout=aiohttp.ClientTimeout(total=10))
-            if s == 200:
-                enregistrer_sorties(client, pid, h)
-        except aiohttp.ClientError:
-            pass
+            s, h = await comfy_json(session, "/history/" + pid, base, timeout=aiohttp.ClientTimeout(total=10))
+            return [(base, h)] if s == 200 else []
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            return []
+    return [(b, h) for b, h in await toutes(session, "/history/" + pid) if h]
 
 
 def chaines(o):
@@ -144,19 +196,24 @@ async def prompt(request):
         if m and m.group(1) != moi:
             return web.json_response({"error": "fichier d'un autre client"}, status=403)
     session = request.app["session"]
-    try:
-        s, q = await comfy_json(session, "/queue", timeout=aiohttp.ClientTimeout(total=10))
-        if s == 200:
-            actifs = [e[1] for e in (q.get("queue_running") or []) + (q.get("queue_pending") or []) if len(e) > 1]
-            if sum(1 for p in actifs if pids.get(p) == client) >= MAX_ATTENTE:
-                return web.json_response({"error": "trop de travaux en attente pour ce client (%d)" % MAX_ATTENTE}, status=429)
-    except aiohttp.ClientError:
-        pass
-    async with session.post(COMFY + "/prompt", data=corps, headers={"Content-Type": "application/json"}) as r:
+    files = await toutes(session, "/queue")
+    actifs = [e[1] for _, q in files for e in (q.get("queue_running") or []) + (q.get("queue_pending") or []) if len(e) > 1]
+    if sum(1 for p in actifs if pids.get(p) == client) >= MAX_ATTENTE:
+        return web.json_response({"error": "trop de travaux en attente pour ce client (%d)" % MAX_ATTENTE}, status=429)
+    # L'instance la moins chargee parmi celles qui repondent (a egalite, la premiere) ; aucune ne repond : la premiere,
+    # qui renverra elle-meme l'erreur.
+    charge = {b: len(q.get("queue_running") or []) + len(q.get("queue_pending") or []) for b, q in files}
+    base = min(charge, key=lambda b: (charge[b], INSTANCES.index(b))) if charge else INSTANCES[0]
+    if len(INSTANCES) > 1:
+        corps = json.dumps(prefixer_sorties(data, base)).encode()
+    async with session.post(base + "/prompt", data=corps, headers={"Content-Type": "application/json"}) as r:
         texte = await r.read()
         if r.status == 200:
             try:
-                noter("p", json.loads(texte)["prompt_id"], client)
+                pid = json.loads(texte)["prompt_id"]
+                noter("p", pid, client)
+                if len(INSTANCES) > 1:
+                    noter("i", pid, base)
             except (ValueError, KeyError):
                 pass
         return web.Response(body=texte, status=r.status, content_type="application/json")
@@ -169,12 +226,14 @@ async def historique(request):
     if pid:
         if pids.get(pid) != client:
             return web.json_response({})
-        s, h = await comfy_json(session, "/history/" + pid)
-        if s == 200:
-            enregistrer_sorties(client, pid, h)
-        return web.json_response(h or {}, status=s)
-    s, h = await comfy_json(session, "/history", params={"max_items": "300"})
-    h = {p: v for p, v in (h or {}).items() if pids.get(p) == client}
+        trouve = await historique_de(session, pid)
+        h = trouve[0][1] if trouve else {}
+        enregistrer_sorties(client, pid, h)
+        return web.json_response(h or {})
+    h = {}
+    for _, morceau in await toutes(session, "/history", params={"max_items": "300"}):
+        h.update(morceau or {})
+    h = {p: v for p, v in h.items() if pids.get(p) == client}
     for p in h:
         enregistrer_sorties(client, p, h)
     return web.json_response(h)
@@ -196,12 +255,21 @@ async def view(request):
         possede = PREFIXE.match(nom) and PREFIXE.match(nom).group(1) == identifiant(client) or fichiers.get(nom) == client
     if not possede:
         return web.Response(status=404)
-    async with session.get(COMFY + "/view", params=dict(request.query)) as r:
-        reponse = web.StreamResponse(status=r.status, headers={"Content-Type": r.headers.get("Content-Type", "application/octet-stream")})
-        await reponse.prepare(request)
-        async for morceau in r.content.iter_chunked(65536):
-            await reponse.write(morceau)
-        return reponse
+    # Dossiers partages : la premiere instance qui a le fichier le sert (une instance arretee est sautee).
+    for base in INSTANCES:
+        try:
+            async with session.get(base + "/view", params=dict(request.query)) as r:
+                if r.status == 404 and base != INSTANCES[-1]:
+                    continue
+                reponse = web.StreamResponse(status=r.status, headers={"Content-Type": r.headers.get("Content-Type", "application/octet-stream")})
+                await reponse.prepare(request)
+                async for morceau in r.content.iter_chunked(65536):
+                    await reponse.write(morceau)
+                return reponse
+        except aiohttp.ClientConnectionError:
+            if base == INSTANCES[-1]:
+                raise
+    return web.Response(status=404)
 
 
 async def televerser(request):
@@ -229,7 +297,8 @@ async def televerser(request):
             if part.name == "subfolder" and valeur:
                 return web.json_response({"error": "sous-dossier interdit"}, status=400)
             form.add_field(part.name, valeur)
-    async with request.app["session"].post(COMFY + "/upload/image", data=form) as r:
+    # Dossier input partage : une instance suffit, toutes voient le fichier.
+    async with request.app["session"].post(INSTANCES[0] + "/upload/image", data=form) as r:
         texte = await r.read()
         if r.status == 200:
             try:
@@ -241,24 +310,25 @@ async def televerser(request):
 
 async def file_attente(request):
     """Compteurs seulement : jamais le contenu des travaux des autres."""
-    s, q = await comfy_json(request.app["session"], "/queue")
-    q = q or {}
+    files = [q for _, q in await toutes(request.app["session"], "/queue")]
     vide = lambda: [0, "-", {}, {}, []]
-    return web.json_response({"queue_running": [vide() for _ in q.get("queue_running") or []],
-                              "queue_pending": [vide() for _ in q.get("queue_pending") or []]})
+    return web.json_response({"queue_running": [vide() for q in files for _ in q.get("queue_running") or []],
+                              "queue_pending": [vide() for q in files for _ in q.get("queue_pending") or []]})
 
 
 async def stats(request):
     """Version et carte seulement (l'outil etat_comfyui les affiche) : ni RAM de la machine, ni chemins, ni arguments."""
-    s, d = await comfy_json(request.app["session"], "/system_stats")
-    d = d or {}
-    gpu = [{k: x.get(k) for k in ("name", "vram_total", "vram_free")} for x in d.get("devices") or []]
-    return web.json_response({"system": {"comfyui_version": (d.get("system") or {}).get("comfyui_version")}, "devices": gpu}, status=s)
+    reponses = [d or {} for _, d in await toutes(request.app["session"], "/system_stats")]
+    if not reponses:
+        return web.json_response({"error": "ComfyUI injoignable"}, status=502)
+    gpu = [{k: x.get(k) for k in ("name", "vram_total", "vram_free")} for d in reponses for x in d.get("devices") or []]
+    version = (reponses[0].get("system") or {}).get("comfyui_version")
+    return web.json_response({"system": {"comfyui_version": version}, "devices": gpu})
 
 
 async def transmettre_get(request):
     """Lecture seule de la description des noeuds (object_info) : sans donnees d'utilisateurs."""
-    async with request.app["session"].get(COMFY + request.path_qs) as r:
+    async with request.app["session"].get(INSTANCES[0] + request.path_qs) as r:
         return web.Response(body=await r.read(), status=r.status, content_type="application/json")
 
 
@@ -268,21 +338,40 @@ async def ws(request):
         return web.Response(status=400)
     cote_client = web.WebSocketResponse(max_msg_size=0)
     await cote_client.prepare(request)
+    # Un websocket vers CHAQUE instance, meme clientId : la progression d'un travail vient de l'instance qui l'execute.
+    session = request.app["session"]
+    amonts = []
+    for base in INSTANCES:
+        try:
+            amonts.append(await session.ws_connect(base.replace("http", "ws", 1) + "/ws?clientId=" + client_id, max_msg_size=0))
+        except aiohttp.ClientError:
+            pass
     try:
-        async with request.app["session"].ws_connect(COMFY.replace("http", "ws", 1) + "/ws?clientId=" + client_id, max_msg_size=0) as amont:
+        if amonts:
             async def montant():
                 async for m in cote_client:
                     if m.type == aiohttp.WSMsgType.TEXT:
-                        await amont.send_str(m.data)
-            async def descendant():
+                        for a in amonts:
+                            await a.send_str(m.data)
+
+            async def descendant(amont):
                 async for m in amont:
                     if m.type == aiohttp.WSMsgType.TEXT:
                         await cote_client.send_str(m.data)
                     elif m.type == aiohttp.WSMsgType.BINARY:
                         await cote_client.send_bytes(m.data)
-            await asyncio.wait([asyncio.ensure_future(montant()), asyncio.ensure_future(descendant())], return_when=asyncio.FIRST_COMPLETED)
+            taches = [asyncio.ensure_future(montant())] + [asyncio.ensure_future(descendant(a)) for a in amonts]
+            # Fin quand le client part, ou quand TOUTES les instances ont coupe.
+            en_cours = set(taches)
+            while taches[0] in en_cours and len(en_cours) > 1:
+                _, en_cours = await asyncio.wait(en_cours, return_when=asyncio.FIRST_COMPLETED)
+            for x in en_cours:
+                x.cancel()
     except aiohttp.ClientError:
         pass
+    finally:
+        for a in amonts:
+            await a.close()
     await cote_client.close()
     return cote_client
 

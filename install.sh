@@ -15,6 +15,11 @@
 #                  a distance (./stack parc maj). Retrait : bash scripts/acces-distant.sh retirer
 #   --acces-distant-serveur=<url>  avec --acces-distant : serveur Headscale de l'exploitant (cle d'inscription : TS_AUTHKEY=...)
 #   --skip-agents  N'indexe pas les connaissances (installation rapide ; à faire plus tard : ./stack agents)
+#
+# Plusieurs cartes NVIDIA : install.sh propose de les repartir (scripts/multi_gpu.py : moteur Basalt ou SGLang, modeles,
+# mode pool/peer/split/tp, cartes d'images ComfyUI). Avec --yes : MULTI_GPU=0 garde l'installation sur une carte ;
+# GPU_PLAN_ARGS="--profil puissance --image dediee ..." passe les choix (options de scripts/plan_gpu.py).
+# Ensuite : ./stack gpu (etat), ./stack gpu configurer (reposer les questions).
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
 warn() { echo "⚠️  $*"; }
@@ -298,7 +303,7 @@ non_gpu_services() {
     # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
     # Tous les profils sont listes (comfyui, llamacpp, vllm) : un service sous profil
     # doit etre vu ici, sinon il serait compte a tort comme « sans GPU ».
-    ./stack --profile comfyui --profile llamacpp --profile vllm --profile sglang config --format json 2>/dev/null | python3 -c '
+    ./stack --profile comfyui --profile llamacpp --profile vllm --profile sglang --profile basalt config --format json 2>/dev/null | python3 -c '
 import json, sys
 
 raw = sys.stdin.read()
@@ -312,7 +317,7 @@ services = config.get("services", {})
 
 # Profils reserves aux services GPU (chat GPU, ComfyUI) : sans carte ils ne demarrent pas.
 # llama-server n a pas de reservation GPU explicite : sans cette regle il serait classe sans GPU.
-GPU_PROFILES = {"llamacpp", "vllm", "vllm-b12x", "sglang", "comfyui"}
+GPU_PROFILES = {"llamacpp", "vllm", "vllm-b12x", "sglang", "basalt", "comfyui"}
 
 def has_gpu(svc):
     if GPU_PROFILES & set(svc.get("profiles") or []):
@@ -429,6 +434,44 @@ ask_config() {
         local email_hint="${env_admin_email:-admin@stack.local}"
         info "Entrez l'email de l'administrateur pour Open WebUI et Langfuse :"
         read -r -e -p "Email admin (${email_hint}) : " -i "$email_hint" ADMIN_EMAIL
+    fi
+
+    # Plusieurs cartes : repartition guidee (les questions de moteur, modeles et images viennent dans create_env).
+    MULTI_GPU_ENABLED=0
+    MULTI_GPU_GARDER=0
+    if [ $NO_GPU -eq 0 ]; then
+        local nb_cartes
+        nb_cartes=$(python3 scripts/multi_gpu.py nombre 2>/dev/null || echo 0)
+        if [ "${nb_cartes:-0}" -ge 2 ] 2>/dev/null; then
+            local plan_actuel
+            plan_actuel=$(get_env GPU_PLAN)
+            if [ $YES_MODE -eq 1 ]; then
+                [ "${MULTI_GPU:-1}" = "0" ] || MULTI_GPU_ENABLED=1
+                # Reinstallation sans nouveaux choix : le plan en place est garde.
+                if [ -n "$plan_actuel" ] && [ -f "$plan_actuel" ] && [ -z "${GPU_PLAN_ARGS:-}" ]; then MULTI_GPU_GARDER=1; fi
+            else
+                info "$nb_cartes cartes NVIDIA détectées."
+                info "  oui : répartir les cartes (moteur Basalt ou SGLang, modèle(s), mode pool/peer/split, cartes d'images)"
+                info "  non : installation sur une carte, comme une machine à un GPU"
+                local reponse
+                read -r -p "Répartir les $nb_cartes cartes (oui/non) [oui] : " reponse
+                if [[ ! "$(echo "${reponse:-oui}" | tr '[:upper:]' '[:lower:]')" =~ ^(n|non|no|0|false)$ ]]; then
+                    MULTI_GPU_ENABLED=1
+                    if [ -n "$plan_actuel" ] && [ -f "$plan_actuel" ]; then
+                        python3 scripts/multi_gpu.py etat || true
+                        read -r -p "Garder ce plan (oui/non) [oui] : " reponse
+                        if [[ ! "$(echo "${reponse:-oui}" | tr '[:upper:]' '[:lower:]')" =~ ^(n|non|no|0|false)$ ]]; then MULTI_GPU_GARDER=1; fi
+                    fi
+                fi
+            fi
+        fi
+    fi
+    if [ "$MULTI_GPU_ENABLED" -eq 1 ]; then
+        # Images, moteur et palier viennent du plan : ces questions ne sont pas posees.
+        COMFYUI_ENABLED=0
+        LLM_BACKEND="llamacpp"
+        GPU_TIER="L"
+        return 0
     fi
 
     # ComfyUI
@@ -615,6 +658,22 @@ create_env() {
     LLM_BACKEND=$(get_env LLM_BACKEND "$LLM_BACKEND")
     COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES "$COMPOSE_PROFILES")
 
+    # Plusieurs cartes : le plan GPU ecrit backend (basalt|sglang), profils, COMPOSE_FILE (surcharge) et images.
+    if [ "${MULTI_GPU_ENABLED:-0}" -eq 1 ]; then
+        if [ "${MULTI_GPU_GARDER:-0}" -eq 1 ]; then
+            info "Plan multi-GPU garde ($(get_env GPU_PLAN)) : fichiers regeneres."
+            python3 scripts/multi_gpu.py configurer --sans-question --depuis-plan || { err "Plan multi-GPU illisible : ./stack gpu configurer"; exit 1; }
+        elif [ $YES_MODE -eq 1 ]; then
+            # shellcheck disable=SC2086  # GPU_PLAN_ARGS : plusieurs options, decoupees expres
+            python3 scripts/multi_gpu.py configurer --sans-question ${GPU_PLAN_ARGS:-} || { err "Plan multi-GPU impossible (GPU_PLAN_ARGS)."; exit 1; }
+        else
+            python3 scripts/multi_gpu.py configurer || { err "Plan multi-GPU non termine."; exit 1; }
+        fi
+        LLM_BACKEND=$(get_env LLM_BACKEND "$LLM_BACKEND")
+        COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES "$COMPOSE_PROFILES")
+        if [[ ",$COMPOSE_PROFILES," == *,comfyui,* ]]; then COMFYUI_ENABLED=1; else COMFYUI_ENABLED=0; fi
+    fi
+
     # Lire les modèles sélectionnés dans .env
     LLM_GGUF=$(/usr/bin/grep -m1 '^LLM_GGUF=' .env | /usr/bin/cut -d'=' -f2-)
     LLM_MMPROJ=$(/usr/bin/grep -m1 '^LLM_MMPROJ=' .env | /usr/bin/cut -d'=' -f2-)
@@ -645,6 +704,8 @@ create_env() {
     fi
     if [ $NO_GPU -eq 1 ]; then
         :
+    elif [ "${MULTI_GPU_ENABLED:-0}" -eq 1 ]; then
+        python3 scripts/multi_gpu.py etat 2>/dev/null | /usr/bin/sed -n '/^Moteur/,$p' || true
     elif [ "$LLM_BACKEND" = "vllm" ]; then
         # vLLM : modèle safetensors choisi selon la carte (budget = 60 % de la VRAM), pas un GGUF.
         # Guillemets DOUBLES : avec des guillemets simples, $vllm_opts et $vram_gb seraient

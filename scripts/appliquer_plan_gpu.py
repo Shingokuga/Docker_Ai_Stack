@@ -6,10 +6,12 @@
 
 Fichiers generes (meme arborescence que le depot, a recopier a l'installation) :
   docker-compose.gpu.yml           surcharge compose : chaque service sur SES cartes (device_ids), une instance par copie
-                                   SGLang, un serveur Basalt par modele, une instance ComfyUI par carte image
-  data/basalt[-N]/basalt_config.json   un serveur Basalt par modele (0.7.3 ne garde qu'un modele charge a la fois)
-  litellm-modeles.yaml             entrees model_list : « chat » (rapide) et « chat-puissant » s'il y a deux modeles
-  plan.env                         valeurs a reporter dans .env (COMFYUI_URLS, ...)
+                                   SGLang, un serveur Basalt par modele, une instance ComfyUI par carte image (comfyui-porte
+                                   les repartit), LiteLLM sur config.gpu.yaml
+  <data>/basalt[-N]/basalt_config.json   un serveur Basalt par modele (0.7.3 ne garde qu'un modele charge a la fois)
+  config/litellm/config.gpu.yaml   config/litellm/config.yaml dont l'entree « chat » est remplacee par les serveurs du plan :
+                                   « chat » (rapide) et « chat-puissant » s'il y a deux modeles
+  config/gpu/plan.env              valeurs a reporter dans .env
 
 Numerotation des cartes : dans un conteneur, nvidia-smi ne voit que ses device_ids, numerotees a partir de 0. Les listes
 « gpu » de Basalt et --tp de SGLang sont donc ecrites en numeros locaux (0..k-1), et le compose porte les numeros reels.
@@ -165,7 +167,7 @@ def _q(v):
     return json.dumps(v, ensure_ascii=False)
 
 
-def compose_surcharge(svcs):
+def compose_surcharge(svcs, litellm=True):
     """docker-compose.gpu.yml : !override remplace les listes (sinon compose ajouterait device_ids a count: all)."""
     lignes = ["# Genere par scripts/appliquer_plan_gpu.py depuis le plan GPU : ne pas modifier a la main.",
               "# Utilisation : docker compose -f docker-compose.yml -f docker-compose.gpu.yml ...", "services:"]
@@ -193,43 +195,87 @@ def compose_surcharge(svcs):
                        "      - " + _q("exec " + " ".join(s["commande"]))]
         elif base == "comfyui":
             lignes += ["    environment:", f"      CLI_ARGS: {_q(s['cli_args'])}"]
+    comfy = [f"http://{s['service']}:8188" for s in svcs if s["base"] == "comfyui"]
+    if len(comfy) > 1:
+        # La porte repartit les travaux entre les instances (comfyui-porte/server.py, COMFYUI_URLS).
+        lignes += ["  comfyui-porte:", "    environment:", f"      COMFYUI_URLS: {_q(','.join(comfy))}"]
+    if litellm:
+        lignes += ["  litellm:", "    command: !override [\"--config\", \"/app/config.gpu.yaml\", \"--port\", \"4000\"]",
+                   "    volumes:", "      - ./config/litellm/config.gpu.yaml:/app/config.gpu.yaml:ro"]
     return "\n".join(lignes) + "\n"
 
 
-def litellm_modeles(svcs):
+def entrees_litellm(svcs):
     """Entrees model_list : un deploiement par serveur ; les copies d'un meme modele partagent le nom (LiteLLM repartit)."""
-    lignes = ["# Genere par scripts/appliquer_plan_gpu.py : entrees a placer dans model_list de config/litellm/config.yaml.",
-              "# Plusieurs entrees du meme model_name = repartition de charge LiteLLM (router_settings.routing_strategy).",
-              "model_list:"]
+    lignes = []
     for s in svcs:
         if s["base"] == "comfyui":
             continue
         lignes += [f"  - model_name: {s['alias']}", "    litellm_params:", f"      model: openai/{s['alias']}",
                    f"      api_base: http://{s['service']}:8000/v1", "      api_key: none"]
         lignes += [f"      {k}: {v}" for k, v in ECHANTILLONNAGE.items()]
-    return "\n".join(lignes) + "\n"
+    return lignes
+
+
+def config_litellm(base, svcs):
+    """config/litellm/config.yaml avec l'entree « chat » remplacee par les serveurs du plan (texte : les commentaires
+    restent). Plusieurs copies : routing_strategy least-busy. Deux modeles : « chat-puissant » se replie sur « chat »."""
+    debut = base.find("\n  - model_name: chat\n")
+    if debut < 0:
+        raise ConfigInvalide("config/litellm/config.yaml : entree « - model_name: chat » introuvable")
+    fin = base.find("\n\n", debut + 1)
+    fin = len(base) if fin < 0 else fin
+    nouveau = base[:debut + 1] + "\n".join(["  # Serveurs de chat du plan GPU (scripts/appliquer_plan_gpu.py)"] + entrees_litellm(svcs)) + base[fin:]
+    noms = [s["alias"] for s in svcs if s["base"] != "comfyui"]
+    ajouts = []
+    if any(noms.count(n) > 1 for n in noms):
+        ajouts.append("  routing_strategy: least-busy")
+    if "\nrouter_settings:\n" not in nouveau:
+        nouveau += "\nrouter_settings:\n"
+    if ALIAS_PUISSANT in noms:
+        m = nouveau.find("\n  fallbacks: [", nouveau.find("\nrouter_settings:\n"))
+        if m >= 0:
+            nouveau = nouveau[:m + len("\n  fallbacks: [")] + '{"%s": ["%s"]}, ' % (ALIAS_PUISSANT, ALIAS_RAPIDE) + nouveau[m + len("\n  fallbacks: ["):]
+        else:
+            ajouts.append('  fallbacks: [{"%s": ["%s"]}]' % (ALIAS_PUISSANT, ALIAS_RAPIDE))
+    if ajouts:
+        i = nouveau.find("\nrouter_settings:\n") + len("\nrouter_settings:\n")
+        nouveau = nouveau[:i] + "\n".join(ajouts) + "\n" + nouveau[i:]
+    return nouveau
+
+
+def litellm_modeles(svcs):
+    return "model_list:\n" + "\n".join(entrees_litellm(svcs)) + "\n"
+
+
+def valeurs_env(plan, svcs):
+    """Valeurs du .env qu'impose le plan (multi_gpu.py les ecrit). COMPOSE_PROFILES est traite a part (fusion)."""
+    images = [s for s in svcs if s["base"] == "comfyui"]
+    return {
+        "LLM_BACKEND": plan["moteur"],
+        "LLM_API_BASE": "http://vllm:8000/v1",          # alias reseau du premier serveur (« chat »)
+        "COMPOSE_FILE": "docker-compose.yml:docker-compose.gpu.yml",
+        "GPU_PLAN": "config/gpu/plan.json",
+        "IMAGES_INSTANCES": str(len(images)),
+    }
 
 
 def plan_env(plan, svcs):
-    comfy = [f"http://{s['service']}:8188" for s in svcs if s["base"] == "comfyui"]
-    lignes = ["# Genere par scripts/appliquer_plan_gpu.py : valeurs a reporter dans .env.",
-              f"GPU_PLAN_MOTEUR={plan['moteur']}",
-              "COMPOSE_FILE=docker-compose.yml:docker-compose.gpu.yml"]
-    if comfy:
-        lignes.append("COMFYUI_URLS=" + ",".join(comfy))
-    if plan.get("routage"):
-        lignes += [f"LLM_ALIAS_RAPIDE={ALIAS_RAPIDE}", f"LLM_ALIAS_PUISSANT={ALIAS_PUISSANT}"]
-    return "\n".join(lignes) + "\n"
+    return "# Genere par scripts/appliquer_plan_gpu.py : valeurs a reporter dans .env.\n" + \
+        "".join(f"{k}={v}\n" for k, v in valeurs_env(plan, svcs).items())
 
 
-def fichiers(cat, plan):
-    """{chemin relatif: contenu} de tout ce qui est genere."""
+def fichiers(cat, plan, litellm_base=None, data="data"):
+    """{chemin relatif: contenu} de tout ce qui est genere. litellm_base : texte de config/litellm/config.yaml (sans lui,
+    pas de config.gpu.yaml ni de surcharge LiteLLM). data : dossier de donnees (DATA_DIR), relatif au depot."""
     svcs = services(cat, plan)
-    sortie = {"docker-compose.gpu.yml": compose_surcharge(svcs), "litellm-modeles.yaml": litellm_modeles(svcs),
-              "plan.env": plan_env(plan, svcs)}
+    sortie = {"docker-compose.gpu.yml": compose_surcharge(svcs, litellm=litellm_base is not None),
+              "config/gpu/litellm-modeles.yaml": litellm_modeles(svcs), "config/gpu/plan.env": plan_env(plan, svcs)}
+    if litellm_base is not None:
+        sortie["config/litellm/config.gpu.yaml"] = config_litellm(litellm_base, svcs)
     for s in svcs:
         if s.get("basalt_config"):
-            sortie[f"data/{s['service']}/basalt_config.json"] = json.dumps(s["basalt_config"], ensure_ascii=False, indent=1) + "\n"
+            sortie[f"{data}/{s['service']}/basalt_config.json"] = json.dumps(s["basalt_config"], ensure_ascii=False, indent=1) + "\n"
     return sortie, svcs
 
 
@@ -245,11 +291,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("plan")
     p.add_argument("--sortie", help="dossier ou ecrire les fichiers (rien n'est ecrit sans)")
+    p.add_argument("--data", default="data", help="dossier de donnees relatif au depot (DATA_DIR), defaut data")
     a = p.parse_args()
     with open(a.plan, encoding="utf-8") as f:
         plan = json.load(f)
+    with open(os.path.join(os.path.dirname(ICI), "config", "litellm", "config.yaml"), encoding="utf-8") as f:
+        base = f.read()
     try:
-        contenu, svcs = fichiers(cm.charger(), plan)
+        contenu, svcs = fichiers(cm.charger(), plan, base, a.data)
     except ConfigInvalide as e:
         print(f"Configuration impossible : {e}", file=sys.stderr)
         return 2

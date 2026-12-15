@@ -50,3 +50,9 @@ Mon dossier/
 # Etat local des outils d'agent (Kilo / Claude) : propre a chaque installation, jamais livre
 .kilo/
 .claude/
+
+# Multi-GPU : fichiers generes par ./stack gpu (scripts/multi_gpu.py), propres a chaque machine
+docker-compose.gpu.yml
+docker-compose.gpu.yml.retire
+config/gpu/
+config/litellm/config.gpu.yaml

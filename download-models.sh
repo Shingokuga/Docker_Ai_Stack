@@ -698,7 +698,13 @@ main() {
     fi
 
     # Télécharger les modèles GGUF
-    if [ "$(read_env LLM_BACKEND llamacpp)" = "vllm" ]; then
+    if [ -n "$(read_env GPU_PLAN "")" ]; then
+        # Plan multi-GPU (./stack gpu) : les poids du plan (packs Basalt ou depots SGLang), verifies.
+        info "Plan multi-GPU : telechargement des poids du plan ($(read_env GPU_PLAN ""))"
+        if ! python3 scripts/multi_gpu.py telecharger; then
+            die "Poids du plan multi-GPU incomplets : relancez ./stack gpu telecharger (reprise automatique)."
+        fi
+    elif [ "$(read_env LLM_BACKEND llamacpp)" = "vllm" ]; then
         # Backend vLLM : les poids sont des safetensors (vLLM ne lit pas le GGUF).
         # Le palier du modele suit le GPU_TIER ; le reste de la stack est identique.
         info "Backend vLLM : telechargement du modele safetensors (palier $gpu_tier)"
