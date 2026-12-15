@@ -12,6 +12,7 @@ Ordre des questions (chaque reponse a sa valeur par defaut, a confirmer) :
   6. mode                     Basalt : pool | peer | split | seule ; SGLang : copies | tp
   7. nombre de cartes         pour le modele (le reste peut aller a l'image)
   8. requetes simultanees     par copie, et contexte en tokens
+  9. second modele            s'il reste des cartes : memes questions (4 a 8) ; le plan dit lequel est rapide / puissant
 
 Usage :
   plan_gpu.py --interactif --sortie plan.json                     questions dans le terminal
@@ -85,10 +86,10 @@ def variantes_placables(cat, m, moteur, inv):
     return sortie
 
 
-def recommander_modele(cat, inv, politique, moteur, profil):
+def recommander_modele(cat, inv, politique, moteur, profil, exclure=()):
     """Debit : le premier modele rapide qui tient sur UNE carte (pool / copies sur toutes les cartes).
     Puissance : le plus gros modele (en poids) qui a un placement, sans experts en RAM si possible."""
-    candidats = {m["id"]: m for m in modeles_autorises(cat, politique, moteur)}
+    candidats = {m["id"]: m for m in modeles_autorises(cat, politique, moteur) if m["id"] not in exclure}
     if profil == "debit":
         for mid in MODELES_DEBIT:
             m = candidats.get(mid)
@@ -185,29 +186,30 @@ def valider_image(inv, choix):
     return image, reservees, memoire
 
 
-def construire_plan(cat, inv_total, choix):
-    """Valide les choix et renvoie le plan. Leve PlanInvalide avec un message clair sinon."""
-    image, reservees, memoire = valider_image(inv_total, choix) if inv_total["nombre"] else ("non", 0, "auto")
-    inv = sous_inventaire(inv_total, inv_total["nombre"] - reservees) if reservees else inv_total
-    politique, moteur = choix["politique"], choix["moteur"]
+def placer_modele(cat, cartes_dispo, politique, moteur, c, quoi="modele"):
+    """Valide un modele sur des cartes disponibles (les premieres sont prises) et renvoie son bloc de plan.
+    c : {modele, precision, mode, cartes, tp, requetes, contexte}."""
+    inv = gi.inventaire(cartes_dispo)
+    if not inv["nombre"]:
+        raise PlanInvalide(f"{quoi} : aucune carte disponible")
     if moteur not in cm.moteurs_possibles(cat, inv, politique):
         raise PlanInvalide(f"moteur {moteur} impossible ici (cartes : {', '.join(inv['familles']) or 'aucune'}, politique {politique})")
     modeles = {m["id"]: m for m in modeles_autorises(cat, politique, moteur)}
-    m = modeles.get(choix["modele"])
+    m = modeles.get(c["modele"])
     if not m:
-        raise PlanInvalide(f"modele {choix['modele']} absent ou interdit par la politique {politique} avec {moteur}")
-    modes = modes_possibles(cat, m, moteur, inv, choix["precision"])
+        raise PlanInvalide(f"{quoi} {c['modele']} absent ou interdit par la politique {politique} avec {moteur}")
+    modes = modes_possibles(cat, m, moteur, inv, c["precision"])
     if not modes:
-        raise PlanInvalide(f"{m['nom']} en {choix['precision']} ne tient pas sur ces cartes avec {moteur}")
-    mode = choix["mode"]
+        raise PlanInvalide(f"{m['nom']} en {c['precision']} ne tient pas sur ces cartes avec {moteur}")
+    mode = c["mode"]
     if mode not in modes:
-        raise PlanInvalide(f"mode {mode} impossible pour {m['nom']} {choix['precision']} (possibles : {', '.join(modes)})")
+        raise PlanInvalide(f"mode {mode} impossible pour {m['nom']} {c['precision']} (possibles : {', '.join(modes)})")
     mini, maxi, pas = modes[mode]
-    cartes = choix["cartes"]
+    cartes = c["cartes"]
     if not mini <= cartes <= maxi:
-        raise PlanInvalide(f"{mode} : entre {mini} et {maxi} cartes (demande : {cartes})")
+        raise PlanInvalide(f"{quoi}, {mode} : entre {mini} et {maxi} cartes (demande : {cartes})")
     if mode == "tp":
-        tp = choix.get("tp") or pas
+        tp = c.get("tp") or pas
         if tp < pas or tp & (tp - 1) or cartes % tp:
             raise PlanInvalide(f"tp {tp} invalide : puissance de 2, au moins {pas}, et diviseur du nombre de cartes ({cartes})")
         copies, cartes_par_copie = cartes // tp, tp
@@ -215,37 +217,74 @@ def construire_plan(cat, inv_total, choix):
         copies, cartes_par_copie = cartes, 1
     else:
         copies, cartes_par_copie = 1, cartes
-    requetes = choix["requetes"]
+    requetes = c["requetes"]
     if requetes < 1 or (moteur == "basalt" and requetes > MAX_RUNNING_BASALT):
         raise PlanInvalide(f"requetes simultanees par copie : entre 1 et {MAX_RUNNING_BASALT if moteur == 'basalt' else 'illimite'}")
-    contexte = choix["contexte"]
+    contexte = c["contexte"]
     if not 2048 <= contexte <= m["contexte_max"]:
         raise PlanInvalide(f"contexte entre 2048 et {m['contexte_max']} tokens pour {m['nom']}")
-
-    indices = [c["index"] for c in inv_total["cartes"]]
-    cartes_modele = indices[:cartes]
-    cartes_image = indices[len(indices) - reservees:] if reservees else ([cartes_modele[0]] if image == "partagee" else [])
-    libres = [i for i in indices if i not in cartes_modele and i not in cartes_image]
-    placement = next(p for p in cm.placements(cat, m, moteur, inv) if p["precision"] == choix["precision"])
-    variante = placement["variante"]
-    notes = [n for n in placement["notes"] if "libre" not in n]
-    if image == "partagee":
-        notes.append("images : ComfyUI partage la carte %d avec le modele (moins de place pour le contexte)" % cartes_image[0])
+    placement = next(p for p in cm.placements(cat, m, moteur, inv) if p["precision"] == c["precision"])
     return {
-        "version": 1,
-        "politique": politique,
-        "moteur": moteur,
-        "profil": choix.get("profil"),
-        "modele": {"id": m["id"], "nom": m["nom"], "licence": m["licence"], "precision": choix["precision"],
-                   "variante": variante, "depot": placement["depot"]},
+        "modele": {"id": m["id"], "nom": m["nom"], "licence": m["licence"], "precision": c["precision"],
+                   "variante": placement["variante"], "depot": placement["depot"], "poids_go": placement["vram_poids_go"]},
         "mode": mode,
         "mode_explication": MODES[mode],
-        "cartes_modele": cartes_modele,
+        "cartes_modele": [x["index"] for x in cartes_dispo[:cartes]],
         "cartes_par_copie": cartes_par_copie,
         "copies": copies,
         "requetes_par_copie": requetes,
         "requetes_totales": requetes * copies,
         "contexte": contexte,
+        "notes": [n for n in placement["notes"] if "libre" not in n],
+    }
+
+
+SECOND_CLES = ("modele", "precision", "mode", "cartes", "tp", "requetes", "contexte")
+
+
+def construire_plan(cat, inv_total, choix):
+    """Valide les choix et renvoie le plan. Leve PlanInvalide avec un message clair sinon.
+    choix["second"] (facultatif) : un second modele sur les cartes libres, meme moteur, cartes distinctes
+    (Basalt : max-loaded-models ; SGLang : un serveur de plus). Un routeur choisit ensuite rapide / puissant."""
+    image, reservees, memoire = valider_image(inv_total, choix) if inv_total["nombre"] else ("non", 0, "auto")
+    politique, moteur = choix["politique"], choix["moteur"]
+    toutes = inv_total["cartes"]
+    pour_chat = toutes[:len(toutes) - reservees] if reservees else toutes
+    principal = placer_modele(cat, pour_chat, politique, moteur, choix)
+
+    indices = [c["index"] for c in toutes]
+    cartes_modele = principal["cartes_modele"]
+    cartes_image = indices[len(indices) - reservees:] if reservees else ([cartes_modele[0]] if image == "partagee" else [])
+    notes = principal.pop("notes")
+    if image == "partagee":
+        notes.append("images : ComfyUI partage la carte %d avec le modele (moins de place pour le contexte)" % cartes_image[0])
+
+    second, routage = None, None
+    s = choix.get("second")
+    if s:
+        if s["modele"] == principal["modele"]["id"]:
+            raise PlanInvalide("second modele identique au premier : donnez plutot plus de cartes au premier")
+        restantes = [c for c in pour_chat if c["index"] not in cartes_modele]
+        if image == "partagee":
+            restantes = [c for c in restantes if c["index"] not in cartes_image]
+        if not restantes:
+            raise PlanInvalide("second modele : plus aucune carte libre")
+        second = placer_modele(cat, restantes, politique, moteur, s, quoi="second modele")
+        notes += [f"second modele : {n}" for n in second.pop("notes")]
+        rapide, puissant = sorted((principal["modele"], second["modele"]), key=lambda x: x["poids_go"])
+        routage = {"rapide": rapide["id"], "puissant": puissant["id"]}
+        if moteur == "basalt":
+            notes.append("Basalt : deux modeles charges (max-loaded-models 2), chacun sur ses cartes")
+    occupees = set(cartes_modele) | set(cartes_image) | set(second["cartes_modele"] if second else [])
+    libres = [i for i in indices if i not in occupees]
+    plan = {
+        "version": 1,
+        "politique": politique,
+        "moteur": moteur,
+        "profil": choix.get("profil"),
+        **principal,
+        "second_modele": second,
+        "routage": routage,
         "image": {"mode": image, "cartes": cartes_image,
                   "instances": len(cartes_image) if image == "dediee" else (1 if image == "partagee" else 0),
                   "memoire": memoire if image != "non" else None},
@@ -253,6 +292,7 @@ def construire_plan(cat, inv_total, choix):
         "inventaire": {"nombre": inv_total["nombre"], "modele": inv_total["modele"], "familles": inv_total["familles"]},
         "notes": notes,
     }
+    return plan
 
 
 def resume(plan):
@@ -263,6 +303,16 @@ def resume(plan):
         f"            {plan['copies']} copie(s) x {plan['cartes_par_copie']} carte(s)  -> cartes {plan['cartes_modele']}",
         f"Capacite : {plan['requetes_par_copie']} requetes par copie = {plan['requetes_totales']} simultanees, contexte {plan['contexte']} tokens",
     ]
+    s = plan.get("second_modele")
+    if s:
+        lignes += [
+            f"Second modele : {s['modele']['nom']} ({s['modele']['licence']}), {s['modele']['precision']} : {s['modele']['variante']}",
+            f"            {s['mode']} ({s['mode_explication']})",
+            f"            {s['copies']} copie(s) x {s['cartes_par_copie']} carte(s)  -> cartes {s['cartes_modele']}, "
+            f"{s['requetes_totales']} requetes simultanees, contexte {s['contexte']} tokens",
+            f"Routage : rapide = {plan['routage']['rapide']}, puissant = {plan['routage']['puissant']} "
+            "(le routeur choisira selon la question)",
+        ]
     im = plan["image"]
     if im["mode"] == "dediee":
         lignes.append(f"Images (ComfyUI) : {im['instances']} instance(s), une par carte -> cartes {im['cartes']}, memoire {im['memoire']}")
@@ -349,9 +399,33 @@ def interactif(cat, inv, pre):
     if image_cartes:
         print(f"  -> il reste {inv['nombre']} carte(s) pour le modele de chat")
 
-    modeles = modeles_autorises(cat, politique, moteur)
-    recommande = recommander_modele(cat, inv, politique, moteur, profil)
-    print(f"\nModeles possibles avec {moteur} :")
+    pre_principal = {k: getattr(pre, k) for k in SECOND_CLES}
+    c = questions_modele(cat, inv, politique, moteur, profil, pre_principal)
+    choix = {"politique": politique, "moteur": moteur, "profil": profil, **c,
+             "image": image, "image_cartes": image_cartes, "image_memoire": image_memoire, "second": None}
+
+    # Second modele sur les cartes libres : un routeur choisira ensuite entre rapidite et puissance.
+    libres = inv["cartes"][c["cartes"]:]
+    if libres and pre.second_modele != "non":
+        autre = "puissance" if profil == "debit" else "debit"
+        textes = {"oui": f"un second modele sur les {len(libres)} carte(s) libre(s) ; un routeur enverra chaque question "
+                         "au modele rapide ou au modele puissant",
+                  "non": "les cartes restent libres"}
+        if choisir(f"Second modele sur les {len(libres)} carte(s) libre(s)", textes, "oui",
+                   "oui" if pre.second_modele else None) == "oui":
+            pre_second = {k: getattr(pre, "second_" + k) for k in SECOND_CLES}
+            if pre_second["modele"] == "auto":
+                pre_second["modele"] = None
+            choix["second"] = questions_modele(cat, gi.inventaire(libres), politique, moteur, autre, pre_second,
+                                               exclure=(c["modele"],), titre="Second modele")
+    return choix
+
+
+def questions_modele(cat, inv, politique, moteur, profil, pre, exclure=(), titre="Modele"):
+    """Modele, precision, mode, cartes, tp, requetes, contexte sur les cartes de inv. pre : reponses deja donnees."""
+    modeles = [m for m in modeles_autorises(cat, politique, moteur) if m["id"] not in exclure]
+    recommande = recommander_modele(cat, inv, politique, moteur, profil, exclure)
+    print(f"\n{titre} : modeles possibles avec {moteur} sur {inv['nombre']} carte(s) :")
     menu = []
     for m in modeles:
         vs = variantes_placables(cat, m, moteur, inv)
@@ -364,17 +438,21 @@ def interactif(cat, inv, pre):
               f"{meilleur['cartes_par_copie']} carte(s){marque}")
     if not menu:
         raise PlanInvalide("aucun modele ne tient sur ces cartes")
-    if pre.modele:
-        mid = pre.modele
+    if pre["modele"]:
+        mid = pre["modele"]
     else:
         n = demander("Numero du modele", [str(i) for i in range(1, len(menu) + 1)], menu.index(recommande) + 1 if recommande in menu else 1)
         mid = menu[int(n) - 1]
-    m = next(x for x in modeles if x["id"] == mid)
+    m = next((x for x in modeles if x["id"] == mid), None)
+    if m is None:
+        raise PlanInvalide(f"modele {mid} absent, interdit par la politique {politique} ou deja choisi")
 
     vs = variantes_placables(cat, m, moteur, inv)
+    if not vs:
+        raise PlanInvalide(f"{m['nom']} ne tient pas sur ces cartes avec {moteur}")
     precisions = [v["precision"] for v in vs]
-    if pre.precision:
-        precision = pre.precision
+    if pre["precision"]:
+        precision = pre["precision"]
     elif len(precisions) == 1:
         precision = precisions[0]
     else:
@@ -385,26 +463,29 @@ def interactif(cat, inv, pre):
         precision = demander("Precision", precisions, precision_par_defaut(vs, profil))
 
     modes = modes_possibles(cat, m, moteur, inv, precision)
+    if not modes:
+        raise PlanInvalide(f"{m['nom']} en {precision} ne tient pas sur ces cartes avec {moteur}")
     defaut_mode = "pool" if "pool" in modes else "copies" if "copies" in modes else next(iter(modes))
     textes = {}
     for k, (mini, maxi, pas) in modes.items():
         bornes = f"{mini} a {maxi} cartes" + (f" par groupes de {pas}" if k == "tp" else "")
         textes[k] = f"{MODES[k]} ; {bornes}"
-    if len(modes) == 1 and not pre.mode:
+    if len(modes) == 1 and not pre["mode"]:
         k = next(iter(modes))
         print(f"\nMode de placement : {k} ({textes[k]})")
-    mode = choisir("Mode de placement", textes, defaut_mode, pre.mode)
+    mode = choisir("Mode de placement", textes, defaut_mode, pre["mode"])
+    if mode not in modes:
+        raise PlanInvalide(f"mode {mode} impossible pour {m['nom']} {precision} (possibles : {', '.join(modes)})")
     mini, maxi, pas = modes[mode]
     defaut_cartes = maxi if mode in ("pool", "copies", "tp") else mini
-    cartes = pre.cartes or demander(f"Nombre de cartes pour le modele ({mini} a {maxi})", defaut=defaut_cartes, entier=True)
+    cartes = pre["cartes"] or demander(f"Nombre de cartes pour ce modele ({mini} a {maxi})", defaut=defaut_cartes, entier=True)
     tp = None
     if mode == "tp":
-        tp = pre.tp or demander("Cartes par copie (tp)", defaut=pas, entier=True)
-    requetes = pre.requetes or demander("Requetes simultanees par copie", defaut=REQUETES_DEFAUT[moteur], entier=True)
-    contexte = pre.contexte or demander("Contexte (tokens)", defaut=min(CONTEXTE_DEFAUT, m["contexte_max"]), entier=True)
-    return {"politique": politique, "moteur": moteur, "profil": profil, "modele": mid, "precision": precision,
-            "mode": mode, "cartes": cartes, "tp": tp, "requetes": requetes, "contexte": contexte,
-            "image": image, "image_cartes": image_cartes, "image_memoire": image_memoire}
+        tp = pre["tp"] or demander("Cartes par copie (tp)", defaut=pas, entier=True)
+    requetes = pre["requetes"] or demander("Requetes simultanees par copie", defaut=REQUETES_DEFAUT[moteur], entier=True)
+    contexte = pre["contexte"] or demander("Contexte (tokens)", defaut=min(CONTEXTE_DEFAUT, m["contexte_max"]), entier=True)
+    return {"modele": mid, "precision": precision, "mode": mode, "cartes": cartes, "tp": tp,
+            "requetes": requetes, "contexte": contexte}
 
 
 def sans_question(cat, inv_total, a):
@@ -439,11 +520,38 @@ def sans_question(cat, inv_total, a):
     mode = a.mode or ("pool" if "pool" in modes else "copies" if "copies" in modes else next(iter(modes)))
     mini, maxi, pas = modes.get(mode, (0, 0, 1))
     cartes = a.cartes or (maxi if mode in ("pool", "copies", "tp") else mini)
-    return {"politique": politique, "moteur": moteur, "profil": profil, "modele": mid, "precision": precision,
-            "mode": mode, "cartes": cartes, "tp": a.tp or (pas if mode == "tp" else None),
-            "requetes": a.requetes or REQUETES_DEFAUT[moteur],
-            "contexte": a.contexte or min(CONTEXTE_DEFAUT, m["contexte_max"]),
-            "image": image, "image_cartes": image_cartes, "image_memoire": a.image_memoire}
+    choix = {"politique": politique, "moteur": moteur, "profil": profil, "modele": mid, "precision": precision,
+             "mode": mode, "cartes": cartes, "tp": a.tp or (pas if mode == "tp" else None),
+             "requetes": a.requetes or REQUETES_DEFAUT[moteur],
+             "contexte": a.contexte or min(CONTEXTE_DEFAUT, m["contexte_max"]),
+             "image": image, "image_cartes": image_cartes, "image_memoire": a.image_memoire, "second": None}
+    if a.second_modele and a.second_modele != "non":
+        libres = inv["cartes"][cartes:]
+        if not libres:
+            raise PlanInvalide("second modele : plus aucune carte libre (donnez moins de cartes au premier avec --cartes)")
+        inv_l = gi.inventaire(libres)
+        autre = "puissance" if profil == "debit" else "debit"
+        sid = a.second_modele
+        if sid == "auto":
+            sid = recommander_modele(cat, inv_l, politique, moteur, autre, exclure=(mid,))
+            if not sid:
+                raise PlanInvalide(f"second modele : aucun autre modele ne tient sur les {len(libres)} carte(s) libre(s)")
+        sm = next((x for x in cat["modeles"] if x["id"] == sid), None)
+        if sm is None:
+            raise PlanInvalide(f"second modele inconnu : {sid}")
+        svs = variantes_placables(cat, sm, moteur, inv_l)
+        if not svs:
+            raise PlanInvalide(f"second modele : {sm['nom']} ne tient pas sur les {len(libres)} carte(s) libre(s)")
+        sprec = a.second_precision or precision_par_defaut(svs, autre)
+        smodes = modes_possibles(cat, sm, moteur, inv_l, sprec)
+        smode = a.second_mode or ("pool" if "pool" in smodes else "copies" if "copies" in smodes else next(iter(smodes), "?"))
+        smini, smaxi, spas = smodes.get(smode, (0, 0, 1))
+        choix["second"] = {"modele": sid, "precision": sprec, "mode": smode,
+                           "cartes": a.second_cartes or (smaxi if smode in ("pool", "copies", "tp") else smini),
+                           "tp": a.second_tp or (spas if smode == "tp" else None),
+                           "requetes": a.second_requetes or REQUETES_DEFAUT[moteur],
+                           "contexte": a.second_contexte or min(CONTEXTE_DEFAUT, sm["contexte_max"])}
+    return choix
 
 
 def main():
@@ -464,6 +572,13 @@ def main():
     p.add_argument("--image", choices=("non", "partagee", "dediee", "oui"))
     p.add_argument("--image-cartes", type=int)
     p.add_argument("--image-memoire", choices=tuple(IMAGE_MEMOIRES))
+    p.add_argument("--second-modele", help="second modele sur les cartes libres : ID, auto (recommande) ou non")
+    p.add_argument("--second-precision")
+    p.add_argument("--second-mode", choices=("pool", "peer", "split", "seule", "copies", "tp"))
+    p.add_argument("--second-cartes", type=int)
+    p.add_argument("--second-tp", type=int)
+    p.add_argument("--second-requetes", type=int)
+    p.add_argument("--second-contexte", type=int)
     a = p.parse_args()
 
     cat = cm.charger()
@@ -481,7 +596,8 @@ def main():
                 if not a.interactif:
                     raise
                 print(f"\n  -> {e}\n  On reprend.\n")
-                for k in ("politique", "moteur", "profil", "modele", "precision", "mode", "cartes", "tp", "requetes", "contexte", "image", "image_cartes", "image_memoire"):
+                for k in ("politique", "moteur", "profil", "image", "image_cartes", "image_memoire", *SECOND_CLES,
+                          *("second_" + x for x in SECOND_CLES)):
                     setattr(a, k, None)  # les valeurs passees en option ont mene ici : on repose toutes les questions
                 continue
             print("\n=== Plan GPU ===\n" + resume(plan))

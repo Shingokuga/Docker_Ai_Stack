@@ -33,6 +33,7 @@ def ok(titre, cond, detail=""):
 def args(**kw):
     base = dict(politique=None, moteur=None, profil=None, modele=None, precision=None, mode=None, cartes=None,
                 tp=None, requetes=None, contexte=None, image=None, image_cartes=None, image_memoire=None)
+    base.update({"second_" + k: None for k in pg.SECOND_CLES})
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -102,6 +103,27 @@ ok("highvram sur carte partagee refuse", "carte dediee" in (refuse(ICI_1, image=
 ok("images dediees sur 8 cartes sur 8 refuse", "entre 1 et 7" in (refuse(PRO, image="dediee", image_cartes=8) or ""))
 ok("images dediees sur une machine a 1 carte refuse", "une seule carte" in (refuse(ICI_1, image="dediee") or ""))
 
+# Second modele sur les cartes libres (routeur rapide / puissant)
+p = plan(PRO, profil="puissance", image="dediee", second_modele="auto")
+ok("puissance + image + second auto : DeepSeek peer [0-3], Qwen4 pool sur [4,5,6], image [7], plus rien de libre",
+   p["modele"]["id"] == "deepseek-v4.1-flash" and p["cartes_modele"] == [0, 1, 2, 3]
+   and p["second_modele"]["modele"]["id"] == "qwen4-35b-a3b" and p["second_modele"]["mode"] == "pool"
+   and p["second_modele"]["cartes_modele"] == [4, 5, 6] and p["image"]["cartes"] == [7] and p["cartes_libres"] == [], p)
+ok("routage : rapide = Qwen4, puissant = DeepSeek",
+   p["routage"] == {"rapide": "qwen4-35b-a3b", "puissant": "deepseek-v4.1-flash"}, p.get("routage"))
+ok("Basalt a deux modeles : note max-loaded-models", any("max-loaded-models" in n for n in p["notes"]), p["notes"])
+p = plan(PRO, profil="debit", cartes=4, second_modele="auto")
+ok("debit sur 4 cartes + second auto : un modele plus lourd sur les 4 autres, classe puissant",
+   p["copies"] == 4 and p["second_modele"] and p["second_modele"]["modele"]["id"] != "qwen4-35b-a3b"
+   and p["routage"]["rapide"] == "qwen4-35b-a3b" and min(p["second_modele"]["cartes_modele"]) == 4, p)
+p = plan(PRO, profil="puissance", second_modele="gemma-4-26b-a4b", second_cartes=2)
+ok("second modele impose sur 2 des 4 cartes libres : 2 cartes restent libres",
+   p["second_modele"]["cartes_modele"] == [4, 5] and p["cartes_libres"] == [6, 7], p)
+ok("sans --second-modele : pas de second modele ni de routage", plan(PRO)["second_modele"] is None and plan(PRO)["routage"] is None)
+ok("second modele identique refuse", "identique" in (refuse(PRO, profil="debit", cartes=4, second_modele="qwen4-35b-a3b") or ""))
+ok("second modele sans carte libre refuse", "plus aucune carte libre" in (refuse(PRO, profil="debit", second_modele="auto") or ""))
+ok("second modele sur trop de cartes refuse", "second modele" in (refuse(PRO, profil="puissance", second_modele="qwen4-35b-a3b", second_cartes=9) or ""))
+
 # Bout en bout : questions avec reponses envoyees, plan ecrit
 with tempfile.TemporaryDirectory() as d:
     csv = os.path.join(d, "pro.csv")
@@ -115,6 +137,16 @@ with tempfile.TemporaryDirectory() as d:
                        input=reponses, capture_output=True, text=True, timeout=60)
     ok("questions : un choix impossible fait reprendre, puis le plan est ecrit",
        r.returncode == 0 and "On reprend" in r.stdout and os.path.exists(sortie), r.stdout[-600:] + r.stderr[-300:])
+    # Puissance avec image dediee, toutes les valeurs par defaut : DeepSeek sur 4 cartes, puis second modele propose.
+    os.remove(sortie)
+    reponses = "permissive\nbasalt\npuissance\ndediee\n1\nhighvram\n" + "\n" * 6 + "oui\n" + "\n" * 6 + "o\n"
+    r = subprocess.run([sys.executable, os.path.join(ICI, "plan_gpu.py"), "--interactif", "--csv", csv, "--sortie", sortie],
+                       input=reponses, capture_output=True, text=True, timeout=60)
+    import json
+    pj = json.load(open(sortie)) if os.path.exists(sortie) else {}
+    ok("questions : second modele propose sur les cartes libres, rapide/puissant dans le plan",
+       r.returncode == 0 and "Second modele sur les 3 carte(s) libre(s)" in r.stdout
+       and (pj.get("routage") or {}).get("rapide") == "qwen4-35b-a3b", r.stdout[-900:] + r.stderr[-300:])
 
 print(f"\n{sum(res)}/{len(res)} reussis")
 sys.exit(0 if all(res) else 1)
