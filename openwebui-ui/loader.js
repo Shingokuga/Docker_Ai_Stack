@@ -92,7 +92,7 @@
 		'#ustack-aide-menu a:hover{background:rgba(128,128,128,.18)}' +
 		'#ustack-aide-menu .ustack-aide-titre{padding:6px 10px 2px;font-size:11px;opacity:.6;text-transform:uppercase;letter-spacing:.04em}' +
 		'@media (max-width:768px){#ustack-aide{display:none}}' +
-		'#ustack-agents{position:fixed;right:56px;bottom:14px;z-index:40;font:13px/1.35 system-ui,sans-serif}' +
+		'#ustack-agents{position:fixed;right:14px;bottom:56px;z-index:40;font:13px/1.35 system-ui,sans-serif}' +
 		'#ustack-agents-btn{height:34px;padding:0 12px;border-radius:9999px;border:1px solid rgba(128,128,128,.35);background:rgba(255,255,255,.92);color:#333;cursor:pointer;font-size:12.5px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}' +
 		'.dark #ustack-agents-btn{background:rgba(40,40,40,.95);color:#eee}' +
 		'#ustack-agents-menu{position:absolute;right:0;bottom:42px;min-width:220px;max-height:60vh;overflow:auto;padding:6px;border-radius:12px;border:1px solid rgba(128,128,128,.3);background:#fff;color:#222;box-shadow:0 4px 18px rgba(0,0,0,.2)}' +
@@ -604,7 +604,7 @@
 		document.body.appendChild(boite);
 	}
 
-	// ------------------------------------------------------------ bouton flottant « Mes agents » (a gauche du « ? »)
+	// ------------------------------------------------------------ bouton flottant « Mes agents » (au-dessus du « ? » : a gauche il masquait « Enregistrer »)
 	// Liste deroulante des agents (guide.json) ; chaque entree mene a la fiche de l'agent (mes-agents.html?agent=id),
 	// qui explique ce qu'il fait, ce qu'il ne sait pas faire et qui valide. Repli : page liste complete.
 	function menuAgents() {
@@ -685,6 +685,31 @@
 		return (t && nom && t.indexOf(SUFFIXE) !== -1) ? t.split(nom + SUFFIXE).join(nom) : t;
 	}
 
+	var vus = {}; // adresse d'image de modele -> true (logo d'origine) / false (image propre) / 'en cours'
+	function estLogoOrigine(url) {
+		if (!(url in vus)) {
+			vus[url] = 'en cours';
+			fetch(url, { credentials: 'include' }).then(function (r) {
+				vus[url] = /\/static\/favicon\.png(\?|$)/.test(r.url);
+				planifier();
+			}).catch(function () { vus[url] = false; });
+		}
+		return vus[url] === true;
+	}
+	function marquerModele(el) {
+		if (el.tagName === 'IMG') {
+			var src = el.getAttribute('src') || '';
+			if (src.indexOf('/models/model/profile/image') !== -1 && estLogoOrigine(src)) {
+				el.removeAttribute('crossorigin');
+				el.src = ICONE;
+				el.classList.add('ustack-marque');
+			}
+			return;
+		}
+		var m = /url\(['"]?([^'")]*\/models\/model\/profile\/image[^'")]*)['"]?\)/.exec(el.getAttribute('style') || '');
+		if (m && estLogoOrigine(m[1])) el.style.backgroundImage = "url('" + ICONE + "')";
+	}
+
 	function appliquer() {
 		if (!nom) return;
 		var el = document.getElementById('sidebar-webui-name');
@@ -702,6 +727,11 @@
 			imgs[i].src = ICONE;
 			imgs[i].classList.add('ustack-marque');
 		}
+		// Modele sans image a lui : Open WebUI renvoie son propre logo (redirection vers /static/favicon.png) depuis
+		// /models/model/profile/image, que le remplacement ci-dessus ne voit pas. On suit la redirection ; si elle
+		// aboutit au logo d'origine, on met l'icone de la marque (celle des agents).
+		var mod = document.querySelectorAll('img[src*="/models/model/profile/image"], [style*="/models/model/profile/image"]');
+		for (var m = 0; m < mod.length; m++) marquerModele(mod[m]);
 		var liens = document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]');
 		for (var j = 0; j < liens.length; j++) {
 			if (liens[j].getAttribute('href') !== ICONE) {
@@ -723,7 +753,7 @@
 		nom = n.slice(0, n.length - SUFFIXE.length);
 		appliquer();
 		new MutationObserver(planifier).observe(document.documentElement,
-			{ childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src'] });
+			{ childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['src', 'style'] });
 	}).catch(function () { /* rien */ });
 })();
 

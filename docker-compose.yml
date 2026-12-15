@@ -916,6 +916,9 @@ services:
       RAG_EXTERNAL_RERANKER_TIMEOUT: ${RAG_EXTERNAL_RERANKER_TIMEOUT:-30}
       RAG_TOP_K_RERANKER: ${RAG_TOP_K_RERANKER:-3}
       CONTENT_EXTRACTION_ENGINE: docling
+      # Sans cette liste, Open WebUI refuse toute image dans une base de connaissances (« File type image/png is not
+      # supported ») meme si Docling sait en lire le texte (OCR). Une image sans texte est quand meme rejetee (contenu vide).
+      CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES: ${CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES:-image/png,image/jpeg,image/webp,image/tiff,image/bmp}
       DOCLING_SERVER_URL: http://docling-serve:5001
       # Voix (whisper / kokoro ajoutés au lot A4: pas de depends_on dessus)
       AUDIO_STT_ENGINE: openai

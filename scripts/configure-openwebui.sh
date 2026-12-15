@@ -247,6 +247,22 @@ configure_models() {
         warn "Renommage du modele principal non abouti"
     fi
 
+    # 1b. Images dans les bases de connaissances. Open WebUI refuse toute image (« File type image/png is not
+    #     supported ») tant que la liste des types d images lus par le moteur d extraction est vide ; et ce reglage,
+    #     une fois enregistre en base (null a la 1re ouverture), prime sur la variable d environnement : il faut
+    #     donc le poser par l API. On ne change rien si l administrateur a deja choisi une liste.
+    types_img="${CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES:-image/png,image/jpeg,image/webp,image/tiff,image/bmp}"
+    rcfg=$(exec_cmd GET "$token" "" "http://localhost:8080/api/v1/retrieval/config")
+    if echo "$rcfg" | jq -e 'type == "object" and ((.CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES // []) | length == 0)' >/dev/null 2>&1; then
+        body=$(jq -n --arg t "$types_img" '{CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES: ($t | split(",") | map(gsub("^ +| +$"; "")) | map(select(length > 0)))}')
+        resp=$(exec_cmd POST "$token" "$body" "http://localhost:8080/api/v1/retrieval/config/update")
+        if echo "$resp" | jq -e 'type == "object" and ((.CONTENT_EXTRACTION_SUPPORTED_MEDIA_MIME_TYPES // []) | length > 0)' >/dev/null 2>&1; then
+            ok "Images acceptees dans les bases de connaissances (texte lu par OCR)"
+        else
+            warn "Images dans les bases de connaissances : reglage non applique (Admin > Parametres > Documents)"
+        fi
+    fi
+
     # 2. Masquage des modeles d embeddings (ce ne sont pas des modeles de chat)
     #    Les modeles de chat SECONDAIRES (spark, inkling) sont seulement caches du selecteur (meta.hidden) :
     #    desactives, ils casseraient les agents qui reposent sur eux (« L'orchestrateur (Spark, test) »).
