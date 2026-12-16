@@ -14,7 +14,10 @@ sauvegarde (moins de 26 h si la tache est installee).
 Alertes : POST JSON sur le webhook n8n « ustack-alertes » (workflow « Alertes de la stack » -> Telegram,
 cree par scripts/n8n-alertes.py). Si n8n ne repond pas, l'alerte reste dans data/surveillance/alertes.log.
 Etat courant (pour l'interface ou d'autres outils) : data/surveillance/etat.json.
+Historique (une ligne JSON par passage, ~30 jours) : data/surveillance/historique.jsonl ; lu par l'outil
+« Supervision de la stack » (tendance, veille) monte en lecture seule dans Open WebUI.
 """
+import fcntl
 import importlib.util
 import json
 import os
@@ -36,6 +39,9 @@ sys.argv = _argv
 DOSSIER = os.path.join(ROOT, "data", "surveillance")
 ETAT = os.path.join(DOSSIER, "etat.json")
 JOURNAL = os.path.join(DOSSIER, "alertes.log")
+HISTORIQUE = os.path.join(DOSSIER, "historique.jsonl")
+VERROU = os.path.join(DOSSIER, ".historique.lock")
+HISTORIQUE_JOURS = 30  # duree gardee ; purge des que la plus vieille ligne depasse 31 jours (une reecriture par jour, pas a chaque passage)
 TEMP_MAX = 85
 DISQUE_MIN_POURCENT = 10
 FAUX_OOM = "would exceed allowed memory"
@@ -99,26 +105,34 @@ def controles(env, precedent):
         "tts":          ("http://%s:8000/health", "alerte"),
     }
     def _sonde(nom, modele, niveau):
+        """-> (nom, probleme ou None, vivant, ms) ; None si le service n'existe pas dans ce projet."""
         ip = cwt.container_ip(nom)
         if not ip:
             return None  # service absent de CE projet : deja couvert par la regle conteneurs
+        t0 = time.monotonic()
+        ms = lambda: int((time.monotonic() - t0) * 1000)  # noqa: E731
         try:
             code = urllib.request.urlopen(modele % ip, timeout=3).getcode()
             if code >= 500:
-                return (nom, niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, code))
+                return (nom, (niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, code)), False, ms())
         except urllib.error.HTTPError as e:
             if e.code < 500:  # 4xx = service VIVANT qui refuse l'endpoint (auth/deplace) : alerte, pas panne
-                return (nom, "alerte", "Service %s vivant mais endpoint de sante refuse (HTTP %s)" % (nom, e.code))
-            return (nom, niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, e.code))
+                return (nom, ("alerte", "Service %s vivant mais endpoint de sante refuse (HTTP %s)" % (nom, e.code)), True, ms())
+            return (nom, (niveau, "Service %s : /health repond HTTP %s (degrade)" % (nom, e.code)), False, ms())
         except Exception as e:
-            return (nom, niveau, "Service %s injoignable sur son endpoint de sante (%s)" % (nom, type(e).__name__))
-        return None
+            return (nom, (niveau, "Service %s injoignable sur son endpoint de sante (%s)" % (nom, type(e).__name__)), False, None)
+        return (nom, None, True, ms())
     # Sondage concurrent + timeout court : le pire cas reste ~3-4 s (sinon 16 x timeout en serie = ~1 min,
     # risque de chevauchement des passages cron de 5 min et d'ecriture concurrente de etat.json).
+    # mesures = ce que l'historique garde : {service: [vivant 1/0, latence ms ou None]}, disques, modele de chat.
+    mesures = {"services": {svc: [1, None] for svc in en_marche}, "disque": {}, "modele_ms": None}
     with ThreadPoolExecutor(max_workers=8) as ex:
         for res in ex.map(lambda n: _sonde(n, *SERVICES_SANTE[n]), list(SERVICES_SANTE)):
             if res:
-                pb["sante:" + res[0]] = (res[1], res[2])
+                nom, probleme, vivant, ms = res
+                mesures["services"][nom] = [1 if vivant else 0, ms]
+                if probleme:
+                    pb["sante:" + nom] = probleme
     # 2. GPU
     g = sh("nvidia-smi", "--query-gpu=temperature.gpu,memory.used,memory.total,power.draw", "--format=csv,noheader,nounits")
     gpu = {}
@@ -149,6 +163,7 @@ def controles(env, precedent):
         if os.path.isdir(chemin):
             u = shutil.disk_usage(chemin)
             libre = 100 * u.free / u.total
+            mesures["disque"][nom] = round(100 - libre, 1)
             if libre < DISQUE_MIN_POURCENT:
                 pb["disque:" + nom] = ("alerte", "Disque %s presque plein : %.0f %% libre (%d Go)" % (nom, libre, u.free // 2**30))
     # 4. Modele de chat : un vrai appel d'un jeton (detecte SGLang bloque, pas seulement arrete)
@@ -162,6 +177,7 @@ def controles(env, precedent):
         t0 = time.time()
         try:
             urllib.request.urlopen(req, timeout=90).read()
+            mesures["modele_ms"] = int((time.time() - t0) * 1000)
             if time.time() - t0 > 60:
                 pb["modele"] = ("alerte", "Le modele de chat repond tres lentement (%.0f s pour un jeton)" % (time.time() - t0))
         except Exception as e:
@@ -198,7 +214,52 @@ def controles(env, precedent):
                 pb["garde-crons"] = ("alerte", "Le garde des taches cron n'a pas tourne depuis %d min" % ((time.time() - fin) // 60))
         except (OSError, ValueError, KeyError):
             pass  # pas encore execute depuis l'enveloppe
-    return pb, infos, en_marche, gpu
+    # Conteneurs en panne = services « hors » dans l'historique (apres les exclusions volontaires : bascule de
+    # moteur, audit de nuit), pour que l'uptime ne compte pas une bascule volontaire comme une panne.
+    for cle in pb:
+        if cle.startswith("conteneur:"):
+            mesures["services"][cle.split(":", 1)[1]] = [0, None]
+    return pb, infos, en_marche, gpu, mesures
+
+
+def historiser(pb, gpu, mesures, maintenant=None):
+    """Ajoute une ligne a historique.jsonl ; purge au-dela de HISTORIQUE_JOURS. Ne fait jamais echouer la surveillance.
+
+    Verrou exclusif (flock) : deux passages cron qui se chevauchent ecrivent l'un apres l'autre ; la purge
+    reecrit dans un fichier temporaire puis le remplace (os.replace, atomique) : un lecteur ne voit jamais
+    un fichier a moitie ecrit."""
+    t = int(maintenant or time.time())
+    ligne = {"t": t, "date": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t)),
+             "services": mesures.get("services", {}), "modele_ms": mesures.get("modele_ms"),
+             "disque": mesures.get("disque", {}), "gpu": gpu or {}, "problemes": sorted(pb)}
+    try:
+        os.makedirs(DOSSIER, exist_ok=True)
+        with open(VERROU, "a") as verrou:
+            fcntl.flock(verrou, fcntl.LOCK_EX)
+            with open(HISTORIQUE, "a", encoding="utf-8") as f:
+                f.write(json.dumps(ligne, ensure_ascii=False, separators=(",", ":")) + "\n")
+            with open(HISTORIQUE, encoding="utf-8") as f:
+                premiere = f.readline()
+            try:
+                vieille = json.loads(premiere).get("t", t)
+            except ValueError:
+                vieille = 0  # premiere ligne illisible : purger pour assainir
+            if t - vieille > (HISTORIQUE_JOURS + 1) * 86400:
+                limite = t - HISTORIQUE_JOURS * 86400
+                garde = []
+                with open(HISTORIQUE, encoding="utf-8") as f:
+                    for l in f:
+                        try:
+                            if json.loads(l).get("t", 0) >= limite:
+                                garde.append(l)
+                        except ValueError:
+                            continue  # ligne tronquee (disque plein, coupure) : ecartee
+                tmp = HISTORIQUE + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    f.writelines(garde)
+                os.replace(tmp, HISTORIQUE)
+    except OSError as e:
+        print("historique non ecrit : %s" % e, file=sys.stderr)
 
 
 def envoyer(env, alertes):
@@ -209,7 +270,8 @@ def envoyer(env, alertes):
     instance = env.get("INSTANCE_NOM") or "principale"
     texte = "\n".join({"critique": "🔴 ", "alerte": "🟠 ", "retabli": "✅ ", "info": "ℹ️ "}.get(n, "") + m for n, m in alertes)
     corps = {"instance": instance, "texte": "Stack « %s »\n%s" % (instance, texte),
-             "alertes": [{"niveau": n, "message": m} for n, m in alertes], "date": time.strftime("%Y-%m-%d %H:%M:%S")}
+             "alertes": [{"niveau": n, "message": m} for n, m in alertes], "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+             "t": int(time.time())}  # t (epoch) : lu par l'outil de supervision, dont le fuseau peut differer de l'hote
     ok = False
     ip = cwt.container_ip("n8n")
     if ip:
@@ -251,7 +313,7 @@ def main():
         precedent = json.load(open(ETAT)) if os.path.exists(ETAT) else {}
     except ValueError:
         precedent = {}  # etat.json illisible (ecriture interrompue) : repartir de zero plutot que ne plus rien surveiller
-    pb, infos, en_marche, gpu = controles(env, precedent)
+    pb, infos, en_marche, gpu, mesures = controles(env, precedent)
     if "--etat" in sys.argv:
         print(json.dumps({"problemes": pb, "gpu": gpu, "services": len(en_marche)}, indent=1, ensure_ascii=False))
         return 0
@@ -260,8 +322,12 @@ def main():
     alertes += [("retabli", "Retabli : " + v[1]) for k, v in anciens.items() if k not in pb]
     envoyer(env, alertes)
     os.makedirs(DOSSIER, exist_ok=True)
-    json.dump({"date": time.strftime("%Y-%m-%d %H:%M:%S"), "problemes": pb, "en_marche": en_marche, "gpu": gpu},
-              open(ETAT, "w"), indent=1, ensure_ascii=False)
+    # fichier temporaire + os.replace : un lecteur (outil Open WebUI, veille) ne lit jamais un etat a moitie ecrit
+    with open(ETAT + ".tmp", "w") as f:
+        json.dump({"date": time.strftime("%Y-%m-%d %H:%M:%S"), "t": int(time.time()), "problemes": pb, "en_marche": en_marche, "gpu": gpu},
+                  f, indent=1, ensure_ascii=False)
+    os.replace(ETAT + ".tmp", ETAT)
+    historiser(pb, gpu, mesures)
     if not alertes:
         print("%s : RAS (%d services, %d probleme(s) en cours)" % (time.strftime("%H:%M"), len(en_marche), len(pb)))
     return 0

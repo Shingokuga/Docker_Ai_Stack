@@ -924,6 +924,12 @@ create_data_dirs() {
     $run_as mkdir -p "$EXPLOITATION_DIR/exploitation"
     if [ "$(id -u)" -ne 0 ]; then $run_as chown -R "$(id -u):$(id -g)" "$EXPLOITATION_DIR/exploitation" 2>/dev/null || true; fi
 
+    # Surveillance (scripts/surveillance.py, cron de l'utilisateur) : dossier monte en lecture seule dans Open WebUI
+    # (outil « Supervision de la stack », veille SRE). Chemin fixe dans le depot, cree AVANT le demarrage : sinon
+    # Docker le creerait en root et la surveillance ne pourrait plus y ecrire.
+    $run_as mkdir -p "$REPO_ROOT/data/surveillance"
+    if [ "$(id -u)" -ne 0 ]; then $run_as chown -R "$(id -u):$(id -g)" "$REPO_ROOT/data/surveillance" 2>/dev/null || true; fi
+
     # ComfyUI : ne créer ses dossiers que si le profil est activé.
     # Les chemins de montage correspondent à ceux lus par ComfyUI (/root/ComfyUI/...).
     local COMPOSE_PROFILES="$(get_env COMPOSE_PROFILES)"

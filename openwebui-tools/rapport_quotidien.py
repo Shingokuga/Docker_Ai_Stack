@@ -1,7 +1,7 @@
 """
 title: Rapport quotidien
 author: Stack Universelle AI
-version: 1.2.0
+version: 1.3.0
 description: Modele « Rapport quotidien » (fonction pipe, sans LLM) : etat des services + rapport chiffre des dernieres 24 h par modele (Langfuse) et par instance (LiteLLM). Administrateurs seulement ; utilise par l'automatisation du dossier « Administration ».
 requirements: httpx, pydantic
 """
@@ -12,6 +12,9 @@ import json
 
 import httpx
 from pydantic import BaseModel, Field
+
+
+MARQUEUR_VEILLE = "[veille-sre]"
 
 
 def _n(x) -> str:
@@ -40,6 +43,9 @@ class Pipe:
             if m.get("role") == "user":
                 texte = m.get("content") if isinstance(m.get("content"), str) else ""
                 break
+        # Message de l'automatisation « Veille SRE » (scripts/veille-sre.py) : deja compose, sans LLM ; affiche tel quel.
+        if (texte or "").startswith(MARQUEUR_VEILLE):
+            return texte[len(MARQUEUR_VEILLE):].strip()
         import re
         heures = 24
         j = re.search(r"(\d+)\s*(?:jours?|j)\b", texte or "")

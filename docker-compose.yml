@@ -966,6 +966,9 @@ services:
       # (STATIC_DIR), pas a la source : un fichier regenere est servi aussitot, sans redemarrage. Open WebUI ne
       # vide au demarrage que les fichiers du haut de ce dossier, jamais un sous-dossier.
       - ./openwebui-ui/marque:/app/backend/open_webui/static/marque:ro
+      # Etat et historique de la surveillance (scripts/surveillance.py, sur l'hote) : lus par l'outil « Supervision
+      # de la stack » (tendance, veille SRE). Lecture seule ; chemin fixe (surveillance.py ecrit dans ./data/surveillance).
+      - ./data/surveillance:/srv/surveillance:ro
     healthcheck:
       # curl présent dans l'image (HEALTHCHECK upstream identique)
       test: ["CMD", "curl", "--silent", "--fail", "http://localhost:8080/health"]

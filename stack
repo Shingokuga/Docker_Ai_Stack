@@ -1314,6 +1314,9 @@ cmd_upgrade() {
     ensure_chat_profile
     ensure_voix_profile
     ensure_terminal_profile
+    # dossier de la surveillance monte (lecture seule) dans Open WebUI : le creer AVANT la recreation des
+    # services, sinon Docker le cree en root et surveillance.py ne peut plus y ecrire
+    mkdir -p data/surveillance
     local changed
     changed=$(git diff --name-only "$old_head" HEAD)
 
@@ -1675,6 +1678,7 @@ cmd_openwebui() {
     python3 scripts/create-webui-agents.py || { echo "    ⚠️  agents en echec"; rc=1; }
     python3 scripts/create-webui-prompts.py || { echo "    ⚠️  prompts en echec"; rc=1; }
     python3 scripts/rangement-documentaire.py || echo "    ⚠️  rangement-documentaire en echec (automatisation non creee)"
+    python3 scripts/veille-sre.py || echo "    ⚠️  veille-sre en echec (automatisation non creee)"
     if [ "$tester" -eq 1 ]; then
         echo "4/4 — Test de la configuration des agents"
         python3 scripts/test-webui-agents.py || rc=1
@@ -1889,6 +1893,10 @@ case "${1:-}" in
     rangement)
         # rangement quotidien du Fileshed par L'orchestrateur (automatisation native) ; --maintenant
         exec python3 scripts/rangement-documentaire.py "${@:2}"
+        ;;
+    veille-sre)
+        # veille SRE dans Open WebUI (automatisation native de type code, sans LLM) : ne parle que sur changement ; --maintenant
+        exec python3 scripts/veille-sre.py "${@:2}"
         ;;
     controle-secrets)
         # secrets de .env faibles ou restes a la valeur d'exemple, droits de .env (aucune valeur affichee)
