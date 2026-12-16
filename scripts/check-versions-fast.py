@@ -45,8 +45,10 @@ def decomposer(ref):
     ref = ref.strip()
     tag = "latest"
     if "@" in ref:
-        ref, tag = ref.split("@", 1)
-    elif ":" in ref.split("/")[-1]:
+        # repo:tag@sha256:... (versions.env) : l'empreinte fige le contenu, le TAG donne la version a comparer
+        ref, empreinte = ref.split("@", 1)
+        tag = empreinte
+    if ":" in ref.split("/")[-1]:
         base, tag = ref.rsplit(":", 1)
         ref = base
     if "/" not in ref:
@@ -151,8 +153,9 @@ def famille(tag):
 
 
 def controler(nom, ref, timeout):
-    # Image epinglee par empreinte (repo@sha256:...) : pas de tag a comparer, on ne la signale pas.
-    if "@sha256:" in ref:
+    # Empreinte SANS tag (repo@sha256:...) : aucune version lisible a comparer, on ne la signale pas.
+    # Avec tag (repo:tag@sha256:...), on compare le tag ; l'empreinte est retiree de la proposition.
+    if "@sha256:" in ref and ":" not in ref.split("@", 1)[0].split("/")[-1]:
         return {"nom": nom, "actuel": ref, "statut": "epingle par empreinte", "candidats": [], "majeurs": []}
     registre, repo, tag = decomposer(ref)
     tags = tags_pour(registre, repo, timeout)
@@ -186,8 +189,10 @@ def controler(nom, ref, timeout):
     candidats.sort(key=lambda t: famille(t)[1])
     propose = None
     if candidats:
-        prefixe = ref.rsplit(":", 1)[0] if ":" in ref.split("/")[-1] else ref
-        propose = prefixe + ":" + candidats[-1]
+        sans_empreinte = ref.split("@", 1)[0]
+        prefixe = sans_empreinte.rsplit(":", 1)[0] if ":" in sans_empreinte.split("/")[-1] else sans_empreinte
+        # nouvelle version = nouveau tag ; son empreinte est a fixer dans versions.env (puis scripts/verrou-images.py)
+        propose = prefixe + ":" + candidats[-1] + ("  (+ empreinte @sha256 a fixer)" if "@sha256:" in ref else "")
     return {
         "nom": nom, "actuel": ref, "statut": "mise a jour disponible" if candidats else "a jour",
         "candidats": candidats[-5:], "propose": propose, "majeurs": majeurs[-3:],

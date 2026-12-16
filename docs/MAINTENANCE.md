@@ -146,6 +146,65 @@ nano versions.env
 ./stack up -d
 ```
 
+### Versions figées par empreinte (`versions.env` + `compose-images.lock`)
+
+Chaque image de registre est écrite `repo:tag@sha256:<empreinte>` dans `versions.env`. Docker tire l'**empreinte** :
+le tag n'est là que pour la lecture. Un tag déplacé par l'éditeur, ou un registre compromis, ne change donc rien à ce
+qui tourne : deux installations de la même version ont des images identiques à l'octet près, et un retour arrière
+remet exactement le contenu d'avant.
+
+`compose-images.lock` (commité) liste, pour chaque service de tous les profils, l'image réellement utilisée :
+`registre` (figée par empreinte) ou `build-local` (construite depuis un Dockerfile du dépôt, sans empreinte de
+registre). Il ne contient aucun secret : seul le champ `image` de la configuration est extrait.
+
+**Changer la version d'une image** (sur la machine de test, jamais en prod directement) :
+
+```bash
+./stack maj                                   # liste les nouvelles versions (« + empreinte @sha256 a fixer »)
+docker pull ghcr.io/ORG/IMAGE:NOUVEAU_TAG     # tirer le nouveau tag
+docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' ghcr.io/ORG/IMAGE:NOUVEAU_TAG
+#   -> recopier l'empreinte du MEME depot (repo@sha256:...) : c'est l'empreinte d'index multi-architecture
+nano versions.env                             # IMG_X=repo:NOUVEAU_TAG@sha256:<empreinte>  (tag ET empreinte)
+python3 scripts/verrou-images.py              # regenere compose-images.lock
+python3 scripts/verrou-images.py --verifier   # code 0 = verrou a jour, aucune image de registre sans empreinte
+./stack update --dry-run && ./stack update    # test, avec retour arriere automatique en cas d'echec
+```
+
+Committer ensemble `versions.env` et `compose-images.lock`. Ne jamais changer le tag sans l'empreinte : l'ancienne
+empreinte gagnerait et l'image ne changerait pas. Une image écrite en dur dans `docker-compose.yml` (ex. profil
+`vllm-qwen4`) suit la même règle. `verrou-images.py` se lance sur une machine installée (il lui faut un `.env`).
+
+Le `.env` d'une machine ne doit **pas** redéfinir de `IMG_*` : chargé après `versions.env`, il l'emporterait (sans
+empreinte) et `./stack doctor` signalerait des écarts.
+
+Changer `versions.env` (ne serait-ce qu'en ajoutant des empreintes) fait **recréer** les conteneurs concernés au
+prochain `./stack upgrade` : coupure de quelques secondes à quelques minutes par service, même si l'image est la même.
+
+### Revenir en arrière après une mise à jour
+
+**Automatique, pendant `./stack upgrade`** : si le test de santé (étape 5) échoue, l'upgrade remet tout seul le code
+(`git reset` sur le commit d'avant), `.env`, `versions.env`, et — si des images changeaient — les **données**
+(instantané des bases Postgres et du dossier Open WebUI pris juste avant la recréation), puis relance les conteneurs.
+Le dossier de sauvegarde temporaire est affiché et conservé.
+
+**À la main, si un problème apparaît APRÈS un upgrade réussi** (test de santé passé, mais une fonction cassée) :
+
+```bash
+cat .derniere-maj.json                         # {"de": "<ancien commit>", "vers": "<nouveau>"}
+bash scripts/instantane-maj.sh liste           # instantanés de données d'avant mise à jour (3 derniers gardés)
+git reset --hard <ancien commit>               # code + versions.env + compose-images.lock d'avant
+./stack up -d                                  # recrée les conteneurs sur les images d'avant (empreintes)
+# seulement si une base a été migrée par la nouvelle version (Open WebUI, LiteLLM, n8n, Langfuse...) :
+bash scripts/instantane-maj.sh restaurer ~/sauvegardes-ustack/avant-maj/<AAAA-MM-JJ_HHMMSS>
+./stack openwebui --sans-test                  # remet outils, fonctions et agents de l'ancienne version
+```
+
+Limites : restaurer un instantané **efface** ce qui a été écrit depuis (conversations, fichiers déposés) ; l'instantané
+n'existe que si `versions.env` changeait dans cet upgrade (sinon aucune base n'a été migrée, `git reset` + `./stack up -d`
+suffisent). Les vecteurs (Qdrant) et ClickHouse ne sont pas dans l'instantané : la sauvegarde quotidienne les couvre.
+Une image d'avant supprimée par le nettoyage (`docker image prune`) est simplement re-téléchargée : son empreinte garantit
+que c'est la même.
+
 ### Mise à jour des configurations
 
 Après modification de `.env`, recréez le conteneur :
