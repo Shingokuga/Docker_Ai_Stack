@@ -262,8 +262,21 @@ def envoyer(api, modele, texte, fichiers, dossier_id, filtres=None):
     return rep["chat_id"], aid
 
 
+def attend_reponse_utilisateur(msg):
+    """True si l'agent a pose une question a l'utilisateur (ask_user) et attend sa reponse :
+    ce tour de parole est termine, rien d'autre n'arrivera (le harnais d'eval ne peut pas repondre)."""
+    items = [x for x in (msg.get("output") or []) if isinstance(x, dict)]
+    appels = {x.get("call_id") for x in items
+              if x.get("type") == "function_call" and x.get("name") == "ask_user"}
+    if not appels:
+        return False
+    reponses = {x.get("call_id") for x in items if x.get("type") == "function_call_output"}
+    return any(c for c in appels if c not in reponses)
+
+
 def attendre(api, chat_id, aid, limite):
-    """Attend la fin de la reponse, puis qu'elle soit stable (les outils finissent d'ecrire)."""
+    """Attend la fin de la reponse, puis qu'elle soit stable (les outils finissent d'ecrire).
+    Une question a l'utilisateur (ask_user sans reponse) compte aussi comme tour termine."""
     t0, msg = time.time(), {}
     while time.time() - t0 < limite:
         time.sleep(3)
@@ -281,6 +294,8 @@ def attendre(api, chat_id, aid, limite):
                 cle = (msg.get("content") or "", len(msg.get("output") or []))
                 stable = stable + 1 if cle == precedent else 0
                 precedent = cle
+            return msg, time.time() - t0, True
+        if attend_reponse_utilisateur(msg):
             return msg, time.time() - t0, True
     return msg, time.time() - t0, False
 
@@ -315,6 +330,8 @@ def attendre_sous_agent(api, chat_id, limite):
             precedent = cle
             if stable >= 2:
                 return msg, True
+        elif attend_reponse_utilisateur(msg):
+            return msg, True
         else:
             stable, precedent = 0, None
     return msg, False

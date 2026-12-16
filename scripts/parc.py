@@ -306,7 +306,7 @@ def collecter(dossier):
     db = "openwebui"  # base reellement utilisee par open-webui (une maj peut en creer une nouvelle, ex. v0.14)
     cid = sh("docker", "compose", "ps", "-q", "open-webui").stdout.split()
     if cid:
-        m = re.search(r"DATABASE_URL=\S*?/([A-Za-z0-9_-]+)(?:\?|$)",
+        m = re.search(r"DATABASE_URL=\S*?/([A-Za-z0-9_-]+)(?:\?|\s|$)",
                       sh("docker", "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", cid[0]).stdout)
         if m:
             db = m.group(1)

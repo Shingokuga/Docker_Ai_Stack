@@ -24,7 +24,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from webui_common import connect, read_env  # noqa: E402
+from webui_common import connect, info, read_env, warn  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("lecons", os.path.join(ROOT, "scripts", "lecons.py"))
 lecons = importlib.util.module_from_spec(spec)
@@ -51,6 +51,39 @@ def nb_fiches():
             return len(re.findall(r"^## ", f.read(), re.M))
     except OSError:
         return 0
+
+
+def nettoyer_projets_test():
+    """Supprime dans studio-video les projets que la serie « erreurs » y cree (test-err-*, mon-projet-ete-*),
+    pour ne pas les accumuler d'un passage a l'autre (et ne plus voir « le projet existe deja » au relancement).
+    Meilleur effort : n'interrompt ni ne fait echouer l'evaluation."""
+    script = """
+import os, re, shutil
+racine = "/projets"
+motifs = [re.compile(r"^test-err-[a-z0-9]+$"), re.compile(r"^mon-projet-ete-[0-9]+$")]
+supprimes = []
+if os.path.isdir(racine):
+    for utilisateur in os.listdir(racine):
+        dossier = os.path.join(racine, utilisateur)
+        if not os.path.isdir(dossier):
+            continue
+        for projet in os.listdir(dossier):
+            chemin = os.path.join(dossier, projet)
+            if os.path.isdir(chemin) and any(m.match(projet) for m in motifs):
+                shutil.rmtree(chemin, ignore_errors=True)
+                supprimes.append(utilisateur + "/" + projet)
+print("NETTOYE " + ",".join(supprimes))
+"""
+    try:
+        r = subprocess.run(["docker", "compose", "exec", "-T", "studio-video", "python3", "-c", script],
+                           cwd=ROOT, capture_output=True, text=True, timeout=120)
+        ligne = next((l for l in (r.stdout or "").splitlines() if l.startswith("NETTOYE ")), "")
+        noms = [x for x in ligne[len("NETTOYE "):].split(",") if x]
+        if noms:
+            info("studio-video : %d projet(s) de test supprime(s) (%s%s)" % (
+                len(noms), ", ".join(noms[:5]), ", ..." if len(noms) > 5 else ""))
+    except Exception as e:  # noqa: BLE001
+        warn("nettoyage studio-video non effectue : %s" % str(e)[:120])
 
 
 def compter(api, rapport):
@@ -193,6 +226,7 @@ def main():
     if a.cas:
         cmd += ["--cas", ",".join(x if x.startswith("err-") else "err-" + x for x in a.cas.split(","))]
     subprocess.run(cmd, cwd=ROOT)  # code de sortie ignore : aucun critere, seul le comptage compte
+    nettoyer_projets_test()  # efface les projets de test crees par le passage (meilleur effort, jamais bloquant)
     try:
         with open(rapport_json, encoding="utf-8") as f:
             rapport = json.load(f)
