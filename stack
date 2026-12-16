@@ -1674,6 +1674,7 @@ cmd_openwebui() {
     echo "3/4 — Agents"
     python3 scripts/create-webui-agents.py || { echo "    ⚠️  agents en echec"; rc=1; }
     python3 scripts/create-webui-prompts.py || { echo "    ⚠️  prompts en echec"; rc=1; }
+    python3 scripts/rangement-documentaire.py || echo "    ⚠️  rangement-documentaire en echec (automatisation non creee)"
     if [ "$tester" -eq 1 ]; then
         echo "4/4 — Test de la configuration des agents"
         python3 scripts/test-webui-agents.py || rc=1
@@ -1884,6 +1885,10 @@ case "${1:-}" in
     rapport-quotidien)
         # dossier « Administration » + rapport d'exploitation chaque matin (pipe rapport_quotidien) ; --maintenant
         exec python3 scripts/rapport-quotidien.py "${@:2}"
+        ;;
+    rangement)
+        # rangement quotidien du Fileshed par L'orchestrateur (automatisation native) ; --maintenant
+        exec python3 scripts/rangement-documentaire.py "${@:2}"
         ;;
     controle-secrets)
         # secrets de .env faibles ou restes a la valeur d'exemple, droits de .env (aucune valeur affichee)
