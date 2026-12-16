@@ -16,7 +16,7 @@ DC=(docker compose --env-file versions.env --env-file .env)
 DATA_DIR=$(grep -E '^DATA_DIR=' .env | tail -1 | cut -d= -f2- || true)
 DATA_DIR=${DATA_DIR:-./data}
 DOSSIERS=(postgres redis clickhouse n8n n8n_shared s3)
-GPU_SERVICES=" sglang vllm vllm-b12x vllm-inkling llama-server comfyui "
+GPU_SERVICES=" basalt sglang vllm vllm-b12x vllm-inkling llama-server comfyui "
 
 # Image deja presente sur la machine, utilisee en root pour lire/ecrire les dossiers (uid 999, 101, 10001...).
 IMAGE=$(grep -E '^IMG_POSTGRES=' versions.env | cut -d= -f2)

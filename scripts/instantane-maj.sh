@@ -28,7 +28,7 @@ RACINE="$SAUV/avant-maj"
 PGU=$(val POSTGRES_USER .env); PGU=${PGU:-postgres}
 IMG=$(val IMG_POSTGRES versions.env)
 # services jamais arretes par la restauration : la base elle-meme, et les modeles (longs a recharger sur GPU)
-GARDER=" postgres sglang vllm vllm-b12x vllm-inkling llama-server llama-spark llama-vision comfyui bge-embed bge-rerank "
+GARDER=" postgres basalt sglang vllm vllm-b12x vllm-inkling llama-server llama-spark llama-vision comfyui bge-embed bge-rerank "
 
 pg() { "${DC[@]}" ps -q postgres 2>/dev/null | head -1; }
 root() { docker run --rm --user 0 --entrypoint sh -v "$DATA_ABS:/data" -v "$1:/sauv" "$IMG" -c "$2"; }

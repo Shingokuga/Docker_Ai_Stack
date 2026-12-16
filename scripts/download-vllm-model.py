@@ -342,14 +342,75 @@ def telecharger_modele(repo, data_dir):
     return 0
 
 
-def appliquer_profil(famille):
+# Basalt (https://github.com/jesdga95/basalt, MIT) : moteur principal du modele Qwen4 sur les cartes Blackwell
+# (RTX PRO 6000, RTX 50xx, DGX Spark : capacite de calcul >= 12.0). Demarrage ~25 s, ~2,4x moins de VRAM, 2,3 a 2,5x
+# plus rapide que SGLang (docs/BASALT.md). Le pack est un seul fichier, a empreinte verifiee.
+# Sur les autres cartes (Hopper, Ada, Ampere, B200 : capacite < 12.0) on garde SGLang. MOTEUR_CHAT=sglang|basalt force.
+BASALT_DEPOT = "jesdga/Qwen4-35B-A3B-Basalt"
+BASALT_PACK = "Qwen4-35B-A3B-NVFP4.basalt"
+BASALT_PACK_SHA256 = "09bc931b1a7b8e2544fcc2b9d8c567f72e778fd4b4cbad0d7c21f7a74e3d07c0"
+BASALT_PACK_TAILLE = 34384266513
+
+
+def capacite_calcul():
+    # Capacite de calcul CUDA de la premiere carte (12.0 = Blackwell station de travail), None si inconnue.
+    r = subprocess.run(["nvidia-smi", "--query-gpu=compute_cap", "--format=csv,noheader"],
+                       capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip():
+        try:
+            return float(r.stdout.strip().splitlines()[0])
+        except ValueError:
+            pass
+    return None
+
+
+def choisir_moteur(famille):
+    """'basalt' ou 'sglang' pour la famille qwen4 ; None pour les autres familles (vLLM)."""
+    if famille != "qwen4":
+        return None
+    voulu = lire_env("MOTEUR_CHAT", "auto").strip().lower()
+    if voulu in ("sglang", "basalt"):
+        return voulu
+    cc = capacite_calcul()
+    return "basalt" if (cc is not None and cc >= 12.0 and arch_machine() == "amd64") else "sglang"
+
+
+def preparer_basalt(data_dir, telecharger_pack=True):
+    # Pack du modele (verifie par SHA-256) et configuration initiale. Une config deja la n'est jamais ecrasee :
+    # ./stack basalt qwen4|flash la gere ensuite.
+    config = os.path.join(data_dir, "basalt", "basalt_config.json")
+    if not os.path.isfile(config):
+        os.makedirs(os.path.dirname(config), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, "config", "basalt", "qwen4.json"), config)
+        ok("Configuration Basalt ecrite : " + config)
+    if not telecharger_pack:
+        return 0
+    dest = os.path.join(data_dir, "models", "basalt", BASALT_PACK)
+    if deja_la(dest, BASALT_PACK_SHA256, BASALT_PACK_TAILLE):
+        ok("Pack Basalt deja la : " + BASALT_PACK)
+        return 0
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    libre = shutil.disk_usage(os.path.dirname(dest)).free
+    if BASALT_PACK_TAILLE > libre * 0.95:
+        err("Espace disque insuffisant : %.1f Go a telecharger, %.1f Go libres." % (BASALT_PACK_TAILLE / 1e9, libre / 1e9))
+        return 1
+    info("Pack Basalt : %.1f Go (%s)" % (BASALT_PACK_TAILLE / 1e9, BASALT_DEPOT))
+    url = "https://huggingface.co/%s/resolve/main/%s" % (BASALT_DEPOT, BASALT_PACK)
+    if not telecharger(url, dest, BASALT_PACK_SHA256, BASALT_PACK_TAILLE):
+        return 1
+    ok("Pack Basalt pret : " + dest)
+    return 0
+
+
+def appliquer_profil(famille, moteur=None):
     # Un seul serveur de chat NVIDIA a la fois :
     #   qwen38 -> conteneur communautaire (service vllm-b12x)
-    #   qwen4  -> SGLang (service sglang, repond aussi sous le nom reseau « vllm »)
+    #   qwen4  -> Basalt sur Blackwell (service basalt), sinon SGLang (service sglang) ; les deux repondent
+    #             sous le nom reseau « vllm »
     #   autres -> service vllm
     profils = [p.strip() for p in lire_env("COMPOSE_PROFILES", "").split(",") if p.strip()]
-    cible = {"qwen38": "vllm-b12x", "qwen4": "sglang"}.get(famille, "vllm")
-    serveurs = {"vllm", "vllm-b12x", "sglang"}
+    cible = {"qwen38": "vllm-b12x", "qwen4": moteur or "sglang"}.get(famille, "vllm")
+    serveurs = {"vllm", "vllm-b12x", "sglang", "basalt"}
     nouveau = [cible if p in serveurs else p for p in profils]
     if cible not in nouveau:
         nouveau.insert(0, cible)
@@ -437,7 +498,11 @@ def main():
         return 0
     # --select : on ecrit la configuration sans telecharger les poids.
     rc = 0
-    if not args.select:
+    moteur = choisir_moteur(spec["family"])
+    if moteur == "basalt":
+        info("Moteur de chat : Basalt (carte Blackwell) ; le pack remplace les poids SGLang")
+        rc = preparer_basalt(data_dir, telecharger_pack=not args.select)
+    elif not args.select:
         rc = telecharger_modele(repo, data_dir)
     if rc == 0:
         ecrire_env("VLLM_MODEL_DIR", spec["dir"])
@@ -457,7 +522,7 @@ def main():
             warn(avert)
         ecrire_env("VLLM_GPU_MEMORY_UTIL", "%.3f" % util)
         ecrire_env("VLLM_COMFYUI_VRAM_SHARE", "%.3f" % part_comfyui)
-        service = appliquer_profil(spec["family"])
+        service = appliquer_profil(spec["family"], moteur)
         ok("VLLM_MODEL_DIR=%s, famille %s, service %s, vLLM %.1f %% / ComfyUI %.1f %% de la carte (ecrits dans .env)"
            % (spec["dir"], spec["family"], service, util * 100, part_comfyui * 100))
     return rc

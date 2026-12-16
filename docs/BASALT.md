@@ -1,4 +1,7 @@
-# Basalt (alternative à SGLang pour le modèle `chat`) — essai du 11-12/12/2026
+# Basalt (moteur principal du modèle `chat` sur les cartes Blackwell, SGLang en repli) — essai du 11-12/12/2026
+
+**À l'installation** : sur une carte Blackwell (capacité de calcul ≥ 12.0 : RTX PRO 6000, RTX 50xx), `scripts/download-vllm-model.py` choisit Basalt pour Qwen4 : il télécharge le pack `Qwen4-35B-A3B-NVFP4.basalt` (34,4 Go, SHA-256 vérifié), écrit `data/basalt/basalt_config.json` (copie de `config/basalt/qwen4.json`, jamais écrasée ensuite) et met le profil `basalt` dans `COMPOSE_PROFILES` à la place de `sglang`. Sur les autres cartes (Hopper, Ada, Ampere, B200) c'est SGLang. `MOTEUR_CHAT=basalt|sglang` dans `.env` force le choix (absent = auto).
+
 
 Moteur MIT d'inférence locale pour GPU Blackwell, version **0.7.3**, pack `Qwen4-35B-A3B-NVFP4.basalt` (34,4 Go, sha256 `09bc931b…07c0` vérifié). Service `basalt` du `docker-compose.yml` (profil `basalt`, même alias réseau `vllm` et même port 8000 que SGLang : LiteLLM n'a rien à changer).
 
@@ -38,7 +41,7 @@ docker compose stop sglang && docker compose --profile basalt up -d basalt
 # Basalt -> SGLang (prêt en ~25 min)
 docker compose stop basalt && docker compose up -d sglang
 ```
-Ne jamais lancer `./stack up` pendant que Basalt tourne : il redémarrerait SGLang (conflit VRAM).
+Ne jamais avoir `sglang` ET `basalt` dans `COMPOSE_PROFILES` : les deux prennent l'alias `vllm` et se partagent la carte. Avec le profil `basalt` seul, `./stack up` et `./stack upgrade` ne relancent pas SGLang.
 
 Config attendue dans `data/basalt/basalt_config.json` (data/ est ignoré par git) :
 ```json

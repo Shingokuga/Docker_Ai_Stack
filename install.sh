@@ -298,7 +298,7 @@ non_gpu_services() {
     # Returns sorted list of services that neither require GPU nor depend (transitively) on GPU services
     # Tous les profils sont listes (comfyui, llamacpp, vllm) : un service sous profil
     # doit etre vu ici, sinon il serait compte a tort comme « sans GPU ».
-    ./stack --profile comfyui --profile llamacpp --profile vllm --profile sglang config --format json 2>/dev/null | python3 -c '
+    ./stack --profile comfyui --profile llamacpp --profile vllm --profile sglang --profile basalt config --format json 2>/dev/null | python3 -c '
 import json, sys
 
 raw = sys.stdin.read()
@@ -312,7 +312,7 @@ services = config.get("services", {})
 
 # Profils reserves aux services GPU (chat GPU, ComfyUI) : sans carte ils ne demarrent pas.
 # llama-server n a pas de reservation GPU explicite : sans cette regle il serait classe sans GPU.
-GPU_PROFILES = {"llamacpp", "vllm", "vllm-b12x", "sglang", "comfyui"}
+GPU_PROFILES = {"llamacpp", "vllm", "vllm-b12x", "sglang", "basalt", "comfyui"}
 
 def has_gpu(svc):
     if GPU_PROFILES & set(svc.get("profiles") or []):
@@ -350,7 +350,7 @@ while changed:
 
 # Backends de modeles (llama.cpp, vLLM, SGLang, ComfyUI) : sans carte graphique ils ne servent a rien et echouent
 # au demarrage (aucun modele), meme sans reservation du GPU dans le compose.
-MODELES = {"llama-server", "llama-spark", "llama-vision", "vllm", "vllm-b12x", "vllm-inkling", "sglang", "comfyui"}
+MODELES = {"llama-server", "llama-spark", "llama-vision", "vllm", "vllm-b12x", "vllm-inkling", "sglang", "basalt", "comfyui"}
 result = sorted(s for s in services if s not in marked and s not in MODELES)
 for s in result:
     print(s)

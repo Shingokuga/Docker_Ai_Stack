@@ -47,9 +47,10 @@ if [ -n "$ARCHIVE" ]; then
   echo "   fichiers : $(ls -A | wc -l)"
 fi
 
-# Serveur de chat : sglang (famille qwen4) ou vllm, selon le profil actif dans .env.
+# Serveur de chat : basalt, sglang (famille qwen4) ou vllm, selon le profil actif dans .env.
 SVC=vllm
 case ",$(grep '^COMPOSE_PROFILES=' .env | cut -d= -f2)," in *,sglang,*) SVC=sglang ;; esac
+case ",$(grep '^COMPOSE_PROFILES=' .env | cut -d= -f2)," in *,basalt,*) SVC=basalt ;; esac
 DC="docker compose --env-file versions.env --env-file .env --profile $SVC --profile comfyui"
 
 echo "=== contexte du modele : $CTX tokens ==="
