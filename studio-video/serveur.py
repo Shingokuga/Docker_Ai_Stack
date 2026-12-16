@@ -322,6 +322,8 @@ def voix(b: Voix):
     p = _chemin(d, b.fichier)
     if p.suffix.lower() != ".wav":
         raise HTTPException(400, "le fichier de voix doit finir par .wav")
+    if not (b.texte or "").strip():
+        raise HTTPException(400, "le texte de la voix off est vide : rien a synthetiser, fournis un texte")
     def synthese(url, modele, voix):
         corps = json.dumps({"model": modele, "voice": voix, "input": b.texte, "response_format": "wav"}).encode()
         req = urllib.request.Request(url + "/v1/audio/speech", data=corps, headers={"Content-Type": "application/json"})
