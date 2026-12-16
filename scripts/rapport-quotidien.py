@@ -12,16 +12,11 @@ Cree, pour le compte administrateur de .env :
   une nouvelle conversation dans le dossier, avec le rapport des dernieres 24 h (Langfuse + LiteLLM).
 """
 import datetime
-import importlib.util
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-spec = importlib.util.spec_from_file_location("cwt", os.path.join(ROOT, "scripts", "create-webui-tools.py"))
-cwt = importlib.util.module_from_spec(spec)
-_argv, sys.argv = sys.argv, sys.argv[:1]
-spec.loader.exec_module(cwt)
-sys.argv = _argv
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from webui_common import connect, read_env, stack_mode  # noqa: E402
 
 MODELE = "rapport_quotidien"  # id de la fonction pipe
 DOSSIER = "Administration"
@@ -29,21 +24,18 @@ AUTOMATISATION = "Rapport d'exploitation"
 
 
 def main():
-    env = cwt.read_env()
-    if (env.get("STACK", "") or "").strip().lower() == "test" and "--test" not in sys.argv:
+    env = read_env()
+    if stack_mode(env) == "test" and "--test" not in sys.argv:
         print("STACK=test : instance de test — rapport-quotidien ne cree pas l'automation ici "
               "(reserver a la prod/clients). Utiliser --test pour forcer.", file=sys.stderr)
         return 0
-    ip = cwt.container_ip("open-webui")
-    if not ip:
-        print("Open WebUI n'est pas demarre.", file=sys.stderr)
-        return 1
-    base = "http://%s:8080" % ip
-    api = cwt.WebUI(base, cwt.login(base, env["WEBUI_ADMIN_EMAIL"], env["WEBUI_ADMIN_PASSWORD"]))
+    # connect() est sensible a STACK et echec-ferme : en test il cible forcement l'instance de test
+    # (ustack-owui-test), jamais l'Open WebUI de prod.
+    api, _actifs = connect(env)
 
-    # 1. Modele = la fonction pipe rapport_quotidien (sans LLM). Fiche de modele pour la reserver aux admins
-    #    (aucun droit d'acces accorde) ; l'ancien modele « rapport-quotidien » (LLM + outil) est supprime :
-    #    les automatisations ne transmettent pas les outils d'un modele.
+    # 1. Modele = la fonction pipe rapport_quotidien (sans LLM : chiffres exacts, aucune charge GPU).
+    #    Fiche de modele pour la reserver aux admins (aucun droit d'acces accorde) ; l'ancien modele
+    #    « rapport-quotidien » (LLM + outil) est supprime.
     api.call("POST", "/api/v1/models/model/delete", {"id": "rapport-quotidien"})
     api.call("GET", "/api/models")  # rafraichit la liste des modeles (sinon « Model not found » au 1er passage)
     fiche = {"id": MODELE, "name": "Rapport quotidien", "base_model_id": None,
@@ -67,8 +59,9 @@ def main():
     debut = datetime.date.today().strftime("%Y%m%d")  # annee en dur = automation morte ; partir de la date du jour
     rrule = "DTSTART;TZID=Europe/Paris:%sT%02d%02d00\nRRULE:FREQ=DAILY" % (debut, int(h), int(mn))
     form = {"name": AUTOMATISATION, "folder_id": dossier["id"], "is_active": True,
-            "data": {"prompt": "Rapport des dernieres 24 h.", "model_id": MODELE, "rrule": rrule,
-                     "target": {"type": "chat", "new_chat": True}}}
+            "data": {"triggers": [{"type": "schedule", "rrule": rrule}],
+                     "action": {"type": "prompt", "prompt": "Rapport des dernieres 24 h.", "model_id": MODELE,
+                                "target": {"type": "chat", "new_chat": True}}}}
     st, autos = api.call("GET", "/api/v1/automations/list")
     autos = autos.get("items", autos) if isinstance(autos, dict) else autos
     auto = next((a for a in (autos or []) if a.get("name") == AUTOMATISATION), None)
