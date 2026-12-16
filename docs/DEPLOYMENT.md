@@ -291,7 +291,7 @@ L'agent **Video Director** fabrique ses vidéos jusqu'au MP4 dans le service `st
   https://huggingface.co/neuphonic/neutts-nano-french-q8-gguf (usage commercial gratuit seulement sous 5 M$ de CA
   annuel, `docs/LICENCES.md` Q8). Sans jeton, l'agent se replie sur Kokoro (`ff_siwis`). Voix fournie : `juliette` ;
   ajouter une voix = un extrait propre de 3 à 15 s `data/voix-fr/voix/<nom>.wav` + son texte exact `<nom>.txt`.
-- **Limites** : voix-fr sur x86_64 uniquement (le paquet neutts n'existe pas pour ARM) ; rendu HyperFrames seulement (Remotion : fichiers écrits par l'agent, rendu sur une autre machine) ;
+- **Limites** : voix-fr sur x86_64 uniquement (le paquet neutts n'existe pas pour ARM) ; rendu HyperFrames seulement (Remotion retiré)) ;
   `STUDIO_MEM_LIMIT` / `STUDIO_CPUS` et `VOIXFR_MEM_LIMIT` / `VOIXFR_CPUS` dans `.env` pour borner les ressources.
 - **Diagnostic** : `./stack logs studio-video`, `./stack logs voix-fr` ; santé : `curl` depuis open-webui sur
   `http://studio-video:8000/sante` et `http://voix-fr:8000/health` (indique si le modèle de voix est chargé).

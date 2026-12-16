@@ -49,7 +49,3 @@ Crédits à mettre dans le post : <lignes de assets/CREDITS.md>
 ## Si quelque chose échoue
 
 Ne contourne pas : cite la ligne d'erreur exacte, dis ce que tu en déduis, corrige **une** chose, relance l'étape. Deux échecs de suite sur la même étape : arrête-toi, explique à l'utilisateur où ça bloque et ce que tu as essayé. Une vidéo « presque finie » qui n'a pas passé la Definition of Done n'est pas livrée.
-
-## Remotion
-
-Le studio ne rend que HyperFrames. Pour un projet Remotion, écris les fichiers et indique la commande `npx remotion render <id> renders/<projet>-v1.mp4` à lancer sur une autre machine ; rappelle la skill `remotion-license` pour une entreprise.

@@ -35,32 +35,13 @@ GROUPS = {
     "hyperframes": [
         "hyperframes", "hyperframes-cli", "hyperframes-registry", "motion-doctrine",
         "cut-the-curve", "seam-craft", "oversized-cursor", "captions-overlay", "slideshow",
-        "figma", "style-sampling", "reverse-any-video", "remotion-to-hyperframes", "changelog-video",
-    ],
-    "remotion": [
-        "remotion-best-practices", "remotion-create", "remotion-markup", "remotion-interactivity",
-        "remotion-studio", "remotion-render", "remotion-captions", "remotion-multimedia",
-        "remotion-maps", "remotion-saas", "remotion-docs", "remotion-upgrade", "remotion-license",
+        "figma", "style-sampling", "reverse-any-video", "changelog-video",
     ],
     "son-montage": ["ffmpeg-video-editor"],
 }
 
 # Descriptions trop courtes dans la source : le modele choisit ses skills dessus.
-DESC_OVERRIDE = {
-    "remotion-best-practices": "Entry point and router for Remotion (React video): project structure, architecture, which Remotion skill to load for each task. Read first on any Remotion project.",
-    "remotion-create": "Scaffold a new Remotion project and its first composition (empty or non-empty folder, package manager, preview).",
-    "remotion-markup": "Write Remotion React markup: compositions, timing (useCurrentFrame, interpolate, spring, Sequence), images, fonts, audio, video, transitions, text measuring, Lottie, multi-scene videos, color correction.",
-    "remotion-interactivity": "Structure Remotion markup so layers, timing and styles stay editable in Remotion Studio (schema fields, interactive elements, inline text).",
-    "remotion-studio": "Start and use Remotion Studio to preview a video while building it (useful flags, when to open the preview).",
-    "remotion-render": "Render a Remotion video to MP4: rendering strategy, input props, codecs, transparent video, license key.",
-    "remotion-captions": "Generate, import, display and animate captions in Remotion (Caption JSON format, word-by-word highlighting).",
-    "remotion-multimedia": "Read audio/video metadata (duration, dimensions) and process media in the browser with Mediabunny, for Remotion projects.",
-    "remotion-maps": "Animated maps in Remotion: choose one technique (static map, Mapbox, MapLibre...) from the intended shot, then load only that technique.",
-    "remotion-saas": "Build an app around Remotion: choosing a template or framework, the <Player>, server-side rendering, Vue integration.",
-    "remotion-docs": "Search and read the current official Remotion documentation as Markdown.",
-    "remotion-upgrade": "Upgrade Remotion and its related packages safely (manifests, lockfile, breaking changes).",
-    "remotion-license": "Remotion licensing: who needs a company license, FAQs, terms, where to buy. Read before delivering Remotion work to a company.",
-}
+DESC_OVERRIDE = {}
 
 DROP_LINE = [
     re.compile(r"hyperframes events"),

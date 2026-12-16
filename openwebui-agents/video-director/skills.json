@@ -92,108 +92,10 @@
       "origin": "openclaw"
     },
     {
-      "id": "remotion-to-hyperframes",
-      "name": "remotion-to-hyperframes",
-      "description": "Bring existing video code or footage into HyperFrames and verify it frame by frame against the original - Remotion first, also Motion Canvas, Lottie, Three.js, p5.js, canvas or plain HTML/CSS animation, or renders from Manim, After Effects or Blender. Use to port, convert, migrate or reuse work made with another tool.",
-      "kb": "hyperframes",
-      "origin": "openclaw"
-    },
-    {
       "id": "changelog-video",
       "name": "changelog-video",
       "description": "Turn a weekly changelog .md into a finished branded changelog video (square 1080, ~45-60s, Annie VO, animated brand background, mock-UI visualizations, lowkey captions). Use when the user provides a changelog/digest markdown and wants the weekly video, or says \"changelog video\".",
       "kb": "hyperframes",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-best-practices",
-      "name": "remotion-best-practices",
-      "description": "Entry point and router for Remotion (React video): project structure, architecture, which Remotion skill to load for each task. Read first on any Remotion project.",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-create",
-      "name": "remotion-create",
-      "description": "Scaffold a new Remotion project and its first composition (empty or non-empty folder, package manager, preview).",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-markup",
-      "name": "remotion-markup",
-      "description": "Write Remotion React markup: compositions, timing (useCurrentFrame, interpolate, spring, Sequence), images, fonts, audio, video, transitions, text measuring, Lottie, multi-scene videos, color correction.",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-interactivity",
-      "name": "remotion-interactivity",
-      "description": "Structure Remotion markup so layers, timing and styles stay editable in Remotion Studio (schema fields, interactive elements, inline text).",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-studio",
-      "name": "remotion-studio",
-      "description": "Start and use Remotion Studio to preview a video while building it (useful flags, when to open the preview).",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-render",
-      "name": "remotion-render",
-      "description": "Render a Remotion video to MP4: rendering strategy, input props, codecs, transparent video, license key.",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-captions",
-      "name": "remotion-captions",
-      "description": "Generate, import, display and animate captions in Remotion (Caption JSON format, word-by-word highlighting).",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-multimedia",
-      "name": "remotion-multimedia",
-      "description": "Read audio/video metadata (duration, dimensions) and process media in the browser with Mediabunny, for Remotion projects.",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-maps",
-      "name": "remotion-maps",
-      "description": "Animated maps in Remotion: choose one technique (static map, Mapbox, MapLibre...) from the intended shot, then load only that technique.",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-saas",
-      "name": "remotion-saas",
-      "description": "Build an app around Remotion: choosing a template or framework, the <Player>, server-side rendering, Vue integration.",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-docs",
-      "name": "remotion-docs",
-      "description": "Search and read the current official Remotion documentation as Markdown.",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-upgrade",
-      "name": "remotion-upgrade",
-      "description": "Upgrade Remotion and its related packages safely (manifests, lockfile, breaking changes).",
-      "kb": "remotion",
-      "origin": "openclaw"
-    },
-    {
-      "id": "remotion-license",
-      "name": "remotion-license",
-      "description": "Remotion licensing: who needs a company license, FAQs, terms, where to buy. Read before delivering Remotion work to a company.",
-      "kb": "remotion",
       "origin": "openclaw"
     },
     {
@@ -215,7 +117,7 @@
       "name": "plan-sonore",
       "kb": "son-montage",
       "origin": "own",
-      "description": "Sound plan for a video: when to add music, sound effects and voice-over, licences and credits, local voice only, audio tags (HyperFrames/Remotion), target loudness (-16 to -14 LUFS), how to measure."
+      "description": "Sound plan for a video: when to add music, sound effects and voice-over, licences and credits, local voice only, audio tags (HyperFrames), target loudness (-16 to -14 LUFS), how to measure."
     },
     {
       "id": "livraison-qa",

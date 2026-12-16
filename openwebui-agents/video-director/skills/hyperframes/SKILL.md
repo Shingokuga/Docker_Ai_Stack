@@ -61,4 +61,4 @@ Studio edits the tags you write.
 | Motion: eases, titles, cuts, punch-ins, speed, holds | `references/motion.md` |
 | Scenes, attributes, media, lint; GSAP, Lottie, 3D, canvas | `references/format.md`; `references/runtimes.md` |
 
-Decks: `/slideshow`. Remotion source: `/remotion-to-hyperframes`. Figma: `/figma`. Skills and the pinned CLI: `references/skill-lifecycle.md`.
+Decks: `/slideshow`. Figma: `/figma`. Skills and the pinned CLI: `references/skill-lifecycle.md`.

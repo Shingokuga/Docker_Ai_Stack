@@ -2,23 +2,10 @@
   "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script). acces : 'admin' = agent lisible par les seuls administrateurs ; sans acces, il est partage en lecture avec le groupe des comptes non admin (GROUPE_UTILISATEURS du .env, defaut « Utilisateurs », cree par ./stack agents). default_groupe : true = modele par defaut des membres de ce groupe.",
   "knowledge": [
     {
-      "id": "video-remotion",
-      "kb": "remotion",
-      "name": "Vidéo · Remotion",
-      "description": "Savoir-faire Remotion (React) : structure de projet, composition, timing, médias, sous-titres, cartes, rendu, licence.",
-      "probe": {
-        "query": "How do I animate a value over time with interpolate and spring?",
-        "expect": [
-          "interpolate",
-          "spring"
-        ]
-      }
-    },
-    {
       "id": "video-hyperframes",
       "kb": "hyperframes",
       "name": "Vidéo · HyperFrames",
-      "description": "Savoir-faire HyperFrames (HTML/CSS/GSAP) : contrat de composition, CLI, registre de blocs, doctrine du mouvement, raccords, sous-titres, migration depuis Remotion.",
+      "description": "Savoir-faire HyperFrames (HTML/CSS/GSAP) : contrat de composition, CLI, registre de blocs, doctrine du mouvement, raccords, sous-titres.",
       "probe": {
         "query": "Which attributes does a timed clip need: data-start and data-duration?",
         "expect": [
@@ -225,7 +212,6 @@
       "prompt": "prompt.md",
       "skills": "all",
       "knowledge": [
-        "video-remotion",
         "video-hyperframes",
         "video-exemple",
         "video-son-montage",
@@ -269,10 +255,10 @@
         },
         {
           "title": [
-            "Remotion ou HyperFrames ?",
-            "50 vidéos personnalisées"
+            "Sous-titres animés",
+            "ajouter des sous-titres"
           ],
-          "content": "Je dois générer 50 vidéos personnalisées à partir d'un fichier JSON de clients. Quel framework me conseilles-tu, pourquoi, et quelle architecture de projet ?"
+          "content": "J'ai une vidéo et sa voix off. Comment ajoutes-tu des sous-titres animés mot par mot avec HyperFrames, et quelle étape de contrôle fais-tu avant le rendu ?"
         }
       ],
       "sets": [

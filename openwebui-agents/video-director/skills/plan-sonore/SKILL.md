@@ -65,8 +65,6 @@ Règles de la maison pour la musique, les effets (SFX) et la voix d'une vidéo p
 - `data-volume` : 1 = 0 dB. `data-fade-in` / `data-fade-out` en secondes. `data-media-start` : secondes sautées au début du fichier.
 - Jamais de `crossorigin`, jamais de lecture, pause ou déplacement du média par script.
 
-**Remotion** : composants `<Audio>` / `<Video>` avec `staticFile()` (voir la skill `remotion-markup`, fichier `audio.md`).
-
 ## Niveaux cibles
 
 - **−16 à −14 LUFS** intégrés, **true peak ≤ −1 dBTP**.

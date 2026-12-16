@@ -16,12 +16,45 @@ import base64
 import io
 import json
 import shlex
+import time
 from typing import Optional
 
 import httpx
 from pydantic import BaseModel, Field
 
 PROGRAMMES = ("hyperframes", "earshot", "ffmpeg", "ffprobe", "openverse")
+
+# Garde-fou anti-boucle. Le 16/12/2026 un agent a renvoye 10 700 fois la meme commande ffmpeg (qui echouait avec la
+# meme erreur) pendant 2 h 30 : le contexte etait compacte toutes les 80 appels et il ne s'en souvenait plus.
+# On garde donc ICI, hors du contexte du modele, la derniere commande par (utilisateur, projet), le nombre de fois
+# qu'elle a rendu EXACTEMENT le meme resultat, et on refuse de la relancer au-dela de MAX_IDENTIQUES. Toute ecriture
+# de fichier, import ou voix off remet le compteur a zero (le resultat peut alors changer).
+MAX_IDENTIQUES = 3
+_PEREMPTION_S = 900
+_DERNIERE = {}  # (utilisateur, projet) -> {"cle", "sortie", "n", "t"}
+
+
+def _oublier_repetitions(utilisateur: str, projet: str) -> None:
+    _DERNIERE.pop((utilisateur, projet), None)
+
+
+def _refus_boucle(utilisateur: str, projet: str, cle: str):
+    """Texte de refus si cette commande a deja rendu MAX_IDENTIQUES fois le meme resultat, sinon None."""
+    e = _DERNIERE.get((utilisateur, projet))
+    if not e or e["cle"] != cle or time.time() - e["t"] > _PEREMPTION_S or e["n"] < MAX_IDENTIQUES:
+        return None
+    return ("STOP : cette commande a deja ete lancee %d fois avec EXACTEMENT le meme resultat ; elle n'a pas ete relancee. "
+            "Relancer ne changera rien. Change d'approche (autre commande, ou lis le fichier avec lire_fichier_video), "
+            "corrige un fichier du projet, ou arrete-toi et explique a l'utilisateur ce qui bloque et ce que tu as essaye." % e["n"])
+
+
+def _noter_resultat(utilisateur: str, projet: str, cle: str, sortie: str) -> None:
+    e = _DERNIERE.get((utilisateur, projet))
+    if e and e["cle"] == cle and e["sortie"] == sortie and time.time() - e["t"] <= _PEREMPTION_S:
+        e["n"] += 1
+        e["t"] = time.time()
+    else:
+        _DERNIERE[(utilisateur, projet)] = {"cle": cle, "sortie": sortie, "n": 1, "t": time.time()}
 
 
 def _resolution(valeur) -> str:
@@ -240,6 +273,7 @@ class Tools:
             r = await self._appel("/ecrire", {"utilisateur": self._uid(__user__), "projet": projet, "chemin": chemin, "contenu": contenu})
         except Exception as e:
             return "Ecriture impossible : " + str(e)
+        _oublier_repetitions(self._uid(__user__), projet)
         return "Ecrit : " + r["chemin"] + " (" + str(r["octets"]) + " octets)."
 
     async def importer_dans_video(self, projet: str, chemin: str, image: int = 0, fichier_id: str = "",
@@ -271,6 +305,7 @@ class Tools:
                                               "base64": base64.b64encode(octets).decode()})
         except Exception as e:
             return "Import impossible : " + str(e)
+        _oublier_repetitions(self._uid(__user__), projet)
         return "Copie : " + nom + " -> " + r["chemin"] + " (" + str(r["octets"]) + " octets, " + ct + ")."
 
     # ------------------------------------------------------------------ commandes
@@ -296,14 +331,24 @@ class Tools:
             return "Commande mal formee : " + str(e)
         if args and args[0] == programme:
             args = args[1:]
+        uid = self._uid(__user__)
+        cle = programme + "\0" + "\0".join(args)
+        refus = _refus_boucle(uid, projet, cle)
+        if refus:
+            await self._statut(__event_emitter__, "Commande identique refusee", True)
+            return refus
         await self._statut(__event_emitter__, programme + " " + " ".join(args[:3]) + "...")
         try:
-            r = await self._commande(self._uid(__user__), projet, programme, args, self.valves.DELAI_RENDU)
+            r = await self._commande(uid, projet, programme, args, self.valves.DELAI_RENDU)
         except Exception as e:
             await self._statut(__event_emitter__, "Echec", True)
-            return "Commande refusee ou impossible : " + str(e)
+            texte = "Commande refusee ou impossible : " + str(e)
+            _noter_resultat(uid, projet, cle, texte)
+            return texte
         await self._statut(__event_emitter__, programme + " termine (code " + str(r["code_sortie"]) + ")", True)
-        return _resume(r)
+        texte = _resume(r)
+        _noter_resultat(uid, projet, cle, texte)
+        return texte
 
     async def voix_off(self, projet: str, texte: str, fichier: str, voix: str = "juliette", __user__: dict = None,
                        __event_emitter__=None) -> str:
@@ -324,6 +369,7 @@ class Tools:
             await self._statut(__event_emitter__, "Voix off impossible", True)
             return "Voix off impossible : " + str(e)
         await self._statut(__event_emitter__, "Voix off prete", True)
+        _oublier_repetitions(self._uid(__user__), projet)
         return "Voix enregistree : " + r["fichier"] + " (" + str(r["duree_s"]) + " s, voix " + r["voix"] + ")."
 
     # ------------------------------------------------------------------ voir

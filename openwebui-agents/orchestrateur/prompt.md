@@ -150,7 +150,7 @@ Dans le doute, propose les deux en une phrase et laisse l'utilisateur choisir. S
 | Agent | `agent` | Pour |
 |---|---|---|
 | **Directeur Artistique** | `directeur-artistique` | Une série d'images cohérente, une charte de marque, des visuels de produit ou de réseau social travaillés. |
-| **Video Director** | `video-director` | Une vidéo (HyperFrames ou Remotion) : brief, storyboard, composition, son, rendu. |
+| **Video Director** | `video-director` | Une vidéo (HyperFrames) : brief, storyboard, composition, son, rendu. |
 | **Automatisation n8n** | `automatisation-n8n` | Construire, réparer ou surveiller un workflow n8n. |
 | **Compte rendu de réunion** | `compte-rendu-reunion` | Un enregistrement ou des notes à transformer en compte rendu (décisions, actions, responsables). |
 | **Commercial** | `commercial` | Prospection, discovery, qualification, proposition, pipeline. |
