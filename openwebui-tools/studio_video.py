@@ -34,6 +34,18 @@ _PEREMPTION_S = 900
 _DERNIERE = {}  # (utilisateur, projet) -> {"cle", "sortie", "n", "t"}
 
 
+# Operateurs de shell : executer_video n'a PAS de shell, la commande part telle quelle au programme. Un « | head »
+# ou un « 2>&1 » arrivait donc a ffmpeg comme des options, avec une erreur incomprehensible qui relancait l'agent.
+_OPERATEURS_SHELL = {"|", "||", "&&", ";", "&", ">", ">>", "<", "<<", "2>", "2>>", "&>", "2>&1", "1>&2"}
+
+
+def _operateur_shell(args: list):
+    for a in args:
+        if a in _OPERATEURS_SHELL or a.startswith(("2>", ">>", "&>")) or a.endswith("2>&1"):
+            return a
+    return None
+
+
 def _oublier_repetitions(utilisateur: str, projet: str) -> None:
     _DERNIERE.pop((utilisateur, projet), None)
 
@@ -337,6 +349,15 @@ class Tools:
         if refus:
             await self._statut(__event_emitter__, "Commande identique refusee", True)
             return refus
+        op = _operateur_shell(args)
+        if op:
+            texte = ("Commande NON lancee : « %s » est un operateur de shell, et cet outil n'a pas de shell (pas de pipe, "
+                     "de redirection, de grep, de head ni de &&). La commande part telle quelle au programme, qui la "
+                     "prendrait pour une option. Lance UNE seule commande, sans operateur. Pour lire un fichier "
+                     "(rapport JSON de hyperframes check, journal...), utilise lire_fichier_video(projet, chemin), "
+                     "y compris pour .hyperframes/artifacts/checks/<id>.json." % op)
+            _noter_resultat(uid, projet, cle, texte)
+            return texte
         await self._statut(__event_emitter__, programme + " " + " ".join(args[:3]) + "...")
         try:
             r = await self._commande(uid, projet, programme, args, self.valves.DELAI_RENDU)
