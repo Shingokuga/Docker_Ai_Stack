@@ -67,7 +67,7 @@ from datetime import datetime
 warnings.filterwarnings("ignore", category=SyntaxWarning)  # outils tiers (ast.parse) : echappements sans effet
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from webui_common import ROOT, connect, container_ip, err, info, ok, warn  # noqa: E402
+from webui_common import ROOT, connect, container_ip, err, info, ok, warn, read_env, _owui_container_id  # noqa: E402
 
 TOOLS_DIR = os.path.join(ROOT, "openwebui-tools")
 MANIFEST = os.path.join(TOOLS_DIR, "manifest.json")
@@ -510,8 +510,12 @@ def main():
     manifest = charger_manifest()
     outils = {t["id"]: t for t in manifest["tools"]}
     api, active = connect()
-    ip_cid = subprocess.run(["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", "ps", "-q", "open-webui"],
-                            cwd=ROOT, capture_output=True, text=True).stdout.split()[0]
+    # Conteneur pour docker exec : CELUI QUE connect() vient de garde-fouler (instance de test si STACK=test,
+    # jamais l'Open WebUI de prod). Le compose brut viserait le projet de base, pas l'instance de test.
+    ip_cid = _owui_container_id(read_env())
+    if not ip_cid:
+        err("Conteneur Open WebUI introuvable : tests impossibles.")
+        return 1
     user = utilisateur_test(api)
 
     def contexte(oid):

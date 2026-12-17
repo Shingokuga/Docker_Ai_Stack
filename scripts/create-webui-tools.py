@@ -86,8 +86,37 @@ def compose(*args):
     )
 
 
+def _instance_test():
+    """(env, cid) si STACK=test : cid = conteneur de l'instance de test, resolu par NOM (autre projet compose),
+    avec le meme verrou echec-ferme que scripts/webui_common.py (projet attendu impose). Sinon ({}, None) :
+    comportement exact precedent (checkout prod, projet compose de base)."""
+    try:
+        with open(os.path.join(ROOT, ".env"), encoding="utf-8") as f:
+            env = dict(l.rstrip("\n").split("=", 1) for l in f if "=" in l and not l.startswith("#"))
+    except OSError:
+        return {}, None
+    if (env.get("STACK", "") or "").strip().lower() != "test":
+        return env, None
+    nom = env.get("TEST_OWUI_CONTAINER", "ustack-owui-test")
+    cid = subprocess.run(["docker", "ps", "-q", "-f", "name=^" + nom + "$"], capture_output=True, text=True).stdout.split()
+    if not cid:
+        return env, None
+    proj = subprocess.run(["docker", "inspect", "-f", '{{ index .Config.Labels "com.docker.compose.project" }}', cid[0]],
+                          capture_output=True, text=True).stdout.strip()
+    if proj not in {"ustack-owui-test", env.get("TEST_OWUI_PROJECT", "ustack-owui-test")}:
+        err("STACK=test actif mais le conteneur « " + nom + " » est du projet « " + (proj or "(inconnu)")
+            + " » (attendu : ustack-owui-test) : refus (verrou echec-ferme).")
+        raise SystemExit(1)
+    return env, cid[0]
+
+
 def active_services():
     actifs = set(compose("ps", "--services", "--status", "running").stdout.split())
+    # Machine de test (STACK=test) : l'Open WebUI cible est l'instance de test (autre projet compose) ;
+    # on la considere active si son conteneur tourne (mememe logique que scripts/webui_common.py).
+    _env_t, _cid_t = _instance_test()
+    if _cid_t:
+        actifs.add("open-webui")
     # Instance client (./stack client) : les services GPU et de recherche sont ceux du proprietaire, dans SON projet
     # compose. SERVICES_PARTAGES (liste) et PROPRIETAIRE_DIR sont ecrits dans le .env du client.
     try:
@@ -119,6 +148,12 @@ def config_taches(api):
 
 def container_ip(service):
     cid = compose("ps", "-q", service).stdout.split()
+    if not cid:
+        # STACK=test : l'Open WebUI cible est l'instance de test (autre projet compose), resolu par nom de
+        # conteneur (verrou echec-ferme dans _instance_test). Jamais le conteneur « open-webui » de la prod.
+        _env_t, _cid_t = _instance_test()
+        if _cid_t and service == "open-webui":
+            cid = [_cid_t]
     if not cid:
         # Instance client : le service partage tourne dans le projet du proprietaire (PROPRIETAIRE_DIR, .env du client)
         try:

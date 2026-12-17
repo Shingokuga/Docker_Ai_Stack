@@ -45,11 +45,40 @@ def read_env():
     return env
 
 
+def _instance_test(env):
+    """cid du conteneur de l'instance de test si STACK=test (resolu par NOM, autre projet compose), sinon "".
+    Memme verrou echec-ferme que scripts/webui_common.py : projet attendu impose, jamais la prod."""
+    if (env.get("STACK", "") or "").strip().lower() != "test":
+        return ""
+    nom = env.get("TEST_OWUI_CONTAINER", "ustack-owui-test")
+    cid = subprocess.run(["docker", "ps", "-q", "-f", "name=^" + nom + "$"], capture_output=True, text=True).stdout.split()
+    if not cid:
+        return ""
+    proj = subprocess.run(["docker", "inspect", "-f", '{{ index .Config.Labels "com.docker.compose.project" }}', cid[0]],
+                          capture_output=True, text=True).stdout.strip()
+    if proj not in {"ustack-owui-test", env.get("TEST_OWUI_PROJECT", "ustack-owui-test")}:
+        print("❌ STACK=test actif mais « %s » est du projet « %s » (attendu : ustack-owui-test) : refus." % (nom, proj or "(inconnu)"))
+        raise SystemExit(1)
+    return cid[0]
+
+
 def main():
     env = read_env()
     manifest = json.load(open(os.path.join(ROOT, "openwebui-tools", "manifest.json"), encoding="utf-8"))
     active = set(compose("ps", "--services", "--status", "running").stdout.split())
     cid = (compose("ps", "-q", "open-webui").stdout.split() or [""])[0]
+    cid_test = _instance_test(env)
+    if cid_test:
+        # Machine de test (STACK=test) : l'instance de test (autre projet compose) tient lieu d'Open WebUI ;
+        # les services partages (GPU, recherche...) sont ceux du proprietaire (PROPRIETAIRE_DIR).
+        cid = cid_test
+        active.add("open-webui")
+        partages = [s for s in (env.get("SERVICES_PARTAGES") or "").split(",") if s]
+        proprio = env.get("PROPRIETAIRE_DIR")
+        if partages and proprio and os.path.isdir(proprio):
+            r = subprocess.run(["docker", "compose", "--env-file", "versions.env", "--env-file", ".env", "ps", "--services",
+                                "--status", "running"], cwd=proprio, capture_output=True, text=True)
+            active |= set(r.stdout.split()) & set(partages)
     if not cid:
         print("❌ Open WebUI n'est pas demarre.")
         return 1
