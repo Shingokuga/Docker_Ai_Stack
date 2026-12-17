@@ -50,3 +50,6 @@ Mon dossier/
 # Etat local des outils d'agent (Kilo / Claude) : propre a chaque installation, jamais livre
 .kilo/
 .claude/
+
+# Captures des verifications Playwright (instances de test) : jamais livrees
+.playwright-mcp/
