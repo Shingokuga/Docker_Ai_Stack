@@ -167,6 +167,11 @@ Les variables d'Open WebUI ne comptent qu'au premier demarrage ; ensuite la base
 reimpose par l'API : inscription fermee (`ENABLE_SIGNUP=false`), comptes en attente par defaut
 (`DEFAULT_USER_ROLE=pending`), message en francais des comptes en attente, `WEBUI_URL = WEBUI_URL_PUBLIC`
 (liens de partage et notifications). A lancer sur chaque nouvelle instance client.
+Il regle aussi les appels caches du modele : titre, etiquettes et questions de suivi actifs, autocompletion coupee
+(`OWUI_TITRES`, `OWUI_ETIQUETTES`, `OWUI_SUIVIS`, `OWUI_AUTOCOMPLETION`), faits par le modele de base de l'agent
+choisi et non par l'agent lui-meme (`OWUI_MODELE_TACHES` pour en imposer un). Derriere un proxy qui coupe les gros
+envois (tunnel Cloudflare : 100 Mo), `OWUI_TAILLE_MAX_FICHIER_MO=95` fait refuser le fichier des le depot avec un
+message clair ; vide (defaut, installation sur site) = pas de limite.
 Le CORS (`CORS_ALLOW_ORIGIN`) est fixe dans `docker-compose.yml` : URL publique + URL LAN, jamais `*`.
 
 ## ./stack sauvegarde
