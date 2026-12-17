@@ -1457,6 +1457,20 @@
    "_note": "Composite PTC : fiche entreprise enrichie en un appel (recherche web + lecture des pages + redaction structuree + Word/PDF ou Excel). Nom absent : demande le nom de l'entreprise."
   },
   {
+   "id": "audit-sans-sujet",
+   "outil": "documents_office",
+   "fonction": "audit_seo_prospection",
+   "args": {
+    "sujet": ""
+   },
+   "attendu": {
+    "contient": [
+     "Aucun sujet fourni"
+    ]
+   },
+   "_note": "Composite PTC : audit SEO / tableau de prospection en un appel (recherche web + lecture des pages + extraction d'un tableau structure + Excel). Sujet absent : demande le mot-cle, le concurrent ou le secteur."
+  },
+  {
    "id": "factures-identifiants-valides",
    "outil": "extraction_factures",
    "fonction": "verifier_identifiants",
