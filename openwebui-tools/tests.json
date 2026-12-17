@@ -1443,6 +1443,20 @@
    "_note": "Composite PTC : réponse ticket en un appel (recherche + rédaction + Word/PDF). Ticket vide : demande d'en décrire un."
   },
   {
+   "id": "fiche-entreprise-sans-nom",
+   "outil": "documents_office",
+   "fonction": "fiche_entreprise_enrichie",
+   "args": {
+    "entreprise": ""
+   },
+   "attendu": {
+    "contient": [
+     "Aucune entreprise fournie"
+    ]
+   },
+   "_note": "Composite PTC : fiche entreprise enrichie en un appel (recherche web + lecture des pages + redaction structuree + Word/PDF ou Excel). Nom absent : demande le nom de l'entreprise."
+  },
+  {
    "id": "factures-identifiants-valides",
    "outil": "extraction_factures",
    "fonction": "verifier_identifiants",
