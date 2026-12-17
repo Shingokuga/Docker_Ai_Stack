@@ -1488,6 +1488,18 @@
    "_note": "Composite PTC : audit SEO / tableau de prospection en un appel (recherche web + lecture des pages + extraction d'un tableau structure + Excel). Sujet absent : demande le mot-cle, le concurrent ou le secteur."
   },
   {
+   "id": "traduction-sans-document",
+   "outil": "documents_office",
+   "fonction": "traduction_document",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucun document a traduire"
+    ]
+   },
+   "_note": "Composite PTC : traduction d'un document en un appel (extraction Docling + traduction par blocs + Word/PDF). Aucun document fourni : demande une adresse ou un fichier joint."
+  },
+  {
    "id": "factures-identifiants-valides",
    "outil": "extraction_factures",
    "fonction": "verifier_identifiants",

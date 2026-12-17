@@ -877,7 +877,7 @@
       "id": "documents_office",
       "file": "documents_office.py",
       "name": "Documents Office (Word, PDF, Excel, PowerPoint)",
-   "description": "Crée un document Word, PDF, Excel ou PowerPoint depuis du Markdown, avec les images de la conversation, et le joint à la réponse. Un rapport aux deux formats (Word editable + PDF envoyable) en un seul appel. ticket_support : réponse à un ticket de support sourcée (SearXNG) et livrée en Word+PDF en un appel. fiche_entreprise_enrichie : fiche enrichie d'une entreprise externe (recherche web, lecture des pages, rédaction structurée) livrée en Word+PDF ou Excel en un appel. audit_seo_prospection : audit SEO ou tableau de prospection (recherche web, lecture des pages, extraction d'un tableau structuré) livré en Excel en un appel.",
+   "description": "Crée un document Word, PDF, Excel ou PowerPoint depuis du Markdown, avec les images de la conversation, et le joint à la réponse. Un rapport aux deux formats (Word editable + PDF envoyable) en un seul appel. ticket_support : réponse à un ticket de support sourcée (SearXNG) et livrée en Word+PDF en un appel. fiche_entreprise_enrichie : fiche enrichie d'une entreprise externe (recherche web, lecture des pages, rédaction structurée) livrée en Word+PDF ou Excel en un appel. audit_seo_prospection : audit SEO ou tableau de prospection (recherche web, lecture des pages, extraction d'un tableau structuré) livré en Excel en un appel. traduction_document : traduction d'un document (fichier joint, fichier stocké ou adresse web) en une langue ciblée, livrée en Word+PDF en un seul appel.",
    "requires": [
     "open-webui",
     "litellm"
