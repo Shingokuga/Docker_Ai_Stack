@@ -4,7 +4,7 @@
 # Les paquets système et Docker doivent déjà être installés (voir bootstrap.sh).
 #
 # Options :
-#   --yes          Mode sans interaction (utilise les variables d'environnement BASE_DOMAIN, ADMIN_EMAIL, ENABLE_COMFYUI, GPU_TIER)
+#   --yes          Mode sans interaction (utilise les variables d'environnement BASE_DOMAIN, ADMIN_EMAIL, ENABLE_COMFYUI, GPU_TIER, EXTRACTEUR_PDF)
 #   --config-only  S'arrête après la validation de la configuration (ne télécharge, ne crée et ne lance rien d'autre)
 #   --no-gpu       MODE TEST (VM sans carte graphique, jamais pour un client) : ne démarre que les services sans GPU,
 #                  et AUCUN backend de modèle (ni llama-server, ni vLLM, ni SGLang, ni ComfyUI)
@@ -465,6 +465,24 @@ ask_config() {
         fi
     fi
 
+    # Lecture des PDF des bases de connaissances : Docling (classique, sans GPU) ou modele de chat en vision (page par page)
+    local env_pdf
+    env_pdf=$(get_env EXTRACTEUR_PDF)
+    if [ $YES_MODE -eq 1 ]; then
+        EXTRACTEUR_PDF="${EXTRACTEUR_PDF:-${env_pdf:-docling}}"
+    elif [ $NO_GPU -eq 1 ]; then
+        EXTRACTEUR_PDF="docling"
+    else
+        local pdf_hint="${env_pdf:-docling}"
+        info "Lecture des PDF : docling (extraction classique, rapide) ou vlm (le modele de chat lit chaque page : plus fidele sur les tableaux et captures d'ecran, ~3 s de GPU par page)"
+        read -r -p "PDF (docling/vlm) [${pdf_hint}] : " EXTRACTEUR_PDF
+        EXTRACTEUR_PDF="${EXTRACTEUR_PDF:-$pdf_hint}"
+    fi
+    EXTRACTEUR_PDF=$(echo "$EXTRACTEUR_PDF" | tr '[:upper:]' '[:lower:]')
+    if [ "$EXTRACTEUR_PDF" != "vlm" ]; then
+        EXTRACTEUR_PDF="docling"
+    fi
+
     # Backend du modele de chat : vLLM (NVIDIA) ou llama.cpp (GGUF)
     local env_llm_backend
     env_llm_backend=$(get_env LLM_BACKEND)
@@ -573,6 +591,7 @@ create_env() {
     set_env GPU_TIER "$GPU_TIER"
     set_env NO_GPU "$NO_GPU"
     [ -n "${KB_ECHANTILLON:-}" ] && set_env KB_ECHANTILLON "$KB_ECHANTILLON"
+    set_env EXTRACTEUR_PDF "$EXTRACTEUR_PDF"
     set_env LLM_BACKEND "$LLM_BACKEND"
     if [ "$LLM_BACKEND" = "vllm" ]; then
         set_env LLM_API_BASE "http://vllm:8000/v1"

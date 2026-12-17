@@ -1336,9 +1336,10 @@ cmd_upgrade() {
         upgrade_rollback; return 1
     fi
     rm -f "$pull_log"
-    # diarization, stt, tts : images construites localement (pas de pull) ; le cache Docker rend le rebuild rapide
-    if ! "${dc[@]}" build diarization stt tts >/dev/null 2>&1; then
-        echo "❌ construction des images diarization / stt / tts impossible (relancer : ./stack build diarization stt tts)" >&2
+    # diarization, stt, tts, extracteur : images construites localement (pas de pull) ; le cache Docker rend le rebuild rapide
+    # (extracteur : sans cette ligne, `up -d` garde l'ancienne image et son code ne change jamais)
+    if ! "${dc[@]}" build diarization stt tts extracteur >/dev/null 2>&1; then
+        echo "❌ construction des images diarization / stt / tts / extracteur impossible (relancer : ./stack build diarization stt tts extracteur)" >&2
         upgrade_rollback; return 1
     fi
     # threads des services de voix pour CETTE machine : seules les valeurs absentes de .env sont ajoutees

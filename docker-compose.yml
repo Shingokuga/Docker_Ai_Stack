@@ -1124,7 +1124,7 @@ services:
   # MARK: extracteur
   # ---------------- extracteur (documents -> texte pour les bases de connaissances) ----------------
   # Une image est decrite avec exactitude par le modele de chat (zones, textes, liens) ; le texte lu par OCR est ajoute.
-  # Les autres documents passent par Docling comme avant. Modele : EXTRACTEUR_MODELE (defaut chat), EXTRACTEUR_IMAGES_VLM=0 pour OCR seul.
+  # PDF : Docling (defaut) ou, avec EXTRACTEUR_PDF=vlm, lecture page par page par le modele de chat. Les autres documents passent par Docling. Modele : EXTRACTEUR_MODELE (defaut chat), EXTRACTEUR_IMAGES_VLM=0 pour OCR seul.
   extracteur:
     build:
       context: ./extracteur
@@ -1138,6 +1138,12 @@ services:
       EXTRACTEUR_IMAGES_VLM: ${EXTRACTEUR_IMAGES_VLM:-1}
       EXTRACTEUR_IMAGES_OCR: ${EXTRACTEUR_IMAGES_OCR:-0}
       EXTRACTEUR_MAX_TOKENS: ${EXTRACTEUR_MAX_TOKENS:-2500}
+      EXTRACTEUR_PDF: ${EXTRACTEUR_PDF:-docling}
+      EXTRACTEUR_PDF_PARALLELE: ${EXTRACTEUR_PDF_PARALLELE:-50%}
+      LLM_API_BASE: ${LLM_API_BASE:-}
+      EXTRACTEUR_PDF_COTE_MAX: ${EXTRACTEUR_PDF_COTE_MAX:-1800}
+      EXTRACTEUR_PDF_MAX_TOKENS: ${EXTRACTEUR_PDF_MAX_TOKENS:-4000}
+      EXTRACTEUR_PDF_PAGES_MAX: ${EXTRACTEUR_PDF_PAGES_MAX:-400}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
