@@ -18,6 +18,7 @@ Reglages (surchargeables dans .env) :
   suivi actifs ; autocompletion pendant la frappe coupee (1,2 s a chaque pause de frappe). Le modele des taches
   est le modele de base de l'agent choisi (sinon chaque appel embarquait tout le prompt de l'agent : ~7 000 tokens,
   mesure du 2026-12-10). Reglages : OWUI_ETIQUETTES, OWUI_SUIVIS, OWUI_AUTOCOMPLETION, OWUI_MODELE_TACHES dans .env.
+- taille maximale d'un fichier envoye : OWUI_TAILLE_MAX_FICHIER_MO (vide = pas de limite imposee) ;
 - indexation par lots : RAG_EMBEDDING_BATCH_SIZE=32 passages par requete, RAG_EMBEDDING_CONCURRENT_REQUESTS=4.
 Le CORS (CORS_ALLOW_ORIGIN) et le journal d'audit (AUDIT_LOG_LEVEL) sont des variables d'environnement : docker-compose.yml.
 """
@@ -139,6 +140,38 @@ def taches(api, env):
     return 0
 
 
+def fichiers(api, env):
+    """Taille maximale d'un fichier envoye (chat et bases de connaissances), en Mo : Open WebUI refuse alors le
+    fichier des le depot avec un message clair (« ne doit pas depasser N Mo »). Utile derriere un proxy qui coupe
+    les gros envois (Cloudflare : 100 Mo par requete) ; vide = reglage laisse tel quel (sans limite par defaut)."""
+    brut = (env.get("OWUI_TAILLE_MAX_FICHIER_MO") or "").strip()
+    if not brut:
+        return 0
+    try:
+        voulu = int(brut)
+        if voulu <= 0:
+            raise ValueError
+    except ValueError:
+        print("OWUI_TAILLE_MAX_FICHIER_MO=%s : entier positif attendu, reglage laisse tel quel" % brut, file=sys.stderr)
+        return 1
+    st, conf = api.call("GET", "/api/v1/retrieval/config")
+    if st != 200 or not isinstance(conf, dict):
+        print("Lecture de la taille maximale des fichiers impossible : %s" % st, file=sys.stderr)
+        return 1
+    actuel = conf.get("FILE_MAX_SIZE")
+    if str(actuel) == str(voulu):
+        return 0
+    print("%-30s %r -> %r" % ("FILE_MAX_SIZE", actuel, voulu))
+    if SIMULER:
+        return 0
+    st, rep = api.call("POST", "/api/v1/retrieval/config/update", {"FILE_MAX_SIZE": voulu})
+    st2, relu = api.call("GET", "/api/v1/retrieval/config")
+    if st != 200 or str((relu or {}).get("FILE_MAX_SIZE")) != str(voulu):
+        print("ECHEC taille maximale des fichiers : %s %s" % (st, str(rep)[:200]), file=sys.stderr)
+        return 1
+    return 0
+
+
 def embeddings(api, env):
     """Indexation : par defaut Open WebUI envoie UN passage par requete et sans limite de requetes simultanees ;
     une grosse indexation inonde LiteLLM (2026-12-06 : 10 800 requetes en une heure, 4 400 refusees). On envoie
@@ -189,7 +222,7 @@ def main():
         print("Lecture de la configuration impossible : %s %s" % (st, conf), file=sys.stderr)
         return 1
 
-    erreurs = permissions(api) | taches(api, env) | embeddings(api, env)
+    erreurs = permissions(api) | taches(api, env) | embeddings(api, env) | fichiers(api, env)
     changes = {k: v for k, v in voulu.items() if conf.get(k) != v}
     for k, v in changes.items():
         print("%-30s %r -> %r" % (k, conf.get(k), v))
