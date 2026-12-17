@@ -480,7 +480,7 @@
       "id": "web_lecture",
       "file": "web_lecture.py",
       "name": "Lecture web et recherche approfondie",
-      "description": "Lit une page web ou un PDF en ligne en markdown propre, en un appel ; peut l'ajouter à la base personnelle « Pages web » (source et date) ; recherche approfondie (plusieurs recherches, lecture des pages, rapport sourcé). Adresses internes refusées. Crawl4AI en renfort pour les pages JavaScript (profil crawl4ai).",
+      "description": "Lit une page web ou un PDF en ligne en markdown propre, en un appel ; peut l'ajouter à la base personnelle « Pages web » (source et date) ; recherche approfondie (plusieurs recherches, lecture des pages, rapport sourcé). Adresses internes refusées. Crawl4AI en renfort pour les pages JavaScript (profil crawl4ai). audit_rgpd_site : audit RGPD d'un site public en un appel pur code (HTTPS, confidentialité, cookies, traceurs, formulaires, contact).",
       "requires": [
         "open-webui"
       ],

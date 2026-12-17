@@ -1913,6 +1913,20 @@
    }
   },
   {
+   "id": "web-audit-rgpd-adresse-invalide",
+   "outil": "web_lecture",
+   "fonction": "audit_rgpd_site",
+   "args": {
+    "url": "ftp://x"
+   },
+   "attendu": {
+    "contient": [
+     "http(s)"
+    ]
+   },
+   "_note": "Composite PTC : audit RGPD en pur code ; adresse non http(s) refusee (SSRF)."
+  },
+  {
    "id": "preflight-storyboard-incomplet",
    "outil": "video_preflight",
    "fonction": "verifier_storyboard",
