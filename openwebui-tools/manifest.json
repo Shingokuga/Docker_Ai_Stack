@@ -558,7 +558,7 @@
       "id": "langfuse_tracing",
       "file": "langfuse_tracing.py",
       "name": "Suivi des appels IA (Langfuse)",
-      "description": "Derniers appels traces, usage et cout par jour.",
+      "description": "Derniers appels traces, detail d'un appel, usage et cout par jour et par modele. bilan_usage_cout : bilan d'usage et de cout (appels, cout par jour et par modele, tokens, anomalies, tendance) en un seul appel.",
       "requires": [
         "langfuse-web"
       ],

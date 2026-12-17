@@ -601,6 +601,7 @@
         "fileshed",
         "rustfs_storage",
         "stack_health",
+        "langfuse_tracing",
         "documents_office",
         "extraction_factures",
         "web_lecture",

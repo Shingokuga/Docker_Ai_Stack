@@ -484,6 +484,23 @@
    }
   },
   {
+   "id": "langfuse-bilan-usage",
+   "outil": "langfuse_tracing",
+   "fonction": "bilan_usage_cout",
+   "args": {
+    "jours": 7
+   },
+   "attendu": {
+    "un_parmi": [
+     "Bilan d'usage",
+     "Aucun appel enregistre"
+    ],
+    "regex": [
+     "^(?!\\s*(Erreur|Impossible|Traceback))"
+    ]
+   }
+  },
+  {
    "id": "n8n-workflows",
    "outil": "n8n_automation",
    "fonction": "lister_workflows",
