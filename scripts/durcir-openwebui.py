@@ -14,10 +14,10 @@ Reglages (surchargeables dans .env) :
 - permissions des non-admins (par defaut ET dans chaque groupe, car Open WebUI retient la plus permissive) :
   chat.system_prompt et chat.params coupes : seul l'admin modifie le prompt systeme et les reglages des agents ;
   workspace.knowledge ouvert : chacun cree ses bases de connaissances (OWUI_BASES_UTILISATEURS=false pour couper).
-- appels caches du modele apres chaque reponse (Reglages admin > Interface) : etiquettes, questions de suivi et
-  autocompletion pendant la frappe sont coupes ; chacun relance le modele avec ~7 000 tokens de contexte
-  (mesure du 2026-12-10 : 0,9 s + 2,3 s par message, et 1,2 s a chaque pause de frappe). Le titre est garde.
-  Pour les remettre : OWUI_ETIQUETTES=true, OWUI_SUIVIS=true, OWUI_AUTOCOMPLETION=true dans .env.
+- appels caches du modele apres chaque reponse (Reglages admin > Interface) : titre, etiquettes et questions de
+  suivi actifs ; autocompletion pendant la frappe coupee (1,2 s a chaque pause de frappe). Le modele des taches
+  est le modele de base de l'agent choisi (sinon chaque appel embarquait tout le prompt de l'agent : ~7 000 tokens,
+  mesure du 2026-12-10). Reglages : OWUI_ETIQUETTES, OWUI_SUIVIS, OWUI_AUTOCOMPLETION, OWUI_MODELE_TACHES dans .env.
 - indexation par lots : RAG_EMBEDDING_BATCH_SIZE=32 passages par requete, RAG_EMBEDDING_CONCURRENT_REQUESTS=4.
 Le CORS (CORS_ALLOW_ORIGIN) et le journal d'audit (AUDIT_LOG_LEVEL) sont des variables d'environnement : docker-compose.yml.
 """
@@ -88,18 +88,42 @@ def vrai(env, cle, defaut):
     return env.get(cle, defaut).strip().lower() in ("1", "true", "oui", "yes")
 
 
+def modele_taches(api, env, conf):
+    """Modele des taches cachees. Un agent (modele d'espace de travail) comme modele des taches fait envoyer
+    tout son prompt systeme a chaque titre/etiquette/suivi (orchestrateur : ~35 000 caracteres pour 5 mots) :
+    on prend son modele de base. OWUI_MODELE_TACHES dans .env impose un modele precis."""
+    voulu = {}
+    st, rep = api.call("GET", "/api/models")
+    modeles = {m.get("id"): m for m in ((rep or {}).get("data") or [])} if st == 200 and isinstance(rep, dict) else {}
+    impose = (env.get("OWUI_MODELE_TACHES") or "").strip()
+    for cle in ("SYSTEM_MODEL", "SYSTEM_MODEL_EXTERNAL"):
+        actuel = conf.get(cle) or ""
+        if impose:
+            cible = impose if impose in modeles else ""
+            if not cible:
+                print("OWUI_MODELE_TACHES=%s : modele inconnu, %s laisse tel quel" % (impose, cle), file=sys.stderr)
+        else:
+            base = ((modeles.get(actuel) or {}).get("info") or {}).get("base_model_id") or ""
+            cible = base if base in modeles else ""
+        if cible and cible != actuel:
+            voulu[cle] = cible
+    return voulu
+
+
 def taches(api, env):
-    """Coupe les appels caches du modele (etiquettes, suivis, autocompletion) ; le titre reste."""
+    """Appels caches du modele : titre, etiquettes et questions de suivi actifs ; autocompletion pendant la frappe
+    coupee (un appel a chaque pause de frappe). Le modele des taches est le modele de base, pas un agent."""
     voulu = {
         "ENABLE_TITLE_GENERATION": vrai(env, "OWUI_TITRES", "true"),
-        "ENABLE_TAGS_GENERATION": vrai(env, "OWUI_ETIQUETTES", "false"),
-        "ENABLE_FOLLOW_UP_GENERATION": vrai(env, "OWUI_SUIVIS", "false"),
+        "ENABLE_TAGS_GENERATION": vrai(env, "OWUI_ETIQUETTES", "true"),
+        "ENABLE_FOLLOW_UP_GENERATION": vrai(env, "OWUI_SUIVIS", "true"),
         "ENABLE_AUTOCOMPLETE_GENERATION": vrai(env, "OWUI_AUTOCOMPLETION", "false"),
     }
     chemin, conf = cwt.config_taches(api)
     if chemin is None:
         print("Lecture des taches impossible (ni /api/v1/system_model/config ni /api/v1/tasks/config)", file=sys.stderr)
         return 1
+    voulu.update(modele_taches(api, env, conf))
     changes = {k: v for k, v in voulu.items() if conf.get(k) != v}
     for k, v in changes.items():
         print("%-30s %r -> %r" % (k, conf.get(k), v))
