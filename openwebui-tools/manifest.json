@@ -989,7 +989,7 @@
       "id": "fileshed",
       "file": "Fileshed.py",
       "name": "Fileshed (workspace persistant)",
-      "description": "Espace de travail persistant et sandboxé pour l'LLM : fichiers, SQLite, archives, conversion media, liens de téléchargement.",
+      "description": "Espace de travail persistant et sandboxé pour l'LLM : fichiers, SQLite, archives, conversion media, liens de téléchargement, shed_doublons : rapport des doublons d'une zone (ne supprime jamais).",
       "requires": [
         "open-webui"
       ],

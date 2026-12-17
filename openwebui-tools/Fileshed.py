@@ -7203,6 +7203,108 @@ class Tools:
         except Exception:
             return self._core._format_response(False, message="Unexpected error while building directory tree")
     
+    async def shed_doublons(
+        self,
+        zone: str = "storage",
+        path: str = ".",
+        group: str = None,
+        __user__: dict = None,
+        __metadata__: dict = None,
+    ) -> str:
+        """
+        Reports duplicate files in a zone (NEVER deletes anything): scans the files, compares them by
+        fingerprint (normalized text for text files, raw bytes otherwise) and returns a Markdown report
+        of the duplicate groups (files, size, recoverable space).
+
+        :param zone: Target zone ("storage", "documents", "uploads", or "group")
+        :param path: Starting path (default: zone root)
+        :param group: Group name (required if zone="group")
+        :return: Markdown report of the duplicate groups
+
+        Example:
+            shed_doublons(zone="storage")
+            shed_doublons(zone="documents", path="projets")
+        """
+        DOUBLONS_EXT = {"txt", "md", "csv", "json", "py", "js", "ts", "html", "htm", "xml",
+                        "yaml", "yml", "log", "sql", "sh", "cfg", "ini", "toml"}
+        MAX_FICHIERS = 3000
+        TAILLE_MAX = 5000000
+        MAX_GROUPES = 50
+        try:
+            ctx = await self._core._resolve_zone(zone, group, __user__, __metadata__, require_write=False)
+            start = self._core._validate_relative_path(path, ctx.zone_name, False) if path and path != "." else ""
+            root = self._core._resolve_chroot_path(ctx.zone_root, start) if start else ctx.zone_root
+            if not root.exists():
+                return self._core._format_response(
+                    True, data={"rapport": "Zone vide : aucun fichier a comparer."}, message="Empty zone")
+
+            import hashlib
+            empreintes = {}
+            scannes = 0
+            ignores = 0
+            for fichier in sorted(root.rglob("*")):
+                if not fichier.is_file() or fichier.name.startswith("."):
+                    continue
+                if scannes >= MAX_FICHIERS:
+                    ignores += 1
+                    continue
+                try:
+                    taille = fichier.stat().st_size
+                    if taille > TAILLE_MAX:
+                        ignores += 1
+                        continue
+                    brut = fichier.read_bytes()
+                except OSError:
+                    ignores += 1
+                    continue
+                scannes += 1
+                ext = fichier.suffix.lower().lstrip(".")
+                if ext in DOUBLONS_EXT:
+                    texte = brut.decode("utf-8", errors="replace").replace("\r\n", "\n")
+                    normalise = "\n".join(l.rstrip() for l in texte.split("\n"))
+                    empreinte = hashlib.sha256(normalise.encode("utf-8")).hexdigest()
+                else:
+                    empreinte = "b:" + hashlib.sha256(brut).hexdigest()
+                empreintes.setdefault(empreinte, []).append((str(fichier.relative_to(root)), taille))
+
+            groupes = [(e, f) for e, f in empreintes.items() if len(f) > 1]
+            groupes.sort(key=lambda g: -sum(t for _, t in g[1]))
+            if not groupes:
+                return self._core._format_response(
+                    True, data={"rapport": "Aucun doublon trouve (%d fichiers analyses)." % scannes},
+                    message="No duplicates")
+
+            lignes = ["## Doublons — %s/%s" % (ctx.zone_name, start or "."), "",
+                      "| # | Fichiers | Taille | Gaspille |", "|---|---|---|---|"]
+            total_gaspille = 0
+            total_fichiers = 0
+            for i, (e, fichiers) in enumerate(groupes[:MAX_GROUPES], 1):
+                taille = fichiers[0][1]
+                gaspille = taille * (len(fichiers) - 1)
+                total_gaspille += gaspille
+                total_fichiers += len(fichiers)
+                noms = ", ".join("`%s`" % r for r, _ in fichiers[:8])
+                if len(fichiers) > 8:
+                    noms += " (+%d)" % (len(fichiers) - 8)
+                lignes.append("| %d | %s | %s | %s |" % (
+                    i, noms, self._core._format_size(taille, short=True),
+                    self._core._format_size(gaspille, short=True)))
+            lignes.append("")
+            lignes.append("Total : %d groupe(s), %d fichiers touches, %s recuperables." % (
+                len(groupes), total_fichiers, self._core._format_size(total_gaspille, short=True)))
+            if len(groupes) > MAX_GROUPES:
+                lignes.append("(%d autres groupes non listes.)" % (len(groupes) - MAX_GROUPES))
+            lignes.append("")
+            lignes.append("Aucun fichier n'a ete supprime : le rapport est informatif.")
+            if ignores:
+                lignes.append("(%d fichier(s) ignores : trop volumineux ou illisibles.)" % ignores)
+            return self._core._format_response(
+                True, data={"rapport": "\n".join(lignes)}, message="Duplicate report")
+        except StorageError as e:
+            return self._core._format_error(e, "shed_doublons")
+        except Exception:
+            return self._core._format_response(False, message="Unexpected error while scanning for duplicates")
+    
     async def shed_zipinfo(
         self,
         zone: str,
