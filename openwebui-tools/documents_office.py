@@ -1,9 +1,9 @@
 """
 title: Documents Office (Word, PDF, Excel, PowerPoint)
 author: Stack Universelle AI
-version: 2.0.1
-description: Cree un document Word, PDF, Excel ou PowerPoint a partir d'un contenu Markdown (titres, listes, tableaux, gras, italique) avec les images de la conversation et leurs legendes, et le joint a la reponse pour telechargement.
-requirements: python-docx, python-pptx, openpyxl, fpdf2, pydantic
+version: 2.2.0
+description: Cree un document Word, PDF, Excel ou PowerPoint a partir d'un contenu Markdown (titres, listes, tableaux, gras, italique) avec les images de la conversation et leurs legendes, et le joint a la reponse pour telechargement. Un rapport aux deux formats (Word editable + PDF envoyable) en un seul appel. ticket_support : reponse a un ticket de support redigee, sourcee (SearXNG) et livree en Word+PDF en un seul appel.
+requirements: python-docx, python-pptx, openpyxl, fpdf2, pydantic, httpx
 """
 
 # Journal des versions
@@ -12,6 +12,8 @@ requirements: python-docx, python-pptx, openpyxl, fpdf2, pydantic
 #         Markdown (blocs), quatre rendus. Les fichiers sont enregistres dans Open WebUI et attaches a la
 #         reponse (chat:message:files), comme une image generee. Fileshed ecrit du texte brut : un .docx ou
 #         un .pdf qu'il cree n'est pas un vrai document (illisible a l'ouverture).
+# 2.1.0 : creer_document_word_et_pdf (composite PTC) : le meme contenu rendu dans les deux formats et joint
+#         en un seul appel, au lieu de creer_document_word puis creer_document_pdf (2 tours LLM).
 
 import asyncio
 import inspect
@@ -20,6 +22,7 @@ import os
 import re
 from datetime import datetime
 
+import httpx
 from pydantic import BaseModel, Field
 
 MIMES = {
@@ -517,12 +520,74 @@ def construire_docx(titre: str, contenu: str, images: list) -> tuple:
     return rendu_docx(titre, blocs_markdown(contenu), images)
 
 
+async def _recherche_web(url, requete, n=6):
+    try:
+        async with httpx.AsyncClient(timeout=20) as c:
+            r = await c.get(url.rstrip("/") + "/search",
+                            params={"q": requete, "format": "json", "categories": "general", "language": "fr"})
+            if r.status_code != 200:
+                return []
+            data = r.json()
+            return [{"titre": res.get("title") or "", "url": res.get("url") or "", "extrait": res.get("content") or ""}
+                    for res in (data.get("results") or [])[:n]]
+    except Exception:
+        return []
+
+
+async def _rediger_ticket(valves, ticket, resultats):
+    if not valves.LLM_CLE:
+        return ""
+    sources = "\n".join("- %s : %s" % (s["titre"], s["extrait"][:200]) for s in resultats[:6])
+    prompt = ("Tu es un agent de support. Redige une reponse claire et professionnelle au ticket suivant, en "
+              "t'appuyant sur les sources donnees. Si les sources sont insuffisantes, donne une reponse genereuse "
+              "et indique les limites.\n\nTICKET : %s\n\nSOURCES :\n%s" % (ticket, sources or "(aucune source)"))
+    try:
+        async with httpx.AsyncClient(timeout=60) as c:
+            r = await c.post(valves.LLM_URL.rstrip("/") + "/chat/completions",
+                             headers={"Authorization": "Bearer " + valves.LLM_CLE},
+                             json={"model": valves.LLM_MODELE,
+                                   "messages": [{"role": "user", "content": prompt}], "temperature": 0.3})
+            if r.status_code != 200:
+                return ""
+            return (r.json()["choices"][0]["message"]["content"] or "").strip()
+    except Exception:
+        return ""
+
+
 class Tools:
     class Valves(BaseModel):
         MAX_IMAGES: int = Field(default=30, description="Nombre maximal d'images lues dans la conversation")
+        LLM_URL: str = Field(default="http://litellm:4000/v1", description="URL LiteLLM")
+        LLM_CLE: str = Field(default="", description="Cle API LiteLLM")
+        LLM_MODELE: str = Field(default="chat", description="Modele de redaction")
+        SEARXNG_URL: str = Field(default="http://searxng:8080", description="SearXNG interne")
 
     def __init__(self):
         self.valves = self.Valves()
+
+    async def ticket_support(self, ticket: str, __request__=None, __user__: dict = None,
+                             __chat_id__: str = None, __message_id__: str = None,
+                             __metadata__: dict = None, __event_emitter__=None) -> str:
+        """
+        Reponse a un ticket de support en UN seul appel : recherche des sources (SearXNG), redige une reponse
+        professionnelle, et la livre en Word editable + PDF envoyable joints a la reponse. Remplace recherche
+        + redaction + creation de document (3 tours LLM) par un seul geste.
+
+        :param ticket: Le texte du ticket (description du probleme ou de la demande).
+        :return: La reponse redigee, les sources, et les documents Word+PDF joints.
+        """
+        if not ticket or not ticket.strip():
+            return "Aucun ticket fourni : decris le probleme ou la demande dans le parametre ticket."
+        resultats = await _recherche_web(self.valves.SEARXNG_URL, ticket)
+        reponse = await _rediger_ticket(self.valves, ticket, resultats)
+        if not reponse:
+            reponse = ("Reponse non redigee (redaction LLM indisponible). Sources trouvees : " +
+                       (" ; ".join(s["titre"] for s in resultats[:5]) if resultats else "aucune") + ".")
+        sources_md = "\n".join("- [%s](%s)" % (s["titre"], s["url"]) for s in resultats[:6])
+        contenu = reponse + ("\n\n## Sources\n" + sources_md if sources_md else "")
+        lien = await self.creer_document_word_et_pdf("Reponse au ticket", contenu, __request__, __user__,
+                                                     __chat_id__, __message_id__, __metadata__, __event_emitter__)
+        return reponse + "\n\n" + lien
 
     async def _creer(self, ext, titre, contenu, request, user, chat_id, message_id, metadata, emetteur) -> str:
         meta = metadata or {}
@@ -586,6 +651,59 @@ class Tools:
         :return: Le nom et le lien du fichier joint, ou un message d'erreur.
         """
         return await self._creer("pdf", titre, contenu, __request__, __user__, __chat_id__, __message_id__, __metadata__, __event_emitter__)
+
+    async def creer_document_word_et_pdf(self, titre: str, contenu: str, __request__=None, __user__: dict = None,
+                                         __chat_id__: str = None, __message_id__: str = None, __metadata__: dict = None,
+                                         __event_emitter__=None) -> str:
+        """
+        Cree EN UN seul appel le Word (.docx) ET le PDF d'un meme contenu Markdown, et joint les deux fichiers
+        a la reponse : le rapport livrable aux deux formats (Word editable, PDF envoyable tel quel). Remplace
+        creer_document_word puis creer_document_pdf enchaines (2 tours LLM, deux rendus separes) par un seul geste.
+        Meme contenu Markdown que les autres outils : # titres, listes (- ou 1.), tableaux | a | b |, **gras**,
+        *italique*, et ![legende](image:N) pour une image de la conversation.
+
+        :param titre: Le titre du rapport (aussi utilise pour les noms des fichiers).
+        :param contenu: Le corps du rapport en Markdown, images comprises avec ![legende](image:N).
+        :return: Les noms et liens des deux fichiers joints, ou un message d'erreur.
+        """
+        meta = __metadata__ or {}
+        chat_id = __chat_id__ or meta.get("chat_id")
+        message_id = __message_id__ or meta.get("message_id")
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Creation du Word et du PDF...", "done": False}})
+        try:
+            blocs = blocs_markdown(contenu)
+            images = []
+            if any(b[0] == "image" for b in blocs):
+                if not chat_id:
+                    return "Impossible d'inserer des images : pas de conversation enregistree. Enleve les lignes ![...](image:N)."
+                images = (await images_de_la_conversation(chat_id, __user__))[: self.valves.MAX_IMAGES]
+            if __request__ is None or not __user__:
+                return "Fichiers construisibles mais impossibles a joindre (contexte Open WebUI absent)."
+            liens, averts = [], []
+            for ext in ("docx", "pdf"):
+                octets, _n_images, avert = await asyncio.to_thread(RENDUS[ext], titre, blocs, images)
+                nom = _nom_fichier(titre, ext)
+                entree = await joindre_fichier(__request__, __user__, octets, nom, MIMES[ext], chat_id, message_id, __event_emitter__)
+                liens.append("[" + nom + "](" + entree["url"] + ")")
+                if avert:
+                    averts += [NOMS[ext] + " : " + a for a in avert]
+        except ImportError as e:
+            return ("Bibliotheque manquante (" + str(e) + "). Dis a l'utilisateur que l'administrateur doit "
+                    "reinstaller l'outil Documents Office (./stack openwebui).")
+        except Exception as e:
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": "Echec", "done": True}})
+            return ("Erreur pendant la creation des fichiers (" + type(e).__name__ + " : " + str(e)[:300]
+                    + "). Dis-le tel quel a l'utilisateur.")
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Fichiers prets", "done": True}})
+        reponse = ("Le rapport est joint a ta reponse en deux formats : Word (editable) " + liens[0] + " et PDF "
+                   "(envoyable) " + liens[1] + ". Donne ces deux liens a l'utilisateur et resume en une ou deux "
+                   "phrases ce qu'il contient.")
+        if averts:
+            reponse += " Signale aussi : " + " ; ".join(averts) + "."
+        return reponse
 
     async def creer_classeur_excel(self, titre: str, contenu: str, __request__=None, __user__: dict = None,
                                    __chat_id__: str = None, __message_id__: str = None, __metadata__: dict = None,

@@ -5,7 +5,7 @@
       "id": "stack_health",
       "file": "stack_health.py",
       "name": "Supervision de la stack",
-      "description": "Verifie en un appel que tous les services actifs repondent.",
+      "description": "Verifie en un appel que tous les services actifs repondent ; tendance (disponibilite, services lents, alertes) ; diagnostic complet (etat + tendance + surveillance) en un seul bilan.",
       "requires": [
         "open-webui"
       ],
@@ -707,12 +707,13 @@
       "id": "docling_documents",
       "file": "docling_documents.py",
       "name": "Lecture de documents (Docling)",
-      "description": "Convertit un document en Markdown.",
+      "description": "Convertit un document en Markdown ; ingerer_document convertit + indexe en base de connaissance en un appel.",
       "requires": [
         "docling-serve"
       ],
       "valves": {
-        "BASE_URL": "http://docling-serve:5001"
+        "BASE_URL": "http://docling-serve:5001",
+        "NOM_BASE": "Documents ingérés"
       },
       "smoke": {
         "method": "etat_service",
@@ -852,7 +853,7 @@
       "id": "whisper_diarization",
       "file": "whisper_diarization.py",
       "name": "Transcription + diarisation des locuteurs",
-      "description": "Transcrit un fichier audio ou video et distingue les locuteurs (qui parle quand).",
+      "description": "Transcrit un fichier audio ou video et distingue les locuteurs (qui parle quand). Compte rendu de reunion en un appel : transcription + resume structure (decisions, actions) + document Word joint.",
       "requires": [
         "stt",
         "diarization"
@@ -860,30 +861,44 @@
       "valves": {
         "BASE_URL": "http://stt:8000",
         "DIAR_URL": "http://diarization:8010",
-        "MODELE": "whisper-1"
+        "MODELE": "whisper-1",
+        "LLM_URL": "http://litellm:4000/v1",
+        "LLM_CLE": "env:LITELLM_CLE_OI",
+        "LLM_MODELE": "chat"
       },
       "smoke": null,
       "refresh": [
         "BASE_URL",
-        "MODELE"
+        "MODELE",
+        "LLM_CLE"
       ]
     },
     {
       "id": "documents_office",
       "file": "documents_office.py",
       "name": "Documents Office (Word, PDF, Excel, PowerPoint)",
-      "description": "Crée un document Word, PDF, Excel ou PowerPoint depuis du Markdown, avec les images de la conversation, et le joint à la réponse.",
-      "requires": [
-        "open-webui"
-      ],
-      "valves": {},
-      "smoke": null
+   "description": "Crée un document Word, PDF, Excel ou PowerPoint depuis du Markdown, avec les images de la conversation, et le joint à la réponse. Un rapport aux deux formats (Word editable + PDF envoyable) en un seul appel. ticket_support : réponse à un ticket de support sourcée (SearXNG) et livrée en Word+PDF en un appel.",
+   "requires": [
+    "open-webui",
+    "litellm"
+   ],
+   "valves": {
+    "LLM_URL": "http://litellm:4000/v1",
+    "LLM_CLE": "env:LITELLM_CLE_OI",
+    "LLM_MODELE": "chat",
+    "SEARXNG_URL": "http://searxng:8080"
+   },
+   "refresh": [
+    "LLM_CLE",
+    "LLM_URL"
+   ],
+   "smoke": null
     },
     {
       "id": "extraction_factures",
       "file": "extraction_factures.py",
       "name": "Extraction de factures",
-      "description": "Lit une facture (PDF, scan, photo, Factur-X) jointe à la conversation, extrait les champs comptables et contrôle les calculs et les identifiants ; export Excel en lot.",
+      "description": "Lit une facture (PDF, scan, photo, Factur-X) jointe à la conversation, extrait les champs comptables et contrôle les calculs et les identifiants ; export Excel en lot ; synthèse de dépenses agrégée (totaux, par fournisseur, par mois) en un appel.",
       "requires": [
         "open-webui",
         "litellm"
@@ -920,11 +935,19 @@
       "id": "mail_imap",
       "file": "mail_imap.py",
       "name": "Boîte mail",
-      "description": "Lit la boîte mail IMAP de l'utilisateur (non lus, recherche, lecture sans marquer comme lu) et prépare des brouillons de réponse dans son dossier Brouillons. N'envoie jamais rien. Chaque utilisateur branche sa boîte dans ses réglages de l'outil.",
+      "description": "Lit la boîte mail IMAP de l'utilisateur (non lus, recherche, lecture sans marquer comme lu) et prépare des brouillons de réponse dans son dossier Brouillons. Trie les non lus en un seul appel (classification, résumé, brouillons). Recherche ciblée synthétisée en un seul appel (recherche + lecture des N mails + synthèse). N'envoie jamais rien. Chaque utilisateur branche sa boîte dans ses réglages de l'outil.",
       "requires": [
         "open-webui"
       ],
-      "valves": {},
+      "valves": {
+        "LLM_URL": "http://litellm:4000/v1",
+        "LLM_CLE": "env:LITELLM_CLE_OI",
+        "LLM_MODELE": "chat"
+      },
+      "refresh": [
+        "LLM_CLE",
+        "LLM_URL"
+      ],
       "smoke": null
     },
     {

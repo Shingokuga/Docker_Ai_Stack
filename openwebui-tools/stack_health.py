@@ -1,8 +1,8 @@
 """
 title: Supervision de la stack
 author: Stack Universelle AI
-version: 1.1.0
-description: Verifie en un appel que tous les services actifs de la stack repondent (etat et temps de reponse) ; tendance (disponibilite 24 h / 7 j, service le plus lent, dernieres alertes) d'apres l'historique de la surveillance.
+version: 1.2.0
+description: Verifie en un appel que tous les services actifs de la stack repondent (etat et temps de reponse) ; tendance (disponibilite 24 h / 7 j, service le plus lent, dernieres alertes) d'apres l'historique de la surveillance ; diagnostic complet (etat + tendance + surveillance) en un seul bilan.
 requirements: httpx, pydantic
 """
 
@@ -208,3 +208,39 @@ class Tools:
             texte.append("Disponibilite 24 h sous 100 % : " + ", ".join("%s %.1f %%" % (s, p) for p, s in bas))
         return json.dumps({"signature": "|".join(sorted(problemes)), "problemes": problemes, "texte": "\n".join(texte)},
                           ensure_ascii=False)
+
+    async def diagnostic_complet(self, jours: int = 7, __event_emitter__=None) -> str:
+        """
+        Diagnostic complet de la stack en UN seul appel : etat courant de tous les services, tendance
+        (disponibilite 24 h / periode, services lents, dernieres alertes) et etat de la surveillance.
+        Remplace etat_de_la_stack + tendance + veille enchaines (3 tours LLM) par un seul bilan agrege.
+        A utiliser quand l'utilisateur demande un diagnostic complet, « tout va-t-il bien », ou un bilan general.
+
+        :param jours: Periode de la tendance en jours (1 a 30, defaut 7).
+        :return: Un bilan unique en trois sections (etat, tendance, surveillance) et la marche a suivre si problemes.
+        """
+        jours = max(1, min(int(jours or 7), 30))
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Diagnostic complet de la stack...", "done": False}})
+        etat = await self.etat_de_la_stack()
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Tendance sur %d jours..." % jours, "done": False}})
+        tend = await self.tendance(jours=jours)
+        surveil, problemes = "(etat de la surveillance illisible)", []
+        try:
+            v = json.loads(await self.veille())
+            surveil = v.get("texte") or "(vide)"
+            problemes = sorted((v.get("problemes") or {}).keys())
+        except ValueError:
+            pass
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Diagnostic termine", "done": True}})
+        rapport = ["=== ETAT COURANT ===", etat, "", "=== TENDANCE (%d j) ===" % jours, tend,
+                   "", "=== SURVEILLANCE ===", surveil]
+        if problemes:
+            rapport += ["", "Problemes en cours signales par la surveillance : " + ", ".join(problemes),
+                        "Suggere a l'utilisateur le bouton « Signaler un probleme » sous ce message pour prevenir l'administrateur."]
+        else:
+            rapport += ["", "Aucun probleme en cours signale par la surveillance."]
+        return ("\n".join(rapport) + "\n\nPresente ce bilan a l'utilisateur tel quel (les trois sections), "
+                "sans rien recalculer toi-meme.")

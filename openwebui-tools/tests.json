@@ -29,6 +29,48 @@
    }
   },
   {
+   "id": "stack-diagnostic-complet",
+   "outil": "stack_health",
+   "fonction": "diagnostic_complet",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "ETAT COURANT",
+     "TENDANCE",
+     "SURVEILLANCE"
+    ],
+    "evenements": [
+     "Diagnostic complet",
+     "Diagnostic termine"
+    ]
+   },
+   "_note": "Composite PTC : etat + tendance + surveillance en un seul bilan (3 tours LLM economises)."
+  },
+  {
+   "id": "stack-tendance",
+   "outil": "stack_health",
+   "fonction": "tendance",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Bilan sur"
+    ]
+   },
+   "_note": "Tendance de sante sur N jours : disponibilite par service, lenteurs, alertes."
+  },
+  {
+   "id": "stack-veille",
+   "outil": "stack_health",
+   "fonction": "veille",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "surveillance"
+    ]
+   },
+   "_note": "Veille de surveillance : problemes en cours + disponibilite 24 h."
+  },
+  {
    "id": "web-recherche",
    "outil": "searxng_search",
    "fonction": "rechercher_web",
@@ -175,34 +217,34 @@
    "args": {
     "question": "Faut-il externaliser la maintenance informatique d'une PME de 40 salariés ou recruter une personne dédiée en interne ?"
    },
-    "attendu": {
-     "contient": [
-      "Synthèse du conseil",
-      "Classement des réponses",
-      "rang moyen",
-      "Détail des"
-     ]
-    },
-    "_note": "Conseil complet : 3 opinions + 3 revues anonymes + president (7 appels modele). Les criteres verifient les marqueurs deterministes de l'outil (synthese, classement avec agrégat « rang moyen », detail) ; le contenu du president varie d'un run a l'autre. Lent : GPU."
+   "attendu": {
+    "contient": [
+     "Synthèse du conseil",
+     "Classement des réponses",
+     "rang moyen",
+     "Détail des"
+    ]
    },
-   {
-    "id": "conseil-vote",
-    "outil": "conseil",
-    "fonction": "conseil",
-    "lent": true,
-    "limite": 900,
-    "args": {
-     "question": "Notre PME de 40 salariés doit choisir sa trajectoire pour 2027. Options : A. externaliser la maintenance informatique ; B. recruter un administrateur systèmes en interne ; C. passer par un prestataire géré à temps plein. Tranche."
-    },
-    "attendu": {
-     "contient": [
-      "Synthèse du conseil",
-      "## Verdict",
-      "Verdict majoritaire"
-     ]
-    },
-    "_note": "Chemin vote : la question propose des options explicites (A/B/C), le president doit rendre un vote majoritaire dans la section Verdict. Lent : GPU."
+   "_note": "Conseil complet : 3 opinions + 3 revues anonymes + president (7 appels modele). Les criteres verifient les marqueurs deterministes de l'outil (synthese, classement avec agrégat « rang moyen », detail) ; le contenu du president varie d'un run a l'autre. Lent : GPU."
+  },
+  {
+   "id": "conseil-vote",
+   "outil": "conseil",
+   "fonction": "conseil",
+   "lent": true,
+   "limite": 900,
+   "args": {
+    "question": "Notre PME de 40 salariés doit choisir sa trajectoire pour 2027. Options : A. externaliser la maintenance informatique ; B. recruter un administrateur systèmes en interne ; C. passer par un prestataire géré à temps plein. Tranche."
    },
+   "attendu": {
+    "contient": [
+     "Synthèse du conseil",
+     "## Verdict",
+     "Verdict majoritaire"
+    ]
+   },
+   "_note": "Chemin vote : la question propose des options explicites (A/B/C), le president doit rendre un vote majoritaire dans la section Verdict. Lent : GPU."
+  },
   {
    "id": "litellm-sante",
    "outil": "litellm_gateway",
@@ -642,24 +684,24 @@
     ]
    }
   },
-   {
-    "id": "s3-objets-tronque",
-    "outil": "rustfs_storage",
-    "fonction": "lister_objets",
-    "args": {
-     "bucket": "langfuse",
-     "prefixe": "events/",
-     "limite": 5
-    },
-    "attendu": {
-     "contient": [
-      "tronquee"
-     ]
-    },
-    "_note": "Le bucket contient des milliers d'evenements : une liste plafonnee doit signaler la troncature (sinon le modele croit que seuls les objets listes existent, puis echoue a les relire)."
+  {
+   "id": "s3-objets-tronque",
+   "outil": "rustfs_storage",
+   "fonction": "lister_objets",
+   "args": {
+    "bucket": "langfuse",
+    "prefixe": "events/",
+    "limite": 5
    },
-   {
-    "id": "s3-ecrire",
+   "attendu": {
+    "contient": [
+     "tronquee"
+    ]
+   },
+   "_note": "Le bucket contient des milliers d'evenements : une liste plafonnee doit signaler la troncature (sinon le modele croit que seuls les objets listes existent, puis echoue a les relire)."
+  },
+  {
+   "id": "s3-ecrire",
    "outil": "rustfs_storage",
    "fonction": "ecrire_texte",
    "args": {
@@ -893,9 +935,22 @@
    },
    "attendu": {
     "contient": [
-     "impossible"
+     "aucun fichier avec l'identifiant"
     ]
-   }
+   },
+   "_note": "Identifiant inconnu : message clair (depuis le refactor _lire_source de B51), pas de crash."
+  },
+  {
+   "id": "docling-ingerer-sans-source",
+   "outil": "docling_documents",
+   "fonction": "ingerer_document",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucun document a lire"
+    ]
+   },
+   "_note": "Composite PTC : conversion + indexation en un appel. Sans adresse ni fichier joint : demande d'en fournir un."
   },
   {
    "id": "comfyui-etat",
@@ -1179,6 +1234,30 @@
    "_note": "Le MP3 est synthetise par Kokoro (« Bonjour, ceci est un test de transcription automatique ») : aller-retour voix -> texte."
   },
   {
+   "id": "compte-rendu-rien",
+   "outil": "whisper_diarization",
+   "fonction": "compte_rendu_reunion",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucun enregistrement"
+    ]
+   }
+  },
+  {
+   "id": "compte-rendu-url-injoignable",
+   "outil": "whisper_diarization",
+   "fonction": "compte_rendu_reunion",
+   "args": {
+    "url": "http://exemple.invalid/a.mp3"
+   },
+   "attendu": {
+    "contient": [
+     "Erreur de transcription"
+    ]
+   }
+  },
+  {
    "id": "office-word",
    "outil": "documents_office",
    "fonction": "creer_document_word",
@@ -1231,6 +1310,41 @@
      }
     ]
    }
+  },
+  {
+   "id": "office-word-pdf",
+   "outil": "documents_office",
+   "fonction": "creer_document_word_et_pdf",
+   "args": {
+    "titre": "Rapport Test",
+    "contenu": "# Titre un\n\nTexte **gras**.\n\n| Nom | Valeur |\n|---|---|\n| alpha | 10 |"
+   },
+   "simuler_envoi": true,
+   "attendu": {
+    "contient": [
+     "deux formats",
+     "Word (editable)"
+    ],
+    "envois": [
+     {
+      "nom": "\\.docx$",
+      "entete": "PK",
+      "entrees": [
+       "word/document.xml"
+      ],
+      "texte": [
+       "Titre un",
+       "alpha"
+      ]
+     },
+     {
+      "nom": "\\.pdf$",
+      "entete": "%PDF",
+      "min_taille": 2000
+     }
+    ]
+   },
+   "_note": "Composite PTC : le meme contenu en Word et en PDF en un seul appel (2 tours LLM economises)."
   },
   {
    "id": "office-excel",
@@ -1313,6 +1427,20 @@
     ]
    },
    "_note": "Une image demandee mais absente de la conversation : le document est quand meme produit, avec un avertissement."
+  },
+  {
+   "id": "ticket-support-sans-ticket",
+   "outil": "documents_office",
+   "fonction": "ticket_support",
+   "args": {
+    "ticket": ""
+   },
+   "attendu": {
+    "contient": [
+     "Aucun ticket fourni"
+    ]
+   },
+   "_note": "Composite PTC : réponse ticket en un appel (recherche + rédaction + Word/PDF). Ticket vide : demande d'en décrire un."
   },
   {
    "id": "factures-identifiants-valides",
@@ -1466,6 +1594,30 @@
    }
   },
   {
+   "id": "factures-synthese-sans-joint",
+   "outil": "extraction_factures",
+   "fonction": "synthese_depenses",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucune facture a synthetiser"
+    ]
+   },
+   "_note": "Composite PTC : bilan de dépenses agrégé en un appel. Sans facture jointe : demande d'en joindre une."
+  },
+  {
+   "id": "factures-traiter-sans-joint",
+   "outil": "extraction_factures",
+   "fonction": "traiter_factures",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Aucune facture a traiter"
+    ]
+   },
+   "_note": "Fonction principale d'extraction : sans facture jointe, demande d'en joindre une (degradation propre)."
+  },
+  {
    "id": "agenda-evenements-non-configure",
    "outil": "agenda_caldav",
    "fonction": "agenda_evenements",
@@ -1565,6 +1717,32 @@
      "Brouillon enregistre"
     ]
    }
+  },
+  {
+   "id": "mail-triage-non-configure",
+   "outil": "mail_imap",
+   "fonction": "triage_mail",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "pas encore branchee"
+    ]
+   },
+   "_note": "Composite PTC : triage des non lus en un appel (lecture, classification, resumes, brouillons). Sans reglages personnels : explique comment brancher. Test contre un vrai serveur : ./stack test-mail."
+  },
+  {
+   "id": "mail-recherche-non-configure",
+   "outil": "mail_imap",
+   "fonction": "recherche_mail",
+   "args": {
+    "texte": "facture"
+   },
+   "attendu": {
+    "contient": [
+     "pas encore branchee"
+    ]
+   },
+   "_note": "Composite PTC : recherche ciblée + lecture des N mails + synthèse en un appel. Sans réglages personnels : explique comment brancher. Test contre un vrai serveur : ./stack test-mail."
   },
   {
    "id": "web-lire-page",
@@ -4402,22 +4580,22 @@
      ]
     }
    },
-    "attendu": {
-     "type": "str",
-     "min_longueur": 200,
-     "contient": [
-      "|",
-      "### Services",
-      "Signalements des utilisateurs"
-     ],
-     "absent": [
-      "Traceback",
-      "Reserve aux administrateurs"
-     ]
-    }
-   },
-   {
-    "id": "veille-hebdo",
+   "attendu": {
+    "type": "str",
+    "min_longueur": 200,
+    "contient": [
+     "|",
+     "### Services",
+     "Signalements des utilisateurs"
+    ],
+    "absent": [
+     "Traceback",
+     "Reserve aux administrateurs"
+    ]
+   }
+  },
+  {
+   "id": "veille-hebdo",
    "outil": "veille",
    "fonction": "pipe",
    "args": {

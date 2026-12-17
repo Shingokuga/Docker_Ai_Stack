@@ -502,6 +502,102 @@ class Tools:
         return ("Classeur joint : [%s](%s) — %d facture(s) lue(s)%s.\n%s\n\nDonne ce lien a l'utilisateur, avec le bilan."
                 % (nom, entree["url"], len(lues), (", %d illisible(s) : %s" % (len(rates), " ; ".join(rates))) if rates else "", "\n".join(bilan)))
 
+    async def traiter_factures(self, fichiers: str = "", __files__: list = None,
+                               __user__: dict = None, __request__=None, __metadata__: dict = None,
+                               __event_emitter__=None) -> str:
+        """
+        Traite TOUTES les factures jointes en UN seul appel : lit chaque facture, en extrait les champs
+        comptables (fournisseur, SIREN/SIRET, TVA intracommunautaire, numero, dates, lignes, HT/TVA/TTC, IBAN),
+        controle les calculs ET les identifiants (cles de controle SIREN/SIRET/TVA/IBAN), puis joint un classeur
+        Excel. Remplace extraire_facture + verifier_identifiants + exporter_factures_excel en un seul geste :
+        un seul aller-retour au lieu d'en chainer trois, pour le meme resultat.
+
+        :param fichiers: Noms des fichiers separes par des virgules, ou vide pour toutes les factures jointes.
+        :return: Le detail de chaque facture (champs + anomalies), le bilan des controles, et le lien du classeur.
+        """
+        joints = _joints(__files__, fichiers)[: self.valves.MAX_FACTURES]
+        if not joints:
+            return ("Aucune facture a traiter : joins les fichiers (PDF, scan, photo) a la conversation. Fichiers joints : "
+                    + (", ".join(_nom_joint(f) for f in (__files__ or []) if isinstance(f, dict)) or "aucun") + ".")
+        lues, rates = [], []
+        for i, j in enumerate(joints, 1):
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": "Facture %d/%d : %s" % (i, len(joints), _nom_joint(j)), "done": False}})
+            try:
+                nom, octets = await _lire(_id_joint(j), __user__)
+                d, source = await self._extraire(nom, octets)
+                lues.append((nom, d, controler(d), source))
+            except Exception as e:
+                rates.append("%s (%s)" % (_nom_joint(j), str(e)[:120]))
+        if not lues:
+            return "Aucune facture n'a pu etre lue : " + " ; ".join(rates)
+        corps = "\n\n".join(resume(nom, d, ctrl, source) for nom, d, ctrl, source in lues)
+        meta = __metadata__ or {}
+        nom_xlsx = "factures-" + datetime.now().strftime("%Y%m%d-%H%M") + ".xlsx"
+        if __request__ is not None and __user__:
+            try:
+                entree = await joindre_fichier(__request__, __user__, classeur(lues), nom_xlsx,
+                                               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                               meta.get("chat_id"), meta.get("message_id"), __event_emitter__)
+                lien = "Classeur Excel joint : [%s](%s)." % (nom_xlsx, entree["url"])
+            except Exception as e:
+                lien = "Classeur Excel non joint (%s) ; le detail ci-dessus reste valable." % str(e)[:120]
+        else:
+            lien = "Classeur Excel non produit (contexte Open WebUI absent) ; le detail ci-dessus reste valable."
+        bilan = ["- %s : %s" % (n, "coherente" if not c else "%d erreur(s), %d point(s) a verifier" % (
+            sum(1 for x in c if x[0] == "erreur"), sum(1 for x in c if x[0] != "erreur"))) for n, _, c, _ in lues]
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Factures traitees", "done": True}})
+        return (corps + "\n\n" + lien + "\nBilan : %d facture(s) lue(s)%s.\n%s\n\n"
+                "Presente ce detail a l'utilisateur tel quel, avec les anomalies et le lien du classeur. Ne recalcule rien toi-meme."
+                % (len(lues), (", %d illisible(s) : %s" % (len(rates), " ; ".join(rates))) if rates else "", "\n".join(bilan)))
+
+    async def synthese_depenses(self, fichiers: str = "", __files__: list = None,
+                                __user__: dict = None, __request__=None, __metadata__: dict = None,
+                                __event_emitter__=None) -> str:
+        """
+        Synthese de depenses en UN seul appel : lit toutes les factures jointes, en extrait les montants,
+        agrege en code (totaux HT/TVA/TTC, par fournisseur, par mois, plus grosses factures) et joint un
+        classeur Excel avec une feuille de synthese. Remplace N x (extraire + controler + exporter) par un
+        seul geste pour un bilan de depenses agrege, pret a presenter.
+
+        :param fichiers: Noms des fichiers separes par des virgules, ou vide pour toutes les factures jointes.
+        :return: Le bilan agrege (totaux, par fournisseur, par mois, plus grosses factures) et le lien du classeur.
+        """
+        joints = _joints(__files__, fichiers)[: self.valves.MAX_FACTURES]
+        if not joints:
+            return ("Aucune facture a synthetiser : joins les fichiers (PDF, scan, photo) a la conversation. Fichiers joints : "
+                    + (", ".join(_nom_joint(f) for f in (__files__ or []) if isinstance(f, dict)) or "aucun") + ".")
+        lues, rates = [], []
+        for i, j in enumerate(joints, 1):
+            if __event_emitter__:
+                await __event_emitter__({"type": "status", "data": {"description": "Facture %d/%d : %s" % (i, len(joints), _nom_joint(j)), "done": False}})
+            try:
+                nom, octets = await _lire(_id_joint(j), __user__)
+                d, source = await self._extraire(nom, octets)
+                lues.append((nom, d, controler(d), source))
+            except Exception as e:
+                rates.append("%s (%s)" % (_nom_joint(j), str(e)[:120]))
+        if not lues:
+            return "Aucune facture n'a pu etre lue : " + " ; ".join(rates)
+        agg = _agreger(lues)
+        meta = __metadata__ or {}
+        nom_xlsx = "synthese-depenses-" + datetime.now().strftime("%Y%m%d-%H%M") + ".xlsx"
+        if __request__ is not None and __user__:
+            try:
+                entree = await joindre_fichier(__request__, __user__, classeur_synthese(lues, agg), nom_xlsx,
+                                               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                               meta.get("chat_id"), meta.get("message_id"), __event_emitter__)
+                lien = "Classeur Excel joint : [%s](%s)." % (nom_xlsx, entree["url"])
+            except Exception as e:
+                lien = "Classeur Excel non joint (%s) ; le bilan ci-dessus reste valable." % str(e)[:120]
+        else:
+            lien = "Classeur Excel non produit (contexte Open WebUI absent) ; le bilan ci-dessus reste valable."
+        if __event_emitter__:
+            await __event_emitter__({"type": "status", "data": {"description": "Synthese de depenses", "done": True}})
+        return (_rapport_synthese(lues, agg, rates) + "\n\n" + lien +
+                "\n\nPresente ce bilan a l'utilisateur tel quel. Ne recalcule rien toi-meme.")
+
     async def verifier_identifiants(self, siren: str = "", siret: str = "", tva_intracom: str = "", iban: str = "") -> str:
         """
         Verifie la cle de controle d'un SIREN, d'un SIRET, d'un numero de TVA intracommunautaire francais ou d'un
@@ -532,6 +628,92 @@ class Tools:
         if iban:
             res.append("IBAN %s : %s" % (iban, "cle valide" if iban_valide(iban) else "INVALIDE (cle de controle)"))
         return "\n".join(res) or "Donne au moins un numero (siren, siret, tva_intracom ou iban)."
+
+
+def _agreger(lues):
+    tot = {"ht": 0.0, "tva": 0.0, "ttc": 0.0}
+    par_fourn, par_mois = {}, {}
+    for nom, d, ctrl, source in lues:
+        t = d.get("totaux") or {}
+        ht, tva, ttc = _nombre(t.get("ht")), _nombre(t.get("tva")), _nombre(t.get("ttc"))
+        tot["ht"] += ht
+        tot["tva"] += tva
+        tot["ttc"] += ttc
+        four = (d.get("fournisseur") or {}).get("nom") or "Fournisseur inconnu"
+        pf = par_fourn.setdefault(four, {"ht": 0.0, "ttc": 0.0, "nb": 0})
+        pf["ht"] += ht
+        pf["ttc"] += ttc
+        pf["nb"] += 1
+        mois = str(d.get("date") or "")[:7]
+        if len(mois) == 7:
+            pm = par_mois.setdefault(mois, {"ht": 0.0, "ttc": 0.0, "nb": 0})
+            pm["ht"] += ht
+            pm["ttc"] += ttc
+            pm["nb"] += 1
+    grosses = sorted(lues, key=lambda x: _nombre((x[1].get("totaux") or {}).get("ttc")), reverse=True)[:5]
+    return {"tot": tot, "par_fourn": par_fourn, "par_mois": par_mois, "grosses": grosses, "nb": len(lues)}
+
+
+def _rapport_synthese(lues, agg, rates):
+    tot = agg["tot"]
+    lignes = ["Synthese de %d facture(s) : total HT %s, TVA %s, TTC %s." % (
+        agg["nb"], _eur(tot["ht"]), _eur(tot["tva"]), _eur(tot["ttc"]))]
+    if agg["par_fourn"]:
+        lignes.append("Par fournisseur :")
+        for four, v in sorted(agg["par_fourn"].items(), key=lambda kv: kv[1]["ttc"], reverse=True):
+            lignes.append("- %s : %s TTC (%d facture(s))" % (four, _eur(v["ttc"]), v["nb"]))
+    if agg["par_mois"]:
+        lignes.append("Par mois :")
+        for m, v in sorted(agg["par_mois"].items()):
+            lignes.append("- %s : %s TTC (%d facture(s))" % (m, _eur(v["ttc"]), v["nb"]))
+    if agg["grosses"]:
+        lignes.append("Plus grosses factures :")
+        for nom, d, ctrl, source in agg["grosses"]:
+            lignes.append("- %s : %s TTC" % (nom, _eur(_nombre((d.get("totaux") or {}).get("ttc")))))
+    if rates:
+        lignes.append("Illisible(s) : %s" % " ; ".join(rates))
+    return "\n".join(lignes)
+
+
+def classeur_synthese(lues, agg) -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    f0 = wb.active
+    f0.title = "Synthese"
+    tot = agg["tot"]
+    f0.append(["Total HT", _nombre(tot["ht"])])
+    f0.append(["Total TVA", _nombre(tot["tva"])])
+    f0.append(["Total TTC", _nombre(tot["ttc"])])
+    f0.append(["Nombre de factures", agg["nb"]])
+    f0.append([])
+    f0.append(["Par fournisseur", "TTC", "Nb"])
+    for four, v in sorted(agg["par_fourn"].items(), key=lambda kv: kv[1]["ttc"], reverse=True):
+        f0.append([four, _nombre(v["ttc"]), v["nb"]])
+    f0.append([])
+    f0.append(["Par mois", "TTC", "Nb"])
+    for m, v in sorted(agg["par_mois"].items()):
+        f0.append([m, _nombre(v["ttc"]), v["nb"]])
+    f1 = wb.create_sheet("Factures")
+    f1.append(["Fichier", "Numero", "Date", "Fournisseur", "Total HT", "TVA", "Total TTC"])
+    for nom, d, ctrl, source in lues:
+        four = (d.get("fournisseur") or {}).get("nom")
+        t = d.get("totaux") or {}
+        f1.append([nom, d.get("numero"), d.get("date"), four, _nombre(t.get("ht")), _nombre(t.get("tva")), _nombre(t.get("ttc"))])
+    gras, fond = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="1F4E79")
+    for f in (f0, f1):
+        for c in f[1]:
+            c.font, c.fill = gras, fond
+        for i, col in enumerate(f.columns, 1):
+            f.column_dimensions[get_column_letter(i)].width = min(45, max(10, max(len(str(c.value or "")) for c in col) + 2))
+    for ligne in f1.iter_rows(min_row=2):
+        for c in ligne[4:7]:
+            c.number_format = '#,##0.00 "€"'
+    sortie = io.BytesIO()
+    wb.save(sortie)
+    return sortie.getvalue()
 
 
 def classeur(lues) -> bytes:
