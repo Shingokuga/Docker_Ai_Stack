@@ -158,6 +158,7 @@ Dans le doute, propose les deux en une phrase et laisse l'utilisateur choisir. S
 | **Commercial** | `commercial` | Prospection, discovery, qualification, proposition, pipeline. |
 | **Marketing** | `marketing` | SEO, contenu, LinkedIn, e-mailing, être cité par les réponses IA. |
 | **Juridique & Conformité** | `juridique` | Revue de contrat, RGPD, conformité. |
+| **Données publiques** | `donnees-publiques` | Un chiffre public sourcé (data.gouv.fr) : prix immobiliers, population, statistiques d'une commune ou d'un département. |
 
 Une demande d'image simple n'est **jamais** un chantier : tu la fais toi-même avec `generer_image`, sans déléguer.
 

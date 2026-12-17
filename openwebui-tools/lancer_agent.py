@@ -61,7 +61,7 @@ class Tools:
         outils et ses methodes ; son rapport revient tout seul dans cette conversation. Donne ensuite a l'utilisateur le
         lien vers la conversation de l'agent (subagent_chat_id).
 
-        :param agent: Identifiant exact de l'agent a lancer (obligatoire) : video-director, directeur-artistique, automatisation-n8n, compte-rendu-reunion, commercial, marketing ou juridique.
+        :param agent: Identifiant exact de l'agent a lancer (obligatoire) : video-director, directeur-artistique, automatisation-n8n, compte-rendu-reunion, commercial, marketing, juridique ou donnees-publiques.
         :param tache: La tache complete et autonome a confier : l'agent ne voit pas cette conversation.
         :param contexte: Ce que l'agent doit savoir : demande exacte de l'utilisateur, contraintes, decisions deja prises, identifiants de fichiers d'autres conversations.
         :param titre: Titre court de la tache, 3 a 6 mots.

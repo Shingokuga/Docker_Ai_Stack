@@ -550,6 +550,14 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
     # a un modele qui ne sait pas les lire (llama.cpp sans mmproj rejetterait toute la requete).
     if agent.get("capabilities"):
         corps["meta"]["capabilities"] = dict(agent["capabilities"])
+    # Fonctionnalites actives des l'ouverture d'une conversation avec cet agent (ex. ["code_interpreter"] : les calculs
+    # passent par du vrai code, jamais de tete). L'utilisateur peut toujours les couper dans la barre de saisie.
+    if agent.get("features_defaut"):
+        corps["meta"]["defaultFeatureIds"] = list(agent["features_defaut"])
+    # Plafond de tours d'appels d'outils par reponse, lu par le filtre global plafond_appels_outils (sans lui, c'est le
+    # reglage d'Open WebUI : 1024). Absent = aucun plafond propre a cet agent.
+    if agent.get("max_appels_outils"):
+        corps["meta"]["max_tool_calls"] = int(agent["max_appels_outils"])
     if agent.get("interne"):
         # Agent d'usage interne (appele par l'interface, ex. le bouton Reformuler) : absent du selecteur, sans aucun
         # outil integre (il ne fait que reecrire un texte).

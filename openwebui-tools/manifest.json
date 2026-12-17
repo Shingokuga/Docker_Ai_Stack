@@ -60,6 +60,18 @@
       "smoke": null
     },
     {
+      "id": "plafond_appels_outils",
+      "file": "plafond_appels_outils.py",
+      "name": "Plafond d'appels d'outils",
+      "description": "Filtre global : limite, agent par agent, le nombre de tours d'appels d'outils d'une réponse (champ max_appels_outils du manifest d'agents) ; au plafond, le modèle répond avec ce qu'il a déjà lu. Un agent sans plafond n'est pas touché.",
+      "requires": [
+        "open-webui"
+      ],
+      "type": "filter",
+      "valves": {},
+      "smoke": null
+    },
+    {
       "id": "donnees_sensibles",
       "file": "donnees_sensibles.py",
       "name": "Données sensibles",

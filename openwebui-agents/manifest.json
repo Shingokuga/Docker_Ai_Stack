@@ -1,5 +1,5 @@
 {
-  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script). acces : 'admin' = agent lisible par les seuls administrateurs ; sans acces, il est partage en lecture avec le groupe des comptes non admin (GROUPE_UTILISATEURS du .env, defaut « Utilisateurs », cree par ./stack agents). default_groupe : true = modele par defaut des membres de ce groupe.",
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script). acces : 'admin' = agent lisible par les seuls administrateurs ; sans acces, il est partage en lecture avec le groupe des comptes non admin (GROUPE_UTILISATEURS du .env, defaut « Utilisateurs », cree par ./stack agents). default_groupe : true = modele par defaut des membres de ce groupe. features_defaut : fonctionnalites actives des l'ouverture d'une conversation avec l'agent (ex. [\"code_interpreter\"]). max_appels_outils : plafond de tours d'appels d'outils par reponse (filtre global plafond_appels_outils) ; au plafond, l'agent repond avec ce qu'il a lu ; absent = aucun plafond propre.",
   "knowledge": [
     {
       "id": "video-hyperframes",
@@ -571,6 +571,58 @@
       ]
     },
     {
+      "id": "donnees-publiques",
+      "name": "Données publiques",
+      "dir": "donnees-publiques",
+      "base_model": "chat",
+      "requires": [
+        "open-webui"
+      ],
+      "sets": [
+        "clients"
+      ],
+      "description": "Répond aux questions chiffrées avec les données ouvertes de data.gouv.fr (prix immobiliers, population, entreprises, statistiques locales) : chaque chiffre avec sa source, son producteur et sa date.",
+      "limites": "- Ne lit que les tableaux publiés sur data.gouv.fr (CSV, Excel) : pas les gros fichiers bruts ni les API tierces, dont il donne seulement le lien.\n- Les recherches partent vers data.gouv.fr (service public) : n'y mettez pas d'informations privées.\n- Statistiques et agrégats uniquement : aucune recherche sur des personnes.\n- La donnée a la fraîcheur de sa dernière publication, indiquée dans les sources.",
+      "validation": "- Vérifiez la source citée avant d'utiliser un chiffre dans un document engageant (estimation, rapport, délibération).",
+      "prompt": "prompt.md",
+      "outil_skills": false,
+      "knowledge": [],
+      "tools": [
+        "server:mcp:datagouv"
+      ],
+      "tags": [
+        "Données",
+        "Métier"
+      ],
+      "suggestions": [
+        {
+          "title": [
+            "Prix de l'immobilier",
+            "dans une commune"
+          ],
+          "content": "Quel est le prix médian au m² des appartements à Lyon 6e, et comment il a évolué sur un an ?"
+        },
+        {
+          "title": [
+            "Portrait d'une commune",
+            "population et revenus"
+          ],
+          "content": "Fais-moi le portrait chiffré de la commune d'Annecy : population, évolution, revenus. Avec les sources."
+        },
+        {
+          "title": [
+            "Quelles données existent",
+            "sur un sujet"
+          ],
+          "content": "Quels jeux de données publics existent sur la qualité de l'eau potable, et qui les publie ?"
+        }
+      ],
+      "features_defaut": [
+        "code_interpreter"
+      ],
+      "max_appels_outils": 60
+    },
+    {
       "id": "orchestrateur",
       "name": "L'orchestrateur",
       "dir": "orchestrateur",
@@ -650,7 +702,8 @@
         "compte-rendu-reunion",
         "commercial",
         "marketing",
-        "juridique"
+        "juridique",
+        "donnees-publiques"
       ],
       "acces": "admin"
     },
@@ -730,7 +783,8 @@
         "compte-rendu-reunion",
         "commercial",
         "marketing",
-        "juridique"
+        "juridique",
+        "donnees-publiques"
       ],
       "default_groupe": true
     },
