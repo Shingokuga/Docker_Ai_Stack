@@ -1500,6 +1500,18 @@
    "_note": "Composite PTC : traduction d'un document en un appel (extraction Docling + traduction par blocs + Word/PDF). Aucun document fourni : demande une adresse ou un fichier joint."
   },
   {
+   "id": "documents-compte-rendu-sans-jeton",
+   "outil": "documents_office",
+   "fonction": "compte_rendu_conversation",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "Contexte de requete indisponible"
+    ]
+   },
+   "_note": "Composite PTC : compte-rendu d'une conversation en un appel ; la suite lance sans jeton d'auth -> degradation propre (le cas « sans chat_id » est couvert par le harnais)."
+  },
+  {
    "id": "factures-identifiants-valides",
    "outil": "extraction_factures",
    "fonction": "verifier_identifiants",
