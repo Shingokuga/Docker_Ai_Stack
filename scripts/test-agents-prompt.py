@@ -92,8 +92,10 @@ def main():
         corps = [c for ch, c in api.ecritures if ch.endswith(("/update", "/create")) and c.get("params")]
         return (corps[0]["meta"].get("builtinTools") if corps else "aucun envoi")
 
-    if builtin({"outil_skills": False}) == {"subagents": False, "skills": False} and builtin({}) == {"subagents": False}:
-        print("OK  outil_skills false : builtinTools.skills a false, et seulement pour cet agent ; delegate_task retire partout")
+    # tools et models coupes pour tous les agents (aucun agent ne cree d'outil ni ne modifie un modele)
+    partout = {"subagents": False, "tools": False, "models": False}
+    if builtin({"outil_skills": False}) == dict(partout, skills=False) and builtin({}) == partout:
+        print("OK  outil_skills false : builtinTools.skills a false, et seulement pour cet agent ; delegate_task, tools et models retires partout")
     else:
         print("ECHEC : outil_skills mal applique : %r / %r" % (builtin({"outil_skills": False}), builtin({})))
         echecs += 1

@@ -20,6 +20,15 @@ def main():
     with open(os.path.join(ROOT, "openwebui-prompts", "prompts.json"), encoding="utf-8") as f:
         donnees = json.load(f)
     voulus = donnees["prompts"]
+    # Modules (config/modules.json) : seules les sections choisies sont installees ; les autres sont retirees.
+    try:
+        import modules as _modules
+        hors = _modules.toutes_sections() - _modules.sections_actives()
+    except (ImportError, OSError, ValueError) as e:
+        warn("modules : catalogue illisible (" + str(e) + "), toutes les sections sont installees")
+        hors = set()
+    exclus = [p for p in voulus if p.get("tags") and p["tags"][0] in hors]
+    voulus = [p for p in voulus if p not in exclus]
     api, _ = connect()
     code, rep = api.call("GET", "/api/v1/prompts/")
     existants = {p["command"].lstrip("/"): p for p in items(rep)} if code == 200 else {}
@@ -44,11 +53,11 @@ def main():
         if action != "inchange" and pid:
             api.call("POST", "/api/v1/prompts/id/%s/access/update" % pid, {"access_grants": GRANT_ALL_READ})
         info("/%s : %s" % (p["command"], action))
-    for commande in donnees.get("retires", []):
+    for commande in list(donnees.get("retires", [])) + [p["command"] for p in exclus]:
         cur = existants.get(commande)
         if cur:
             code, _ = api.call("DELETE", "/api/v1/prompts/id/%s/delete" % cur["id"])
-            info("/%s : supprime (retire du depot)" % commande) if code == 200 else err("/%s : suppression en echec" % commande)
+            info("/%s : supprime (retire du depot ou module non installe)" % commande) if code == 200 else err("/%s : suppression en echec" % commande)
     (warn if echecs else ok)("%d prompt(s) synchronise(s)%s" % (len(voulus) - echecs, ", %d en echec" % echecs if echecs else ""))
     return 1 if echecs else 0
 

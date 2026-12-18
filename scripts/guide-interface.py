@@ -49,7 +49,17 @@ def liens(env):
         return {}
     base = env.get("BASE_DOMAIN") or "local"
     sfx = env.get("HTTPS_PORT_SUFFIX") or ""
-    return {"n8n": "https://automatisation.%s%s" % (base, sfx), "portainer": "https://admin.%s%s" % (base, sfx)}
+    res = {"n8n": "https://automatisation.%s%s" % (base, sfx), "portainer": "https://admin.%s%s" % (base, sfx)}
+    try:
+        import modules as _modules
+        actifs = _modules.modules_actifs()
+        if "automatisations" not in actifs:
+            res.pop("n8n")
+        if "administration" not in actifs:
+            res.pop("portainer")
+    except (ImportError, OSError, ValueError):
+        pass
+    return res
 
 
 def donnees(env):
@@ -58,8 +68,13 @@ def donnees(env):
     sets = {s.strip() for s in (env.get("AGENT_SET") or "clients").split(",") if s.strip()}
     os.makedirs(os.path.join(MARQUE, "agents"), exist_ok=True)
     agents, skills, vus = [], [], set()
+    try:  # modules (config/modules.json) : agents, sections de modeles et liens des modules installes seulement
+        import modules as _modules
+        exclus, hors = _modules.agents_exclus(), _modules.toutes_sections() - _modules.sections_actives()
+    except (ImportError, OSError, ValueError):
+        exclus, hors = set(), set()
     for a in manifest["agents"]:
-        if a.get("sets") and not (set(a["sets"]) & sets) or a.get("interne"):
+        if a.get("sets") and not (set(a["sets"]) & sets) or a.get("interne") or a["id"] in exclus:
             continue
         dossier = os.path.join(AGENTS_DIR, a["dir"])
         icone = os.path.join(dossier, "icone.png")
@@ -83,6 +98,8 @@ def donnees(env):
     prompts = []
     for p in charger(os.path.join(ROOT, "openwebui-prompts", "prompts.json"))["prompts"]:
         tags = p.get("tags") or []
+        if tags and tags[0] in hors:
+            continue
         prompts.append({"commande": p["command"], "nom": p["name"],
                         "theme": THEMES.get(tags[0], tags[0].capitalize()) if tags else "Divers"})
     return {"genere": time.strftime("%Y-%m-%d %H:%M"), "agents": agents, "prompts": prompts, "skills": skills,

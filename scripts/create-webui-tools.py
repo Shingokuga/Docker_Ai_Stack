@@ -269,6 +269,28 @@ EDIT_NODES = [
 ]
 
 
+def desactiver_generation_images(api, problemes):
+    """Module Images non installe : la connexion ComfyUI de la stack est retiree des reglages Images (le bouton
+    « Image » du chat disparait), les connexions ajoutees a la main restent."""
+    code, conf = api.call("GET", "/api/v1/images/config")
+    if code != 200 or not isinstance(conf, dict):
+        return
+    autres = [c for c in (conf.get("IMAGE_CONNECTIONS") or []) if c.get("id") != IMAGE_CONNECTION_ID]
+    if len(autres) == len(conf.get("IMAGE_CONNECTIONS") or []) and not (conf.get("ENABLE_IMAGE_GENERATION") and not autres):
+        return
+    corps = dict(conf, IMAGE_CONNECTIONS=autres)
+    if not autres:
+        corps.update(ENABLE_IMAGE_GENERATION=False, ENABLE_IMAGE_EDIT=False)
+    for cle in ("IMAGE_GENERATION_DEFAULT_MODEL", "IMAGE_EDIT_DEFAULT_MODEL"):
+        if str(corps.get(cle) or "").startswith(IMAGE_CONNECTION_ID + ":"):
+            corps[cle] = ""
+    code, rep = api.call("POST", "/api/v1/images/config/update", corps)
+    if code != 200:
+        problemes.append(("generation d'images", "desactivation refusee (" + str(code) + ")"))
+    else:
+        info("Module Images non installe : generation d'images native retiree")
+
+
 def configurer_generation_images(api, env, problemes):
     """Reglages admin > Images : generation native d'Open WebUI branchee sur ComfyUI / MiniMax H3 Image.
 
@@ -375,6 +397,13 @@ def main():
 
     info("Services actifs : " + ", ".join(sorted(s for s in active if not s.endswith("-init"))))
     crees, majs, ignores, problemes, ids_actifs = [], [], [], [], []
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import modules as _modules
+        exclus_modules = _modules.outils_exclus()
+    except (ImportError, OSError, ValueError) as e:
+        warn("modules : catalogue illisible (" + str(e) + "), aucun outil exclu")
+        exclus_modules = set()
 
     for t in manifest["tools"]:
         if ONLY and t["id"] not in ONLY:
@@ -388,6 +417,14 @@ def main():
                                 else "instance client : suppression refusee (" + str(code) + ")"))
             else:
                 ignores.append((t["name"], "instance client : outil d'administration non installe"))
+            continue
+        if t["id"] in exclus_modules:
+            # outil d'un module non installe (./stack modules) : retire s'il existait
+            if t["id"] in ids_existants:
+                code, _ = api.call("DELETE", endpoint_for(t) + "/id/" + t["id"] + "/delete")
+                ignores.append((t["name"], "module non installe : outil supprime" if code == 200 else "module non installe : suppression refusee (" + str(code) + ")"))
+            else:
+                ignores.append((t["name"], "module non installe"))
             continue
         drapeau = t.get("si_env")
         if drapeau and str(env.get(drapeau, "true")).strip().lower() == "false":
@@ -482,7 +519,9 @@ def main():
                     problemes.append((fid, champ + " non active (" + str(code) + ")"))
         ok(str(len(fonctions)) + " fonction(s) actives et globales : " + ", ".join(fonctions))
 
-    if "comfyui" in active and (not ONLY or "comfyui_images" in ONLY):
+    if "comfyui_images" in exclus_modules:
+        desactiver_generation_images(api, problemes)
+    elif "comfyui" in active and (not ONLY or "comfyui_images" in ONLY):
         configurer_generation_images(api, env, problemes)
 
     # Le modele principal (« Mon agent principal ») n'est PAS un orchestrateur : sans prompt systeme,

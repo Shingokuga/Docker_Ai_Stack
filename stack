@@ -17,6 +17,12 @@ if [ -f .env ]; then
     unset _l _k _v
 fi
 
+# Modules (config/modules.json) : une stack installee avant les modules (MODULES vide) garde tous ses services.
+# Les services autrefois toujours demarres ont maintenant un profil : on les ajoute a COMPOSE_PROFILES (idempotent).
+if [ -f .env ] && [ -f scripts/modules.py ] && ! /usr/bin/grep -q '^MODULES=..*' .env; then
+    python3 scripts/modules.py migrer || echo "⚠️  modules : migration de COMPOSE_PROFILES impossible (voir ./stack modules liste)" >&2
+fi
+
 if [ "$1" = "doctor" ]; then
     # ===== STACK DOCTOR =====
     # Diagnostic en lecture seule : ce bloc ne modifie ni les conteneurs, ni les images,
@@ -1782,6 +1788,10 @@ case "${1:-}" in
         # controle rapide et en lecture seule des versions d images (registres interroges en parallele).
         # « versions » reste la commande existante qui liste les images declarees et les conteneurs.
         exec python3 scripts/check-versions-fast.py "${@:2}"
+        ;;
+    modules)
+        # installation modulaire (config/modules.json) : menu a cocher, liste, grille de prix, appliquer
+        exec python3 scripts/modules.py "${@:2}"
         ;;
     agents)
         # bases de connaissances (Qdrant) + skills + modele ; ex. ./stack agents video-director --no-knowledge

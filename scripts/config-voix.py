@@ -24,6 +24,24 @@ def main():
                  "MODEL": env.get("TTS_MODEL") or "pocket-tts", "VOICE": env.get("TTS_VOICE") or "estelle"}
     stt, tts = cfg["stt"], cfg["tts"]
     changes = []
+    # Modules : sans le module Voix (services stt et tts absents), la dictee et la lecture passent par le navigateur
+    # (moteurs « web » d'Open WebUI) au lieu d'appeler des services qui n'existent pas.
+    try:
+        import modules as _modules
+        voix = "voix" in _modules.modules_actifs()
+    except (ImportError, OSError, ValueError):
+        voix = True
+    if not voix:
+        for nom, bloc, moteur in (("transcription", stt, "web"), ("voix", tts, "")):
+            if bloc.get("ENGINE") != moteur:
+                bloc["ENGINE"] = moteur
+                changes.append(nom + " -> navigateur (module Voix non installe)")
+        voulu_stt, voulu_tts = stt.get("OPENAI_API_BASE_URL"), {}
+    else:
+        for nom, bloc in (("transcription", stt), ("voix", tts)):
+            if bloc.get("ENGINE") != "openai":
+                bloc["ENGINE"] = "openai"
+                changes.append(nom + " -> service de la stack")
     if stt.get("OPENAI_API_BASE_URL") != voulu_stt:
         stt["OPENAI_API_BASE_URL"] = voulu_stt
         changes.append("transcription -> " + voulu_stt)
@@ -32,7 +50,7 @@ def main():
             tts[cle] = val
             changes.append("voix %s -> %s" % (cle.lower(), val))
     if not changes:
-        info("Voix : transcription et synthese deja alignees (%s, %s)" % (voulu_stt, voulu_tts["OPENAI_API_BASE_URL"]))
+        info("Voix : transcription et synthese deja alignees (%s, %s)" % (voulu_stt, voulu_tts.get("OPENAI_API_BASE_URL", "navigateur")))
         return 0
     code, rep = api.call("POST", "/api/v1/audio/config/update", cfg)
     if code != 200:

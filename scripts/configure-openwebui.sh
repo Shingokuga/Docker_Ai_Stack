@@ -132,12 +132,20 @@ else
         '{url: "https://mcp.context7.com/mcp", path: "", auth_type: "bearer", key: "", type: "mcp", config: {enable: false}, info: {id: "context7", name: "Documentation (Context7)"}}')
 fi
 
+# Module Navigation non installe (config/modules.json) : pas de service obscura-mcp, la connexion est retiree.
+navigation=1
+if [ -f "$REPO/scripts/modules.py" ] && [[ ",$(python3 "$REPO/scripts/modules.py" actifs 2>/dev/null)," != *,navigation,* ]]; then
+    navigation=0
+    echo "ℹ  Module Navigation non installe : connexion MCP Obscura retiree"
+fi
+
 # Fusion par info.id en jq : garder les connexions existantes dont l'id n'est pas obscura/context7
 merged=$(jq -n \
     --argjson existing "$existing_list" \
     --argjson obscura "$obscura_conn" \
     --argjson context7 "$context7_conn" \
-    '[$existing[] | select(.info.id != "obscura" and .info.id != "context7")] + [$obscura, $context7]')
+    --argjson nav "$navigation" \
+    '[$existing[] | select(.info.id != "obscura" and .info.id != "context7")] + (if $nav == 1 then [$obscura] else [] end) + [$context7]')
 
 # POST avec le corps objet (TOOL_SERVER_CONNECTIONS)
 resp=$(exec_cmd POST "$token" "$(jq -n --argjson list "$merged" '{TOOL_SERVER_CONNECTIONS: $list}')" "http://localhost:8080/api/v1/configs/tool_servers")

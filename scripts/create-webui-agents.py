@@ -515,9 +515,108 @@ def sommaire_fiches(api, kid, nom):
             "de données qui n'est pas dans les fiches ».\n\n" + "\n".join(lignes))
 
 
+# ---- Modules (config/modules.json) : le prompt ne parle que de ce qui est installe ----
+TOOLS_DIR = os.path.join(ROOT, "openwebui-tools")
+AGENTS_PRESENTS = None  # ids des agents crees dans cette instance (main) ; None = pas de filtrage des agents
+MODULES_ACTIFS = None   # modules actifs (scripts/modules.py) ; None = catalogue absent
+AGENTS_METIER = set()   # agents rattaches a un module (ceux que l'orchestrateur peut deleguer)
+
+
+def fonctions_des_outils():
+    """{fonction: ids des outils qui l'exposent} pour tous les outils du depot (methodes publiques de la classe Tools), plus les
+    fonctions du navigateur MCP Obscura (prefixe obscura_)."""
+    res = {}
+    try:
+        with open(os.path.join(TOOLS_DIR, "manifest.json"), encoding="utf-8") as f:
+            outils = json.load(f)["tools"]
+    except (OSError, ValueError, KeyError):
+        return res
+    for t in outils:
+        try:
+            with open(os.path.join(TOOLS_DIR, t["file"]), encoding="utf-8") as f:
+                source = f.read()
+        except OSError:
+            continue
+        m = re.search(r"^class Tools\b.*?(?=^class |\Z)", source, re.S | re.M)
+        if not m:
+            continue
+        for nom in re.findall(r"^    (?:async )?def ([a-z][a-z0-9_]*)\(\s*self", m.group(0), re.M):
+            res.setdefault(nom, set()).add(t["id"])
+    return res
+
+
+FONCTIONS = None
+_BALISE = re.compile(r"^<!--\s*(si|fin):([a-z0-9-]+)\s*-->\s*$")
+
+
+def filtrer_prompt(texte, outils_rattaches):
+    """Retire du prompt ce qui n'est pas installe ici :
+    - blocs <!-- si:X --> ... <!-- fin:X --> : gardes si X est un module actif, ou pour X = agents s'il reste au moins
+      un agent metier ; les balises elles-memes sont toujours retirees ;
+    - une ligne qui cite `<id>` d'un agent absent (tableau des agents, delegation) ;
+    - une ligne dont toutes les fonctions citees (`nom`) appartiennent a des outils non rattaches a cet agent."""
+    global FONCTIONS
+    if FONCTIONS is None:
+        FONCTIONS = fonctions_des_outils()
+    rattaches = set(outils_rattaches)
+    absentes = {f for f, ts in FONCTIONS.items() if not (ts & rattaches)}
+    absentes |= {f for f in re.findall(r"`(obscura_[a-z_]+)`", texte)} if "server:mcp:obscura" not in rattaches else set()
+    agents_absents = set()
+    if AGENTS_PRESENTS is not None:
+        agents_absents = {a for a in AGENTS_METIER if a not in AGENTS_PRESENTS}
+    sortie, garder = [], [True]
+    parent_retire = False
+    for ligne in texte.split("\n"):
+        b = _BALISE.match(ligne.strip())
+        if b:
+            if b.group(1) == "si":
+                x = b.group(2)
+                ok_ = (bool(AGENTS_METIER & (AGENTS_PRESENTS or AGENTS_METIER)) if x == "agents"
+                       else (MODULES_ACTIFS is None or x in MODULES_ACTIFS))
+                garder.append(garder[-1] and ok_)
+            elif len(garder) > 1:
+                garder.pop()
+            continue
+        if not garder[-1]:
+            continue
+        # sous-puce d'une puce retiree : retiree avec elle
+        if ligne.startswith("  ") and ligne.lstrip().startswith("- ") and parent_retire:
+            continue
+        if not ligne.startswith(" "):
+            parent_retire = False
+        cites = re.findall(r"`([a-z][a-z0-9_-]*)[`(]", ligne)  # `nom` ou `nom(parametres)`
+        fonctions = [c for c in cites if c in FONCTIONS or c.startswith("obscura_")]
+        if ligne.startswith("|"):
+            # ligne de tableau : on juge sur la premiere colonne (la fonction ou l'agent decrit)
+            premiere = re.findall(r"`([a-z][a-z0-9_-]*)[`(]", ligne.split("|")[1] if ligne.count("|") > 1 else "")
+            if any(c in agents_absents or (c in absentes) for c in premiere):
+                continue
+        elif ligne.startswith("- « ") and fonctions and fonctions[0] in absentes:
+            # commande courte (« demande » : fonction) dont la fonction principale n'est pas installee
+            parent_retire = True
+            continue
+        if any(c in agents_absents for c in cites) or (fonctions and all(c in absentes for c in fonctions)):
+            parent_retire = not ligne.startswith(" ")
+            continue
+        sortie.append(ligne)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(sortie))
+
+
 def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, gid=None):
     prompt = lire_prompt(agent, agent_dir)
     outils, absents_outils = outils_voulus(agent, outils_dispo)
+    # Aucun agent metier installe (prereglage minimal) : rien a deleguer, l'outil lancer_agent (dont la description
+    # cite les agents) n'est pas rattache, et la delegation native est coupee plus bas.
+    sans_agents = AGENTS_PRESENTS is not None and not (AGENTS_METIER & AGENTS_PRESENTS)
+    if sans_agents:
+        outils = [o for o in outils if o != "lancer_agent"]
+    try:
+        import modules as _modules
+        hors_modules = _modules.outils_exclus()
+    except (ImportError, OSError, ValueError):
+        hors_modules = set()
+    absents_outils = [t for t in absents_outils if not set(t.split(" ou ")) <= hors_modules]
+    prompt = filtrer_prompt(prompt, outils)
     sous_agents = sous_agents_disponibles(api, agent) if agent.get("subagents") else []
     for t in absents_outils:
         info("outil absent, non attache : " + t + " (service inactif ?). ./stack outils puis ./stack agents l'ajoutera.")
@@ -551,7 +650,7 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
         # par l'orchestrateur n'avait pas le studio) et son model_id est facultatif. L'outil lancer_agent lui donne
         # SES outils, avec l'agent obligatoire : quand il est rattache, on retire delegate_task pour qu'il n'y ait
         # qu'une facon de deleguer. Sans lui, delegate_task reste (mieux qu'aucune delegation).
-        if "lancer_agent" in outils:
+        if "lancer_agent" in outils or sans_agents:
             corps["meta"]["builtinTools"] = {"subagents": False}
         else:
             warn("outil lancer_agent absent : delegation par delegate_task (l'agent lance aura les outils de « "
@@ -693,6 +792,20 @@ def ensure_rag_usable(api, env):
     return veut
 
 
+def retirer_agents_exclus(api, exclus):
+    """Module retire (./stack modules) : l'agent disparait du selecteur. Les conversations restent ; ./stack agents
+    le recree si le module revient."""
+    for aid in sorted(exclus):
+        code, fiche = api.call("GET", "/api/v1/models/model?id=" + urllib.parse.quote(aid))
+        if code != 200 or not isinstance(fiche, dict) or fiche.get("id") != aid:
+            continue  # absent : rien a retirer
+        code, _ = api.call("POST", "/api/v1/models/model/delete", {"id": aid})
+        if code == 200:
+            info("agent « " + aid + " » retire (module non installe)")
+        else:
+            warn("agent « " + aid + " » : retrait refuse (" + str(code) + ")")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("agents", nargs="*")
@@ -712,11 +825,29 @@ def main():
     resultat = 0 if regler_compaction(api, env) else 1
     defaut_groupe = [a["id"] for a in manifest["agents"] if a.get("default_groupe") and (not a.get("sets") or set(a["sets"]) & set(sets))]
     gid = assurer_groupe(api, env, defaut_groupe[:1])
+    global AGENTS_PRESENTS, MODULES_ACTIFS, AGENTS_METIER
+    try:
+        import modules as mods_
+        cat_ = mods_.catalogue()
+        MODULES_ACTIFS = mods_.modules_actifs(cat=cat_)
+        exclus = mods_.agents_exclus(cat=cat_)
+        AGENTS_METIER = {a for m in cat_["modules"] for a in m.get("agents", [])}
+    except (ImportError, OSError, ValueError) as e:
+        warn("modules : catalogue illisible (" + str(e) + "), tous les agents sont crees")
+        exclus = set()
+    AGENTS_PRESENTS = {a["id"] for a in manifest["agents"]
+                       if not (a.get("sets") and not (set(a["sets"]) & set(sets))) and a["id"] not in exclus
+                       and not [s for s in a.get("requires", []) if s not in active]}
+    if exclus and not args.agents:
+        retirer_agents_exclus(api, exclus)
     for agent in manifest["agents"]:
         if args.agents and agent["id"] not in args.agents:
             continue
         if agent.get("sets") and not (set(agent["sets"]) & set(sets)):
             info("Agent « " + agent["name"] + " » ignore (ensemble " + ", ".join(agent["sets"]) + ")")
+            continue
+        if agent["id"] in exclus:
+            info("agent « " + agent["name"] + " » ignore (module non installe, ./stack modules)")
             continue
         manque = [s for s in agent.get("requires", []) if s not in active]
         if manque:

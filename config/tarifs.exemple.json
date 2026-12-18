@@ -1,0 +1,135 @@
+{
+  "_doc": "Modele de config/tarifs.json (a copier puis remplir ; config/tarifs.json n'est jamais versionne). Montants HT.",
+  "devise": "€",
+  "note": "",
+  "socle": {
+    "installation": 0,
+    "mensuel": 0
+  },
+  "modules": {
+    "lecture-vision": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "images": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "musique-video": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "voix": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "reunions": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "automatisations": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "navigation": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "mail-agenda": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "bac-a-sable": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "supervision": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "tableaux-de-bord": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "administration": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "agent-commercial": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "agent-marketing": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "agent-juridique": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "agent-donnees-publiques": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "agent-directeur-artistique": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-reunion": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-mail": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-vente": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-marketing": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-image": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-juridique": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-rh": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-finance": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-projet": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-redaction": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-recherche": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-strategie": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-reseaux-sociaux": {
+      "installation": 0,
+      "mensuel": 0
+    },
+    "modeles-productivite": {
+      "installation": 0,
+      "mensuel": 0
+    }
+  }
+}

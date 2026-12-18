@@ -461,6 +461,8 @@ services:
   # ne sert qu'au premier telechargement des modeles gated ; ensuite le cache data/diarization suffit.
   # Sans token : service sain, diarisation desactivee (aucune erreur).
   diarization:
+    # module reunions (config/modules.json)
+    profiles: ["reunions"]
     build:
       context: ./diarization
     image: ustack-diarization:1
@@ -986,6 +988,8 @@ services:
   # MARK: n8n
   # ---------------- n8n (éditeur + webhooks; mode queue, DB postgres "n8n", redis db 2) ----------------
   n8n:
+    # module automatisations (config/modules.json)
+    profiles: ["automatisations"]
     image: ${IMG_N8N:?IMG_N8N manquant (versions.env)}
     restart: unless-stopped
     mem_limit: ${N8N_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
@@ -1049,6 +1053,8 @@ services:
   # MARK: alertes-relais
   # Seule porte de n8n pour les instances clients : un POST sur /ustack-alertes (signalements), rien d'autre.
   alertes-relais:
+    # module automatisations (config/modules.json)
+    profiles: ["automatisations"]
     image: ${IMG_CADDY:?IMG_CADDY manquant (versions.env)}
     restart: unless-stopped
     command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
@@ -1062,6 +1068,8 @@ services:
   # MARK: n8n-worker
   # ---------------- n8n-worker (même image, mêmes env + volumes que n8n) ----------------
   n8n-worker:
+    # module automatisations (config/modules.json)
+    profiles: ["automatisations"]
     image: ${IMG_N8N:?IMG_N8N manquant (versions.env)}
     restart: unless-stopped
     mem_limit: ${N8N_WORKER_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
@@ -1193,6 +1201,8 @@ services:
   # MARK: portainer
   # ---------------- Portainer CE (admin Docker; seul service avec docker.sock) ----------------
   portainer:
+    # module administration (config/modules.json)
+    profiles: ["administration"]
     image: ${IMG_PORTAINER:?IMG_PORTAINER manquant (versions.env)}
     restart: unless-stopped
     # HTTP 9000 interne (TLS terminé par caddy)
@@ -1253,6 +1263,8 @@ services:
   # Puppeteer/Playwright se connectent ici en CDP avec l'en-tête Authorization: Bearer <token>.
   # Image distroless sans shell : aucun healthcheck shell possible.
   obscura:
+    # module navigation (config/modules.json)
+    profiles: ["navigation"]
     image: ${IMG_OBSCURA:?IMG_OBSCURA manquant (versions.env)}
     restart: unless-stopped
     security_opt:
@@ -1319,6 +1331,8 @@ services:
   # Même image que obscura, mode MCP HTTP. Exposé uniquement sur le réseau interne.
   # Open WebUI y accède via http://obscura-mcp:3000/mcp avec un token Bearer.
   obscura-mcp:
+    # module navigation (config/modules.json)
+    profiles: ["navigation"]
     image: ${IMG_OBSCURA:?IMG_OBSCURA manquant (versions.env)}
     restart: unless-stopped
     command: ["mcp", "--http", "--host", "0.0.0.0", "--port", "3000"]
@@ -1492,6 +1506,8 @@ services:
   # (liste fermee de commandes, pas de terminal libre). Reseau studio_net SEUL : pas d'acces a ComfyUI
   # (la generation d'images reste moderee) ni aux bases ; sortie internet pour Openverse et les modeles earshot.
   studio-video:
+    # module video (config/modules.json)
+    profiles: ["video"]
     build:
       context: ./studio-video
       args:
@@ -1617,6 +1633,8 @@ services:
   # longue reunion decoupee en morceaux de 15 s, se partagent la file. Calcules pour la machine par ./stack cpu
   # (part CPU_POURCENT_VOIX de ses threads, RAM comprise : ~1,1 Go par processus) ; defauts prudents sinon.
   stt:
+    # module voix (config/modules.json)
+    profiles: ["voix"]
     build:
       context: ./stt
     image: ustack-stt:1
@@ -1653,6 +1671,8 @@ services:
   # TTS_INSTANCES = syntheses simultanees (une copie du modele chacune, ~0,5 Go), TTS_THREADS = threads de calcul :
   # calcules pour la machine par ./stack cpu ; defauts prudents sinon.
   tts:
+    # module voix (config/modules.json)
+    profiles: ["voix"]
     build:
       context: ./tts
     image: ustack-tts:1
@@ -1683,6 +1703,8 @@ services:
   # MARK: clickhouse
   # ---------------- ClickHouse (analytique Langfuse v4) ----------------
   clickhouse:
+    # module supervision (config/modules.json)
+    profiles: ["supervision"]
     image: ${IMG_CLICKHOUSE:?IMG_CLICKHOUSE manquant (versions.env)}
     restart: unless-stopped
     user: "101:101"
@@ -1782,6 +1804,8 @@ services:
   # MARK: langfuse-worker
   # ---------------- Langfuse worker (traitement asynchrone, port 3030) ----------------
   langfuse-worker:
+    # module supervision (config/modules.json)
+    profiles: ["supervision"]
     image: ${IMG_LANGFUSE_WORKER:?IMG_LANGFUSE_WORKER manquant (versions.env)}
     restart: unless-stopped
     mem_limit: ${LANGFUSE_WORKER_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
@@ -1842,6 +1866,8 @@ services:
   # MARK: langfuse-web
   # ---------------- Langfuse web (UI + API, https://suivi-ia.${BASE_DOMAIN}) ----------------
   langfuse-web:
+    # module supervision (config/modules.json)
+    profiles: ["supervision"]
     image: ${IMG_LANGFUSE_WEB:?IMG_LANGFUSE_WEB manquant (versions.env)}
     restart: unless-stopped
     mem_limit: ${LANGFUSE_WEB_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite

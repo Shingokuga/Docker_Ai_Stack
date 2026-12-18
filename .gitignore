@@ -53,3 +53,6 @@ Mon dossier/
 
 # Captures des verifications Playwright (instances de test) : jamais livrees
 .playwright-mcp/
+
+# Grille de prix perso de ./stack modules (jamais livree au client) : modele dans config/tarifs.exemple.json
+config/tarifs.json

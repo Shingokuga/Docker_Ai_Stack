@@ -15,6 +15,9 @@
 #                  a distance (./stack parc maj). Retrait : bash scripts/acces-distant.sh retirer
 #   --acces-distant-serveur=<url>  avec --acces-distant : serveur Headscale de l'exploitant (cle d'inscription : TS_AUTHKEY=...)
 #   --skip-agents  N'indexe pas les connaissances (installation rapide ; à faire plus tard : ./stack agents)
+#   --modules=<choix>  Modules à installer (config/modules.json) : minimal, standard, premium, ou une liste
+#                  (ex. images,voix,agent-commercial). Sans cette option : menu à cocher (Espace) ; avec --yes, MODULES
+#                  du .env (vide = installation complète historique). Changer plus tard : ./stack modules
 info() { echo "ℹ  $*"; }
 ok() { echo "✅ $*"; }
 warn() { echo "⚠️  $*"; }
@@ -26,6 +29,8 @@ NO_GPU=0
 KB_ECHANTILLON=""
 ACCES_DISTANT=""
 SKIP_AGENTS=0
+MODULES_CHOIX=""
+MODULES_DONNE=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE:-$0}")" && pwd)"
 ORIG_ARGS=("$@")
 SUDO=""
@@ -54,6 +59,7 @@ parse_args() {
             --acces-distant-serveur=*) export TS_LOGIN_SERVER="${arg#*=}" ;;
             --acces-distant) err "--acces-distant=<fichier .pub> : chemin de la cle publique de l'exploitant"; exit 2 ;;
         --skip-agents) SKIP_AGENTS=1 ;;
+            --modules=*) MODULES_CHOIX="${arg#*=}"; MODULES_DONNE=1 ;;
         esac
     done
 }
@@ -406,6 +412,32 @@ apply_env_overrides() {
     done
 }
 
+# Modules : menu a cocher (scripts/modules.py), ou --modules=, ou MODULES du .env (mode --yes).
+choisir_modules() {
+    local sans_gpu=""
+    [ $NO_GPU -eq 1 ] && sans_gpu="--sans-gpu"
+    if [ $MODULES_DONNE -eq 1 ]; then
+        # valide le choix tout de suite (module inconnu -> arret avant toute modification)
+        MODULES="$MODULES_CHOIX" python3 -c 'import os,sys; sys.path.insert(0,"scripts"); import modules as m; m.developper(os.environ["MODULES"])' \
+            || { err "--modules=$MODULES_CHOIX : module inconnu (liste : ./stack modules liste)"; exit 2; }
+        return 0
+    fi
+    if [ $YES_MODE -eq 1 ]; then
+        MODULES_CHOIX=$(get_env MODULES)
+        return 0
+    fi
+    local fichier
+    fichier=$(mktemp)
+    info "Choix des modules : cochez avec Espace, validez avec Entrée (m / s / p : minimal, standard, premium)."
+    if python3 scripts/modules.py menu --sortie "$fichier" $sans_gpu; then
+        MODULES_CHOIX=$(head -n1 "$fichier")
+    else
+        MODULES_CHOIX=$(get_env MODULES)
+        warn "Menu des modules annule : ${MODULES_CHOIX:-installation complete} conserve."
+    fi
+    rm -f "$fichier"
+}
+
 ask_config() {
     info "Configuration de la stack..."
 
@@ -431,6 +463,16 @@ ask_config() {
         read -r -e -p "Email admin (${email_hint}) : " -i "$email_hint" ADMIN_EMAIL
     fi
 
+    # Modules (config/modules.json) : menu a cocher, ou --modules=, ou MODULES du .env en mode --yes.
+    # Vide = installation complete historique (anciennes questions ComfyUI et PDF ci-dessous).
+    choisir_modules
+    if [ -n "$MODULES_CHOIX" ]; then
+        local actifs
+        actifs=",$(MODULES="$MODULES_CHOIX" python3 -c 'import os,sys; sys.path.insert(0,"scripts"); import modules as m; print(",".join(sorted(m.developper(os.environ["MODULES"]) or [])))'),"
+        if [[ "$actifs" == *,images,* ]] && [ $NO_GPU -eq 0 ]; then COMFYUI_ENABLED=1; else COMFYUI_ENABLED=0; fi
+        if [[ "$actifs" == *,lecture-vision,* ]] && [ $NO_GPU -eq 0 ]; then EXTRACTEUR_PDF=vlm; else EXTRACTEUR_PDF=docling; fi
+    fi
+
     # ComfyUI
     local env_compose_profiles
     env_compose_profiles=$(get_env COMPOSE_PROFILES)
@@ -439,7 +481,9 @@ ask_config() {
     if [[ ",$env_compose_profiles," == *,comfyui,* ]]; then
         comfyui_hint="oui"
     fi
-    if [ $YES_MODE -eq 1 ]; then
+    if [ -n "$MODULES_CHOIX" ]; then
+        :  # deja decide par les modules
+    elif [ $YES_MODE -eq 1 ]; then
         if [ "${ENABLE_COMFYUI:-}" = "1" ] || [ "${ENABLE_COMFYUI:-}" = "true" ]; then
             COMFYUI_ENABLED=1
         elif [ "${ENABLE_COMFYUI:-}" = "0" ] || [ "${ENABLE_COMFYUI:-}" = "false" ]; then
@@ -468,7 +512,9 @@ ask_config() {
     # Lecture des PDF des bases de connaissances : Docling (classique, sans GPU) ou modele de chat en vision (page par page)
     local env_pdf
     env_pdf=$(get_env EXTRACTEUR_PDF)
-    if [ $YES_MODE -eq 1 ]; then
+    if [ -n "$MODULES_CHOIX" ]; then
+        :  # deja decide par les modules (lecture-vision -> vlm)
+    elif [ $YES_MODE -eq 1 ]; then
         EXTRACTEUR_PDF="${EXTRACTEUR_PDF:-${env_pdf:-docling}}"
     elif [ $NO_GPU -eq 1 ]; then
         EXTRACTEUR_PDF="docling"
@@ -620,6 +666,15 @@ create_env() {
     profiles="${profiles:+$profiles,}terminal"
     set_env TERMINAL_PROFIL propose
     set_env COMPOSE_PROFILES "$profiles"
+    # Modules : recalcule les profils qu'ils gerent (images, voix, n8n, supervision...) et leurs reglages ;
+    # sans choix (installation historique), ajoute les profils des services autrefois toujours demarres.
+    if [ -n "$MODULES_CHOIX" ]; then
+        local sg=""
+        [ $NO_GPU -eq 1 ] && sg="--sans-gpu"
+        python3 scripts/modules.py appliquer "$MODULES_CHOIX" $sg
+    else
+        python3 scripts/modules.py migrer
+    fi
     COMPOSE_PROFILES=$(get_env COMPOSE_PROFILES)
 
     # Sélection des modèles via download-models.sh --select-only
@@ -680,6 +735,8 @@ create_env() {
         echo "Modèle vision : $LLM_MMPROJ"
     fi
     echo "ComfyUI : $([ "$COMFYUI_ENABLED" -eq 1 ] && echo "activé" || echo "désactivé")"
+    echo "Modules : $(get_env MODULES)"
+    [ -n "$(get_env MODULES)" ] || echo "          (vide : installation complète historique)"
     echo "COMPOSE_PROFILES : $COMPOSE_PROFILES"
     echo "=============================================="
     echo ""
@@ -1237,6 +1294,11 @@ final_summary() {
     echo "Installation terminée !"
     echo "=============================================="
     echo ""
+    if [ -n "$(get_env MODULES)" ]; then
+        echo "Modules installés ($(get_env MODULES)) — changer plus tard : ./stack modules"
+        python3 scripts/modules.py grille || true
+        echo ""
+    fi
 
     # Read hostnames and map to labels
     declare -A HOST_LABELS=(
