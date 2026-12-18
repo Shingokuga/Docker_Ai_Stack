@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import sys
+import re
 import time
 import urllib.parse
 
@@ -494,6 +495,26 @@ def droits_agent(agent, gid):
     return grant_groupe(gid) if gid else GRANT_ALL_READ
 
 
+def sommaire_fiches(api, kid, nom):
+    """Sommaire d'une base de fiches (un fichier = une question) a la fin du prompt : le modele voit les questions
+    couvertes et lit la bonne fiche en un appel view_file, sans lister la base. Base illisible : rien (pas d'echec)."""
+    fiches, page = [], 1
+    while page <= 10:
+        code, rep = api.call("GET", "/api/v1/knowledge/" + kid + "/files?page=" + str(page))
+        lot = (rep or {}).get("items") or [] if code == 200 and isinstance(rep, dict) else []
+        fiches += [(f.get("filename") or "", f.get("id")) for f in lot if f.get("id")]
+        if not lot or len(fiches) >= ((rep or {}).get("total") or 0):
+            break
+        page += 1
+    if not fiches:
+        return ""
+    lignes = ["- " + re.sub(r"\.(md|txt)$", "", n) + " → `" + i + "`" for n, i in sorted(fiches)]
+    return ("\n\n## Fiches pratiques (base « " + nom + " »)\n\nChaque fiche répond à un type de question : appels exacts, "
+            "jeux vérifiés, pièges, exemple vérifié. **Avant tout autre appel**, si la question correspond à une fiche, "
+            "lis-la avec `view_file(file_id=\"<identifiant>\")` puis suis-la. Aucune ne correspond : lis « Trouver un jeu "
+            "de données qui n'est pas dans les fiches ».\n\n" + "\n".join(lignes))
+
+
 def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, gid=None):
     prompt = lire_prompt(agent, agent_dir)
     outils, absents_outils = outils_voulus(agent, outils_dispo)
@@ -510,6 +531,8 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
                    + ", ".join('« ' + n + ' »' for n in absentes)
                    + ". Ne cherche pas dedans. Appuie-toi sur tes skills, sur les fichiers qui y sont joints "
                    + "et sur la recherche web.")
+    if agent.get("sommaire_base") in kb_ids:
+        prompt += sommaire_fiches(api, kb_ids[agent["sommaire_base"]], kb_defs[agent["sommaire_base"]]["name"])
     corps = {
         "id": agent["id"], "name": agent["name"], "base_model_id": agent["base_model"], "is_active": True,
         "params": {"system": prompt},

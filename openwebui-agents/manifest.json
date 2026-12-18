@@ -1,5 +1,5 @@
 {
-  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. questions_suivi : false = pas de questions de suivi sous les reponses de cet agent (openwebui-ui/loader.js). outils_integres_coupes : outils integres d'Open WebUI retires a l'agent (memory, chats, notes, channels, time, web_search...). skills_injectes : true = avec outil_skills false, les skills de l'agent (skills.json) sont voulus injectes en entier dans chaque prompt (guide court toujours utile, sans appel view_skill) : pas d'avertissement. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script). acces : 'admin' = agent lisible par les seuls administrateurs ; sans acces, il est partage en lecture avec le groupe des comptes non admin (GROUPE_UTILISATEURS du .env, defaut « Utilisateurs », cree par ./stack agents). default_groupe : true = modele par defaut des membres de ce groupe. features_defaut : fonctionnalites actives des l'ouverture d'une conversation avec l'agent (ex. [\"code_interpreter\"]). max_appels_outils : plafond de tours d'appels d'outils par reponse (filtre global plafond_appels_outils) ; au plafond, l'agent repond avec ce qu'il a lu ; absent = aucun plafond propre.",
+  "_doc": "Agents Open WebUI. knowledge : une base par groupe de skills (kb). agents : un modele par entree ; base_model = modele de chat de la stack ; tools = outils a attacher s'ils existent (crees par ./stack outils) ; skills = 'all' (index skills.json de son dossier) ; knowledge = ids ci-dessus. Les skills de reference sont copiees par scripts/sync-video-knowledge.py (mainteneur). sets : ensemble(s) d'agents ('owner' = instance du proprietaire, 'clients' = install 1-click) ; AGENT_SET dans le .env selectionne (defaut : tous). tools : une entree peut etre une liste d'alternatives (la premiere disponible est rattachee, jamais deux). skill_refs : skills crees par un autre agent, rattaches sans copie. questions_suivi : false = pas de questions de suivi sous les reponses de cet agent (openwebui-ui/loader.js). outils_integres_coupes : outils integres d'Open WebUI retires a l'agent (memory, chats, notes, channels, time, web_search...). skills_injectes : true = avec outil_skills false, les skills de l'agent (skills.json) sont voulus injectes en entier dans chaque prompt (guide court toujours utile, sans appel view_skill) : pas d'avertissement. outil_skills : false = pas d'outil skills d'Open WebUI (ni view_skill, ni la liste cachee list_available_skills qu'Open WebUI 0.13 injecte a chaque tour avec TOUS les skills lisibles par le compte, ceux des autres agents compris : sur un simple bonjour, l'orchestrateur ouvrait des skills d'image et generait une image). default : true = modele par defaut des nouvelles conversations (le modele principal « chat » est alors masque du selecteur). subagents : agents que celui-ci peut lancer avec l'outil lancer_agent (a mettre dans ses tools) ; l'agent lance recoit SES outils, et delegate_task natif est alors retire (Reglages admin > Sous-agents active par le script). acces : 'admin' = agent lisible par les seuls administrateurs ; sans acces, il est partage en lecture avec le groupe des comptes non admin (GROUPE_UTILISATEURS du .env, defaut « Utilisateurs », cree par ./stack agents). default_groupe : true = modele par defaut des membres de ce groupe. features_defaut : fonctionnalites actives des l'ouverture d'une conversation avec l'agent (ex. [\"code_interpreter\"]). max_appels_outils : plafond de tours d'appels d'outils par reponse (filtre global plafond_appels_outils) ; au plafond, l'agent repond avec ce qu'il a lu ; absent = aucun plafond propre. sommaire_base : id d'une base de l'agent dont la liste des fichiers (titre = question, identifiant pour view_file) est ajoutee a la fin de son prompt au deploiement : une fiche se lit en un appel, sans lister la base.",
   "knowledge": [
     {
       "id": "video-hyperframes",
@@ -135,6 +135,19 @@
       "name": "Leçons pour LLM",
       "description": "Erreurs d'appels d'outils déjà rencontrées dans les conversations de cette installation et comment les corriger (mémo relu et validé par l'administrateur : ./stack lecons).",
       "docs_dir_racine": "data/lecons/valides"
+    },
+    {
+      "id": "donnees-publiques-fiches",
+      "kb": "donnees-publiques-fiches",
+      "name": "Données publiques · Fiches",
+      "description": "Une fiche par type de question sur les données publiques (prix dans une rue, prix d'une commune, ventes, DPE, risques, entreprises, écoles, commerces et santé, classements) : appels exacts, jeux vérifiés, pièges, exemple vérifié.",
+      "docs_dir": "donnees-publiques/fiches",
+      "probe": {
+        "query": "Quel est le prix au m² dans une rue ?",
+        "expect": [
+          "prix_rue"
+        ]
+      }
     }
   ],
   "agents": [
@@ -581,7 +594,7 @@
       "sets": [
         "clients"
       ],
-      "description": "Répond aux questions chiffrées avec les données publiques : data.gouv.fr (prix immobiliers, DPE, population, statistiques locales), entreprises par métier et par commune (SIRENE), risques d'une commune (Géorisques). Chaque chiffre avec sa source, son producteur et sa date.",
+      "description": "Répond aux questions chiffrées avec les données publiques : data.gouv.fr (prix immobiliers jusqu'à la rue, DPE, écoles, commerces et santé, population, statistiques locales), entreprises par métier et par commune (SIRENE), risques d'une commune (Géorisques). Chaque chiffre avec sa source, son producteur et sa date.",
       "limites": "- Lit les tableaux publiés sur data.gouv.fr (CSV, Excel) et les services publics des entreprises (SIRENE) et des risques (Géorisques) ; pour le reste (fichiers bruts géants, autres API), il donne le lien.\n- Risques à l'échelle de la commune : pour une adresse précise, il donne le lien Géorisques.\n- Les recherches partent vers les services publics (data.gouv.fr, SIRENE, Géorisques) : n'y mettez pas d'informations privées.\n- Statistiques, agrégats et entreprises uniquement : aucune recherche sur des personnes ni sur des dirigeants ; les entreprises qui refusent la prospection sont retirées des listes.\n- La donnée a la fraîcheur de sa dernière publication, indiquée dans les sources.",
       "validation": "- Vérifiez la source citée avant d'utiliser un chiffre dans un document engageant (estimation, rapport, délibération).",
       "prompt": "prompt.md",
@@ -592,9 +605,19 @@
         "memory",
         "chats",
         "notes",
-        "channels"
+        "channels",
+        "users",
+        "tools",
+        "models",
+        "todos",
+        "automations",
+        "tasks",
+        "calendar",
+        "notifications"
       ],
-      "knowledge": [],
+      "knowledge": [
+        "donnees-publiques-fiches"
+      ],
       "tools": [
         "server:mcp:datagouv",
         "donnees_publiques"
@@ -606,10 +629,10 @@
       "suggestions": [
         {
           "title": [
-            "Prix de l'immobilier",
-            "médiane au m² et évolution"
+            "Prix dans une rue",
+            "ventes et médiane au m²"
           ],
-          "content": "Quel est le prix médian au m² des appartements à Lyon 6e, et comment il a évolué sur un an ?"
+          "content": "Quel est le prix de l'immobilier rue de Ferran à Montpellier ? Donne les dernières ventes et la médiane au m²."
         },
         {
           "title": [
@@ -629,7 +652,8 @@
       "features_defaut": [
         "code_interpreter"
       ],
-      "max_appels_outils": 60
+      "max_appels_outils": 60,
+      "sommaire_base": "donnees-publiques-fiches"
     },
     {
       "id": "orchestrateur",

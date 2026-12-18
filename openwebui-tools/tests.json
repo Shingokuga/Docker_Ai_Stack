@@ -5003,6 +5003,78 @@
    }
   },
   {
+   "id": "dp-prix-rue",
+   "outil": "donnees_publiques",
+   "fonction": "prix_rue",
+   "args": {
+    "code_commune": "34172",
+    "rue": "rue de Ferran"
+   },
+   "attendu": {
+    "regex": [
+     "RUE DE FERRAN",
+     "Autour de la rue : rayon de 200 m",
+     "465 000 €"
+    ]
+   }
+  },
+  {
+   "id": "dp-prix-rue-arrondissement",
+   "outil": "donnees_publiques",
+   "fonction": "prix_rue",
+   "args": {
+    "code_commune": "75056",
+    "rue": "rue de Rivoli"
+   },
+   "attendu": {
+    "regex": [
+     "arrondissement"
+    ]
+   }
+  },
+  {
+   "id": "dp-dossier-adresse",
+   "outil": "donnees_publiques",
+   "fonction": "dossier_adresse",
+   "args": {
+    "adresse": "41 rue de Ferran, Montpellier"
+   },
+   "attendu": {
+    "regex": [
+     "41 Rue de Ferran 34090 Montpellier",
+     "Risques à l'adresse",
+     "Ventes dans un rayon de 200 m"
+    ]
+   }
+  },
+  {
+   "id": "dp-dossier-adresse-inconnue",
+   "outil": "donnees_publiques",
+   "fonction": "dossier_adresse",
+   "args": {
+    "adresse": "zzz qqq"
+   },
+   "attendu": {
+    "regex": [
+     "Adresse non reconnue"
+    ]
+   }
+  },
+  {
+   "id": "dp-fiche-bodacc",
+   "outil": "donnees_publiques",
+   "fonction": "fiche_entreprise",
+   "args": {
+    "siren": "552100554"
+   },
+   "attendu": {
+    "regex": [
+     "Annonces BODACC",
+     "Aucune procédure collective publiée"
+    ]
+   }
+  },
+  {
    "id": "dp-compter-erreur",
    "outil": "donnees_publiques",
    "fonction": "compter_par_categorie",
