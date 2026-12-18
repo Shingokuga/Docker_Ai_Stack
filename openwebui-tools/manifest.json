@@ -470,6 +470,22 @@
       "smoke": null
     },
     {
+      "id": "donnees_publiques",
+      "file": "donnees_publiques.py",
+      "name": "Données publiques (calculs, entreprises, risques)",
+      "description": "Complète l'outil data.gouv.fr : code commune officiel, comptage et classement sur tout un fichier, lecture avec plusieurs filtres, entreprises d'une commune par code d'activité (sans celles qui refusent la prospection), fiche d'entreprise par SIREN, risques d'une commune (Géorisques). Services publics sans clé.",
+      "requires": [
+        "open-webui"
+      ],
+      "valves": {},
+      "smoke": {
+        "method": "code_commune",
+        "args": {
+          "nom": "Bègles"
+        }
+      }
+    },
+    {
       "id": "searxng_search",
       "file": "searxng_search.py",
       "name": "Recherche web (SearXNG)",

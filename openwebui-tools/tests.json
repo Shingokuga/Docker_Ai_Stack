@@ -3,7 +3,8 @@
  "ignores": {
   "smart_infographic.action": "Demande au moteur d'Open WebUI de generer le HTML (generate_chat_completion) : il faut une vraie requete HTTP, impossible hors du serveur. A verifier a la main.",
   "fileshed.shed_encryption_setup": "Active le chiffrement des fichiers de l'utilisateur : changement d'etat irreversible sans la cle. Le statut (shed_encryption_status) est teste.",
-  "fileshed.shed_encryption_migrate": "Chiffre tous les fichiers de l'utilisateur : n'a de sens qu'apres shed_encryption_setup. Non teste pour ne pas toucher aux vrais fichiers."
+  "fileshed.shed_encryption_migrate": "Chiffre tous les fichiers de l'utilisateur : n'a de sens qu'apres shed_encryption_setup. Non teste pour ne pas toucher aux vrais fichiers.",
+  "plafond_appels_outils.inlet": "Ecrit request.state.max_tool_call_iterations : il faut l'objet requete d'Open WebUI (pas simulable ici). Verifie en direct le 2026-12-17 : agent plafonne a 5 tours arrete apres 5 tours et repond."
  },
  "cas": [
   {
@@ -4930,6 +4931,190 @@
    "attendu": {
     "absent": [
      "enable_thinking"
+    ]
+   }
+  },
+  {
+   "id": "dp-code-commune",
+   "outil": "donnees_publiques",
+   "fonction": "code_commune",
+   "args": {
+    "nom": "Valence",
+    "departement": "26"
+   },
+   "attendu": {
+    "contient": [
+     "26362",
+     "Code officiel géographique"
+    ],
+    "absent": [
+     "16392"
+    ]
+   },
+   "_note": "Homonymes départagés par le département."
+  },
+  {
+   "id": "dp-code-commune-deleguee",
+   "outil": "donnees_publiques",
+   "fonction": "code_commune",
+   "args": {
+    "nom": "Annecy-le-Vieux"
+   },
+   "attendu": {
+    "contient": [
+     "commune déléguée",
+     "74010"
+    ]
+   },
+   "_note": "Une commune déléguée n'est pas une commune voisine (erreur vue au bench)."
+  },
+  {
+   "id": "dp-compter",
+   "outil": "donnees_publiques",
+   "fonction": "compter_par_categorie",
+   "args": {
+    "resource_id": "06466564-50d5-4a22-912d-fb6469cf7931",
+    "colonne": "nature_procedure",
+    "filtres": "departement = 69 ; mois = 2026-09",
+    "mesure": "nb_entreprises"
+   },
+   "attendu": {
+    "regex": [
+     "liquidation judiciaire \\| 136",
+     "redressement judiciaire \\| 24"
+    ]
+   },
+   "_note": "Somme par catégorie, plusieurs filtres (procédures collectives du Rhône, septembre 2026)."
+  },
+  {
+   "id": "dp-compter-erreur",
+   "outil": "donnees_publiques",
+   "fonction": "compter_par_categorie",
+   "args": {
+    "resource_id": "pas-un-identifiant",
+    "colonne": "x"
+   },
+   "attendu": {
+    "contient": [
+     "identifiant de fichier invalide"
+    ]
+   }
+  },
+  {
+   "id": "dp-lire",
+   "outil": "donnees_publiques",
+   "fonction": "lire_lignes",
+   "args": {
+    "resource_id": "06466564-50d5-4a22-912d-fb6469cf7931",
+    "filtres": "departement = 69 ; mois = 2026-09 ; nature_procedure = sauvegarde",
+    "colonnes": "mois,section_libelle,nb_entreprises"
+   },
+   "attendu": {
+    "contient": [
+     "1 ligne(s) correspondent",
+     "Hébergement"
+    ]
+   }
+  },
+  {
+   "id": "dp-lire-filtre-illisible",
+   "outil": "donnees_publiques",
+   "fonction": "lire_lignes",
+   "args": {
+    "resource_id": "06466564-50d5-4a22-912d-fb6469cf7931",
+    "filtres": "sans operateur"
+   },
+   "attendu": {
+    "contient": [
+     "Filtre ou identifiant illisible"
+    ]
+   }
+  },
+  {
+   "id": "dp-entreprises",
+   "outil": "donnees_publiques",
+   "fonction": "entreprises",
+   "args": {
+    "code_commune": "74010",
+    "code_activite": "43.22A",
+    "nombre": 3
+   },
+   "attendu": {
+    "contient": [
+     "SIREN",
+     "ANNECY",
+     "43.22A"
+    ],
+    "regex": [
+     "Total : \\d+ entreprise"
+    ]
+   }
+  },
+  {
+   "id": "dp-entreprises-sans-critere",
+   "outil": "donnees_publiques",
+   "fonction": "entreprises",
+   "args": {},
+   "attendu": {
+    "contient": [
+     "au moins un critère"
+    ]
+   }
+  },
+  {
+   "id": "dp-fiche",
+   "outil": "donnees_publiques",
+   "fonction": "fiche_entreprise",
+   "args": {
+    "siren": "552 100 554"
+   },
+   "attendu": {
+    "contient": [
+     "PEUGEOT",
+     "cessée",
+     "annuaire-entreprises.data.gouv.fr/entreprise/552100554"
+    ]
+   }
+  },
+  {
+   "id": "dp-fiche-invalide",
+   "outil": "donnees_publiques",
+   "fonction": "fiche_entreprise",
+   "args": {
+    "siren": "123"
+   },
+   "attendu": {
+    "contient": [
+     "9 chiffres"
+    ]
+   }
+  },
+  {
+   "id": "dp-risques",
+   "outil": "donnees_publiques",
+   "fonction": "risques_commune",
+   "args": {
+    "code_insee": "33039"
+   },
+   "attendu": {
+    "contient": [
+     "Inondation",
+     "Zone de sismicité",
+     "catastrophe naturelle",
+     "georisques.gouv.fr"
+    ]
+   }
+  },
+  {
+   "id": "dp-risques-code-invalide",
+   "outil": "donnees_publiques",
+   "fonction": "risques_commune",
+   "args": {
+    "code_insee": "3303"
+   },
+   "attendu": {
+    "contient": [
+     "Code commune invalide"
     ]
    }
   }

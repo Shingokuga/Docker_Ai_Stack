@@ -15,7 +15,7 @@
 // montre que si son filtre existe pour le modele choisi (service actif). Sans ce script, les memes
 // filtres restent dans \u00ab + \u00bb > Integrations.
 //
-// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.6.2
+// JavaScript simple (pas de syntaxe recente) pour les anciens navigateurs. Version : 1.6.3
 (function () {
 	'use strict';
 	if (window.__ustackBoutons) return;
@@ -55,6 +55,7 @@
 	var LETTRE = { KeyI: 'I', KeyM: 'M', KeyD: 'D', KeyW: 'W', KeyC: 'C', KeyS: 'S' };
 	var etat = {};          // cle -> '' (allume) ou format (Document) ; absent = eteint
 	var filtresModeles = {}; // id du modele -> { id du filtre: true } ; vide tant que /api/models n'a pas repondu
+	var sansSuivis = {};     // id du modele -> true : agent sans questions de suivi (meta.suivis false, manifest questions_suivi)
 	var modelesCharges = false;
 
 	// ------------------------------------------------------------ style
@@ -127,10 +128,13 @@
 				var liste = rep && (rep.data || rep);
 				if (!liste || !liste.length) return;
 				filtresModeles = {};
+				sansSuivis = {};
 				liste.forEach(function (m) {
 					var f = {};
 					(m.filters || []).forEach(function (x) { if (x && x.id) f[x.id] = true; });
 					filtresModeles[m.id] = f;
+					var meta = (m.info && m.info.meta) || {};
+					if (meta.suivis === false) sansSuivis[m.id] = true;
 				});
 				modelesCharges = true;
 				peindreTout();
@@ -509,6 +513,7 @@
 		}
 	}
 	window.__ustackRendreErreurs = rendreErreurs; // pour ./stack test-interface
+	window.__ustackSansSuivis = function () { return Object.keys(sansSuivis); }; // pour ./stack test-interface
 
 	// ------------------------------------------------------------ envoi du message
 	var fetchOrigine = window.fetch;
@@ -517,6 +522,15 @@
 			var url = typeof ressource === 'string' ? ressource : (ressource && ressource.url) || '';
 			var methode = ((options && options.method) || (ressource && ressource.method) || 'GET').toUpperCase();
 			var cles = Object.keys(etat);
+			// Agent sans questions de suivi : la demande de generation (background_tasks) est retiree a l'envoi.
+			if (methode === 'POST' && /\/api\/chat\/completions(\?|$)/.test(url) && options &&
+				typeof options.body === 'string' && options.body.indexOf('"background_tasks"') !== -1) {
+				var c0 = JSON.parse(options.body);
+				if (c0.model && sansSuivis[c0.model] && c0.background_tasks && c0.background_tasks.follow_up_generation) {
+					c0.background_tasks.follow_up_generation = false;
+					options = Object.assign({}, options, { body: JSON.stringify(c0) });
+				}
+			}
 			if (cles.length && methode === 'POST' && /\/api\/chat\/completions(\?|$)/.test(url) &&
 				options && typeof options.body === 'string') {
 				var corps = JSON.parse(options.body);

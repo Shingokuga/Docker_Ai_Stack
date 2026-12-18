@@ -558,6 +558,14 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
     # reglage d'Open WebUI : 1024). Absent = aucun plafond propre a cet agent.
     if agent.get("max_appels_outils"):
         corps["meta"]["max_tool_calls"] = int(agent["max_appels_outils"])
+    # Questions de suivi : Open WebUI n'a qu'un reglage global ; « suivis » false est lu par openwebui-ui/loader.js,
+    # qui retire la demande de questions de suivi a l'envoi d'un message a cet agent.
+    if agent.get("questions_suivi") is False:
+        corps["meta"]["suivis"] = False
+    # Outils integres d'Open WebUI inutiles a l'agent (ex. memoire : appel en plus a chaque tour, et souvenirs
+    # personnels qui n'ont rien a faire dans une recherche de donnees publiques).
+    for outil in agent.get("outils_integres_coupes", []):
+        corps["meta"].setdefault("builtinTools", {})[outil] = False
     if agent.get("interne"):
         # Agent d'usage interne (appele par l'interface, ex. le bouton Reformuler) : absent du selecteur, sans aucun
         # outil integre (il ne fait que reecrire un texte).

@@ -10,6 +10,10 @@ chat-ai.{$BASE_DOMAIN} {
         X-Content-Type-Options nosniff
         Referrer-Policy no-referrer
     }
+    # Fichiers de l'interface de la stack (openwebui-ui/) : revalides a chaque chargement (ETag, quasi gratuit).
+    # Sans consigne, navigateurs et Cloudflare les gardent des heures : une mise a jour de loader.js n'arrivait pas.
+    @interface_stack path /static/loader.js /static/custom.css /static/aide.html /static/mes-agents.html /static/mes-images.html /static/marque/*
+    header @interface_stack Cache-Control "no-cache"
     reverse_proxy open-webui:8080
 }
 

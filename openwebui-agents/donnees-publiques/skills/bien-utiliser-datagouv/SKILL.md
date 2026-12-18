@@ -2,80 +2,97 @@
 
 Ce guide complète ta méthode. Il vient d'essais réels : ce qui marche du premier coup, les erreurs déjà commises, et quoi faire quand la donnée n'est pas lisible ici.
 
-## 1. Ce que tes outils savent faire, et ce qu'ils ne savent pas
+## 1. Quel outil pour quelle question
 
-**Savent** : lire des fichiers CSV/XLSX publiés (50 lignes par appel, un seul filtre par appel). Ils sont bons pour les **chiffres déjà agrégés** : par commune, par département, par mois.
+Tu as deux familles d'outils :
+- **`datagouv_…`** (serveur data.gouv.fr) : chercher un jeu, connaître son producteur, lister ses fichiers, voir un aperçu. Lecture limitée : 50 lignes et **un seul filtre** par appel.
+- **les fonctions Données publiques** (`code_commune`, `compter_par_categorie`, `lire_lignes`, `entreprises`, `fiche_entreprise`, `risques_commune`) : elles **calculent sur tout le fichier**, acceptent **plusieurs filtres**, et interrogent les services publics d'entreprises et de risques.
 
-**Ne savent pas** (décide-le en 3 appels au plus, pas en 30) :
-- **liste ou fiche d'entreprises** (par SIREN, par code d'activité, par commune) : SIRENE fait plusieurs Go, les extraits locaux ne couvrent que quelques villes ;
-- **risques d'une commune ou d'une adresse** : Géorisques est une API, et les fichiers des DDT sont des cartes (shapefile) ;
-- **liste détaillée de ventes** sur une longue période : DVF brut = des milliers de lignes, 50 par appel ;
-- **un classement complet** (« les principales essences », « les premiers secteurs ») sans fichier qui le donne déjà.
+| Question | Outil |
+|---|---|
+| Code d'une commune | `code_commune` (toujours en premier quand un territoire est nommé) |
+| Chiffre déjà publié pour une commune ou un département | `datagouv_…` pour trouver le fichier, puis `lire_lignes` (ou `datagouv_query_resource_data`) filtré sur le code |
+| « Les principales… », classement, « combien par… », total ou moyenne par catégorie | `compter_par_categorie` sur le fichier (avec `mesure` pour additionner ou moyenner une colonne) |
+| Lignes avec plusieurs conditions (commune + type + période) | `lire_lignes` |
+| Entreprises d'une commune ou d'un département par code d'activité | `entreprises` |
+| Une entreprise par son SIREN ou SIRET | `fiche_entreprise` (un seul appel, rien d'autre) |
+| Risques d'une commune (risques recensés, sismicité, radon, catastrophes naturelles, sites industriels) | `risques_commune` |
 
-Dans ces cas : **réponds vite** avec le chiffre agrégé disponible (s'il existe) **et le lien prêt à cliquer** (section 4). C'est la bonne réponse. Ne parcours pas des extraits régionaux un par un (84 appels pour un SIREN, sans résultat).
+**Toujours hors de portée** : le zonage des risques **à une adresse précise**, la liste nominative des procédures collectives (BODACC), les fichiers Parquet, ZIP ou très gros sans API tabulaire. Décide-le en 3 appels au plus, puis donne le lien de la section 4.
 
 ## 2. Le code de commune : toujours lu, jamais de mémoire
 
 Erreurs déjà commises : Bègles annoncée 33029 (réel 33039), Annecy 73011 (c'est Albertville ; Annecy = 74010). Un code faux donne une réponse fausse sans aucune alerte.
 
-**Règle** : avant tout filtre ou lien par code, lis le code dans le **Code officiel géographique (INSEE)** :
-- jeu `58c984b088ee386cdb1261f3`, fichier « Liste des communes, arrondissements municipaux… au 01/01/2026 » : `c5800591-813b-4ce2-9a3f-739a9c5d9558` ;
-- appel : `datagouv_query_resource_data(resource_id="c5800591-813b-4ce2-9a3f-739a9c5d9558", filter_column="LIBELLE", filter_value="Bègles", filter_operator="exact")` → colonne `COM` = code commune, `DEP` = département ;
-- **plusieurs communes du même nom** (Valence : 16, 26, 82) : prends la ligne du bon `DEP` ;
-- si l'identifiant ne répond plus (nouveau millésime) : `datagouv_list_dataset_resources("58c984b088ee386cdb1261f3")` et prends le fichier « Liste des communes… » le plus récent.
+**Règle** : avant tout filtre, toute fonction ou tout lien par code, appelle `code_commune(nom, departement)`.
+- **Homonymes** (Valence : 16, 26, 82) : passe le département, ou prends la ligne du bon département.
+- **Commune déléguée** (Annecy-le-Vieux, Seynod…) : elle fait partie de sa commune de rattachement ; ce n'est pas une commune voisine.
+- Si la fonction est indisponible : Code officiel géographique (INSEE), jeu `58c984b088ee386cdb1261f3`, fichier `c5800591-813b-4ce2-9a3f-739a9c5d9558`, filtre `LIBELLE` exact → colonnes `COM` (code), `DEP`.
 
-Seul ce code va dans tes filtres et tes liens. Un code que tu n'as pas lu dans une sortie d'outil ne s'écrit pas.
+Seul un code lu va dans tes filtres et tes liens.
 
 ## 3. Jeux déjà vérifiés : commence par eux
 
-Ils évitent les recherches à tâtons. Avant d'en lire un, vérifie quand même sa date avec `datagouv_get_dataset_info` (et le producteur s'il change).
+Ils évitent les recherches à tâtons. Vérifie quand même leur date avec `datagouv_get_dataset_info`.
 
 | Besoin | Jeu (producteur) | Fichier et filtre |
 |---|---|---|
-| Code commune | Code officiel géographique (**INSEE, public**) `58c984b088ee386cdb1261f3` | section 2 |
-| Prix immobilier d'une commune (ventes, prix moyen et médian au m², appartements / maisons) | Statistiques DVF (**data.gouv.fr, public**) `64998de5926530ebcecc7b15` | « Statistiques totales DVF » `851d342f-9c96-41c1-924a-11a7a7aae8a6`, ou « mensuelles » `03fba98d-885b-43c0-8986-d299cabc29da` ; filtre `code_geo` exact = code commune (ou d'arrondissement) |
-| Étiquettes DPE par commune | Performance énergétique du parc de logements par commune (**tiers : Terralyse, d'après ADEME**) `6a9bea1e50326fc16ecb5bc7` | fichier `83713035-9e89-44b7-a148-7fa378c6ba91`, filtre `code_insee` exact |
-| Ouvertures de procédures collectives (comptages) | (**tiers : Firmio, d'après BODACC**) `6a864c9d3eb3975b255acf0c` | fichier `06466564-50d5-4a22-912d-fb6469cf7931`, filtre `departement` exact ; colonnes `mois`, `nature_procedure`, `nb_entreprises` |
-| Offre de soins d'une commune | Accès aux soins par commune et par territoire (**tiers : Rayon Santé, d'après FINESS/RPPS et INSEE**) `6b045bc19c1f56ff85014f69` | fichier « par commune », filtre `code_commune` exact ; fichier « par territoire », filtre `code` exact (ex. `26` pour la Drôme) |
-| Commerces, artisans, professions de santé de **toute commune**, avec densité commune / département / France | Artisans, commerces et professions libérales de santé par commune (**tiers : compte individuel, d'après INSEE**) `6afde6c011e8e91c20eeb563` | fichier « Nombre et densité par commune et par activité » `dce0547e-d511-4b88-8407-b42ac1c08a08`, filtre `code_insee` exact (≈ 90 lignes par commune : lis les pages 1 et 2) |
-| Commerces de proximité (100 plus grandes villes seulement, avec rang) | (**tiers : Étude Locale, d'après SIRENE**) `6b00ca8e4dcc75c94af21c8c` | filtre `code_commune` exact |
+| Prix immobilier d'une commune (nombre de ventes, prix moyen et médian au m², appartements / maisons) | Statistiques DVF (**data.gouv.fr, public**) `64998de5926530ebcecc7b15` | « Statistiques totales DVF » `851d342f-9c96-41c1-924a-11a7a7aae8a6`, ou « mensuelles » `03fba98d-885b-43c0-8986-d299cabc29da` ; filtre `code_geo` = code commune (ou d'arrondissement) ; colonnes mensuelles `annee_mois`, `nb_ventes_maison`, `moy_prix_m2_maison`, `med_prix_m2_maison`, idem `_appartement` (les « totales » ont `_whole_`) |
+| Ventes une par une (adresse, prix, surface) | Demandes de valeurs foncières géolocalisées (**data.gouv.fr d'après DGFiP, public**) `5cc1b94a634f4165e96436c1` | un fichier par année : 2025 `b3a0c6d2-2a5a-45a3-81a8-9e860caf5e14`, 2024 `e7421d40-c719-459c-a942-38d3a0a23fdf`, 1er semestre 2026 `4fa87df4-ac08-447f-8460-2daed16c2cfb` ; `lire_lignes` avec `code_commune = … ; type_local = Maison ; date_mutation >= … ; date_mutation <= …` ; **une vente = un `id_mutation`**, qui peut occuper plusieurs lignes : compte les ventes avec `compter_par_categorie(colonne="id_mutation")` |
+| Étiquettes DPE par commune | (**tiers : Terralyse, d'après ADEME**) `6a9bea1e50326fc16ecb5bc7` | fichier `83713035-9e89-44b7-a148-7fa378c6ba91`, filtre `code_insee` |
+| Ouvertures de procédures collectives (comptages) | (**tiers : Firmio, d'après BODACC**) `6a864c9d3eb3975b255acf0c` | fichier `06466564-50d5-4a22-912d-fb6469cf7931` ; `compter_par_categorie(colonne="nature_procedure", filtres="departement = 69 ; mois = 2026-09", mesure="nb_entreprises")` ; le dernier mois du fichier est souvent incomplet |
+| Offre de soins d'une commune | (**tiers : Rayon Santé, d'après FINESS/RPPS et INSEE**) `6b045bc19c1f56ff85014f69` | fichier « par commune », filtre `code_commune` ; « par territoire », filtre `code` (ex. `26`) |
+| Commerces, artisans, professions de santé de **toute commune**, densité commune / département / France | (**tiers : compte individuel, d'après INSEE**) `6afde6c011e8e91c20eeb563` | fichier `dce0547e-d511-4b88-8407-b42ac1c08a08`, filtre `code_insee` (≈ 90 lignes par commune) |
+| Commerces de proximité (100 plus grandes villes, avec rang) | (**tiers : Étude Locale, d'après SIRENE**) `6b00ca8e4dcc75c94af21c8c` | filtre `code_commune` |
+| Exemple de jeu local : arbres de la Ville de Grenoble | (**Ville de Grenoble, public**) `6580df0285028c86b575059e` | fichier `17fff084-3e54-4add-8d00-e2d31676fdec` (≈ 31 700 arbres) ; `compter_par_categorie(colonne="genre_bota")` |
 
-Colonnes de « Statistiques mensuelles DVF » : `annee_mois` (ex. `2025-03`), `nb_ventes_maison`, `moy_prix_m2_maison`, `med_prix_m2_maison`, idem `_appartement`. Les « totales » ont un suffixe `_whole_`.
+Un jeu **tiers** se dit tiers dans la réponse, avec sa source officielle d'origine. Pour une grande ville, cherche aussi le producteur local (« Grenoble arbres ») : les villes publient souvent des fichiers déjà filtrés.
 
-Un jeu **tiers** se dit tiers dans la réponse, avec sa source officielle d'origine. Pour une grande ville, cherche aussi le producteur local (« Rennes DVF », « Grenoble arbres ») : les métropoles publient souvent des fichiers déjà filtrés.
+**Choix du jeu** : entre deux jeux qui conviennent, prends celui du producteur le plus proche (la ville plutôt que la métropole pour une question sur la ville) et le plus récent. Avant d'écrire qu'un fichier « n'est pas interrogeable », **essaie-le** : un aperçu `lire_lignes(resource_id, nombre=3)`. Seul un échec réel permet de le dire.
 
-## 4. Quand la donnée n'est pas lisible ici : le lien prêt à cliquer
+## 4. Liens à donner
 
-Construis le lien **avec le code lu à la section 2**, donne-le dans la réponse, et dis clairement que tu ne l'as pas ouvert toi-même. Adresses vérifiées :
+Toujours construits avec le code lu. Donne-les **tels quels** : à la fin d'une réponse (« pour aller plus loin »), ou à la place des fonctions si elles échouent (dis alors que tu ne les as pas ouverts).
 
 | Besoin | Lien |
 |---|---|
-| Fiche d'une entreprise (nom, activité, siège, création, active ou cessée) | `https://annuaire-entreprises.data.gouv.fr/entreprise/<SIREN sans espaces>` |
-| Entreprises actives d'une commune par code d'activité | `https://recherche-entreprises.api.gouv.fr/search?code_commune=<code commune>&activite_principale=<code APE, ex. 43.22A>&etat_administratif=A&per_page=25` |
-| Risques recensés sur une commune (inondation, séisme, mouvement de terrain…) | `https://georisques.gouv.fr/api/v1/gaspar/risques?code_insee=<code commune>` ; pour une adresse : `https://www.georisques.gouv.fr/mes-risques/connaitre-les-risques-pres-de-chez-moi` |
-| Arrêtés de catastrophe naturelle d'une commune | `https://georisques.gouv.fr/api/v1/gaspar/catnat?code_insee=<code commune>` |
-| Ventes immobilières une par une, sur carte | `https://explore.data.gouv.fr/fr/immobilier?onglet=carte&filtre=tous&code=<code commune>&niveau=commune` |
-| Noms des entreprises en procédure collective | `https://www.bodacc.fr/` (« Consulter les annonces commerciales », puis filtres « Procédures collectives » et département) |
+| Fiche d'une entreprise | `https://annuaire-entreprises.data.gouv.fr/entreprise/<SIREN sans espaces>` |
+| Risques à une adresse précise | `https://www.georisques.gouv.fr/mes-risques/connaitre-les-risques-pres-de-chez-moi` |
+| Risques d'une commune | `https://georisques.gouv.fr/api/v1/gaspar/risques?code_insee=<code commune>` |
+| Ventes immobilières sur carte | `https://explore.data.gouv.fr/fr/immobilier?onglet=carte&filtre=tous&code=<code commune>&niveau=commune` |
+| Noms des entreprises en procédure collective | `https://www.bodacc.fr/` (« Consulter les annonces commerciales », filtres « Procédures collectives » et département) |
 
-**Aucun autre lien, aucun autre paramètre.** Donne le lien **tel quel**, sans proposer d'ajouter ou de remplacer un paramètre. N'invente ni adresse (« bodacc.datavis.fr » n'existe pas) ni paramètre (« convention_collective », « include=etablissements » : faux) : seulement les liens de ce tableau, ou une adresse et des paramètres lus dans une sortie d'outil. Pour une autre API : `datagouv_search_dataservices` puis `datagouv_get_dataservice_openapi_spec`, et seulement les paramètres lus dans la spécification. Ne décris pas non plus ce que la page contient au-delà de ce que dit ce tableau.
+**Aucun autre lien, aucun autre paramètre** : n'invente ni adresse (« bodacc.datavis.fr » n'existe pas) ni paramètre (« convention_collective », « include=etablissements » : faux). Seulement ce tableau, ou une adresse lue dans une sortie d'outil.
 
-## 5. Erreurs déjà commises : ne les refais pas
+## 5. Entreprises : règles
 
-1. **Brouillon dans la réponse** (« Ce code correspond à Vernaison — Villeurbanne a le code… », « Bégles — non, Bègles n'apparaît pas », « Je compte maintenant les essences… »). **Entre deux appels d'outils, n'écris rien** : tout texte écrit entre deux appels reste dans la réponse finale. Tu écris une seule fois, à la fin, en commençant par le résultat. Rien de ce que tu as essayé, corrigé ou abandonné n'y figure.
-2. **Libellé d'un code d'activité de mémoire** (43.22A décrit deux fois comme « installation électrique, plomberie et climatisation » : faux). **N'écris jamais ce que recouvre un code APE/NAF** : écris « code APE 43.22A », sans parenthèse ni description, sauf si le libellé exact figure dans une sortie d'outil de cette conversation. Attention : au 1er janvier 2027, les codes d'activité de SIRENE passent à la nomenclature **NAF 2025** (jeu INSEE « Bascule du répertoire Sirene de la NAF 2008 vers la NAF 2025 ») : un ancien code peut ne plus correspondre.
-3. **Classement sur un échantillon** : les « essences principales » tirées d'une page en ont oublié une 5e (frênes, 1 530 arbres). Un classement exige un fichier qui le donne, ou le comptage de chaque catégorie candidate : relève les catégories sur **trois pages éloignées** du fichier (`page=1`, une page du milieu, une de la fin, triées sur une autre colonne), puis compte chacune avec un filtre `exact` (la ligne « Total rows » de la sortie donne le nombre). Sinon écris « parmi les catégories vérifiées » et liste lesquelles.
-4. **Comparaison non lue** (« 2,6 fois la moyenne du département » sans chiffre départemental lu) : interdite. Pas de valeur lue, pas de comparaison.
-5. **Deux filtres qui donnent deux totaux différents** (écoles de la Drôme : 207 par adresse, 373 par code) : ne choisis pas en silence. Garde le filtre sur un code, et signale l'écart.
-6. **Conclusion tirée des titres** de résultats de recherche (« aucun PPRT à Bègles ») sans avoir lu le fichier : ce n'est pas une donnée. Dis « je n'ai pas pu le vérifier » et donne le lien.
-7. **Même appel répété** (même fichier, même filtre, trois fois) : la réponse ne change pas. Pour aller plus loin dans un fichier, change `page` ou le tri.
-8. **Fait géographique de mémoire** (« communes limitrophes ») : ne l'écris pas s'il ne vient pas d'un outil.
-9. **Catégorie omise d'un classement** (secteur « non déterminé », le plus gros) : dans un classement, garde toutes les lignes lues, même les catégories « autres » ou « non déterminé ».
-10. **Total faux après un calcul** : en recopiant 46 lignes dans `execute_code`, une valeur inventée a donné « 15 redressements » alors que le tableau affiché en comptait 6. Recopie chaque ligne avec son libellé exact (`("Construction", "redressement judiciaire", 1)`), une par ligne lue, et **avant de répondre, vérifie que chaque total de ton tableau est égal à la somme de ses lignes affichées**. S'ils diffèrent, c'est le calcul qui est faux : refais-le.
-11. **Explication inventée** (« effet du centre commercial de la ville ») : une donnée dit *combien*, pas *pourquoi*. Pas de cause qui ne soit pas écrite dans un jeu lu.
-12. **Introduction qui contredit le tableau** (« les plus fréquentes sont le platane, le sycomore et le marronnier » alors que le marronnier est 8e) : la phrase d'ouverture reprend les premières lignes du tableau, dans l'ordre.
+- `entreprises` retire celles qui **s'opposent à la prospection commerciale** et dit combien : ne les remets jamais dans une liste de prospection.
+- Ce sont des entreprises, pas des personnes : pas de dirigeants, pas de recherche d'un particulier par son nom. Un entrepreneur individuel apparaît sous son nom : c'est le nom de son entreprise, rien de plus.
+- Le code APE est l'activité **principale déclarée** : un artisan peut exercer sous un autre code. Dis-le.
+- Total supérieur à la page : donne le total, la première page, et propose la suite ; ne lis pas 30 pages.
 
-## 6. Parcours type, en peu d'appels
+## 6. Erreurs déjà commises : ne les refais pas
 
-- **Chiffre d'une commune** : COG (code) → jeu vérifié ou recherche 2-3 mots → info du jeu → aperçu `page_size=3` → filtre sur le code. 5 à 8 appels.
-- **Liste ou fiche d'entreprise, risques** : COG (code) → (agrégat disponible ? sinon rien) → lien de la section 4. 1 à 4 appels.
-- **Liste de ventes** : COG → Statistiques DVF (le chiffre agrégé) → lien de carte DVF pour le détail. 3 appels.
+1. **Brouillon dans la réponse** (« Ce code correspond à Vernaison — Villeurbanne a le code… », « Je compte maintenant les essences… »). **Entre deux appels d'outils, n'écris rien** : tout texte écrit entre deux appels reste dans la réponse finale. Tu écris une seule fois, à la fin, en commençant par le résultat.
+2. **Libellé d'un code d'activité de mémoire** (43.22A décrit comme « installation électrique, plomberie et climatisation » : faux). **N'écris jamais ce que recouvre un code APE/NAF** : écris « code APE 43.22A », sauf si le libellé exact figure dans une sortie d'outil. Au 1er janvier 2027, SIRENE passe à la **NAF 2025** : `entreprises` et `fiche_entreprise` donnent le nouveau code quand il existe.
+3. **Classement sur un échantillon** (les frênes, 5e genre avec 1 530 arbres, oubliés) : un classement se fait **uniquement** avec `compter_par_categorie` sur tout le fichier. Garde aussi la ligne « sans valeur » et les catégories « autres » ou « non déterminé ».
+4. **Comparaison non lue** (« 2,6 fois la moyenne du département » sans chiffre départemental lu) : pas de valeur lue, pas de comparaison.
+5. **Deux filtres, deux totaux** (écoles de la Drôme : 207 par adresse, 373 par code) : garde le filtre sur un code, et signale l'écart.
+6. **Conclusion tirée des titres** de résultats de recherche (« aucun PPRT à Bègles ») : ce n'est pas une donnée.
+7. **Même appel répété** : la réponse ne change pas. Change `page`, le tri ou le filtre.
+8. **Fait géographique de mémoire** (« communes voisines : Annecy-le-Vieux, Seynod », qui sont des communes déléguées d'Annecy) : ne propose un autre territoire que s'il vient d'un outil.
+9. **Total faux après recopie** dans `execute_code` (« 15 redressements » pour 6 dans le tableau) : pour un total, une somme ou une moyenne par catégorie, utilise `compter_par_categorie` (avec `mesure`) : aucun chiffre à recopier. Sinon, recopie chaque ligne avec son libellé et **vérifie que chaque total du tableau est égal à la somme de ses lignes**.
+10. **Explication inventée** (« effet du centre commercial », « l'entreprise a fusionné avec… », « changement de structure juridique ») : une donnée dit *combien* ou *quoi*, pas *pourquoi*. Pour une entreprise fermée, donne l'état et la date lus ; ne raconte pas son histoire de mémoire.
+11. **Introduction qui contredit le tableau** : la phrase d'ouverture reprend les premières lignes du tableau, dans l'ordre.
+12. **Lien ou paramètre inventé** : voir section 4.
+13. **Fichier déclaré « non interrogeable » sans l'avoir essayé** (arbres de la Ville de Grenoble, pourtant interrogeable) : voir « Choix du jeu », section 3.
+14. **« Suite possible » vers un territoire de mémoire** (« une commune voisine : Bron, Caluire… ») : propose plutôt la période précédente, le département (lu dans le fichier) ou un autre indicateur du même jeu ; ne nomme une autre commune que si l'utilisateur l'a citée ou si un outil l'a donnée.
+
+## 7. Parcours type, en peu d'appels
+
+- **Chiffre d'une commune** : `code_commune` → jeu vérifié (ou recherche 2-3 mots → info du jeu → fichiers) → `lire_lignes` filtré sur le code. 3 à 6 appels.
+- **Classement ou total par catégorie** : `code_commune` si besoin → fichier → aperçu (`page_size=3`, noms de colonnes) → `compter_par_categorie`. 3 à 5 appels.
+- **Entreprises d'un métier dans une commune** : `code_commune` → `entreprises`. 2 appels.
+- **Une entreprise** : `fiche_entreprise`. 1 appel.
+- **Risques d'une commune** : `code_commune` → `risques_commune`. 2 appels.
+- **Ventes d'une commune sur une période** : `code_commune` → Statistiques DVF (chiffres officiels) → si on veut le détail : `lire_lignes` sur DVF géolocalisées, et le lien de carte. 4 à 6 appels.
