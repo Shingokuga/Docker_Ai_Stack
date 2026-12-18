@@ -4987,6 +4987,22 @@
    "_note": "Somme par catégorie, plusieurs filtres (procédures collectives du Rhône, septembre 2026)."
   },
   {
+   "id": "dp-compter-colonnes-espaces",
+   "outil": "donnees_publiques",
+   "fonction": "compter_par_categorie",
+   "args": {
+    "resource_id": "b3b26ad1-a143-4651-afd6-dde3908196fc",
+    "colonne": "Secteur",
+    "filtres": "Code INSEE de la commune = 26362 ; Libellé de l'état de l'établissement = OUVERT"
+   },
+   "attendu": {
+    "regex": [
+     "Public \\| \\d+",
+     "Privé \\| \\d+"
+    ]
+   }
+  },
+  {
    "id": "dp-compter-erreur",
    "outil": "donnees_publiques",
    "fonction": "compter_par_categorie",

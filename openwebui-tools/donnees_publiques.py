@@ -33,17 +33,21 @@ def lire_filtres(texte):
     -> [(colonne, operateur_api, valeur)]. Lève ValueError sur un morceau illisible."""
     sortie = []
     for morceau in [m.strip() for m in re.split(r"[;\n]", texte or "") if m.strip()]:
-        m = re.match(r"^([^\s=<>!~]+)\s+(dans|in)\s+(.+)$", morceau, re.I)
-        if m:
-            sortie.append((m.group(1), "in", ",".join(v.strip() for v in m.group(3).split(","))))
-            continue
+        # Les noms de colonnes peuvent contenir espaces et accents (« Code INSEE de la commune »).
         # l'operateur est le PREMIER symbole du morceau (a position egale, le plus long : « >= » avant « > »)
         trouves = [(morceau.find(sym), -len(sym), sym, op) for sym, op in OPERATEURS if morceau.find(sym) > 0]
+        m = re.search(r"\s(dans|in)\s", morceau, re.I)
+        if m and (not trouves or m.start() < min(trouves)[0]):
+            col, val = morceau[:m.start()].strip(), morceau[m.end():].strip()
+            if not col or not val:
+                raise ValueError(morceau)
+            sortie.append((col, "in", ",".join(v.strip() for v in val.split(","))))
+            continue
         if not trouves:
             raise ValueError(morceau)
         pos, _, sym, op = min(trouves)
         col, val = morceau[:pos].strip(), morceau[pos + len(sym):].strip().strip("\"'")
-        if not col or not val or re.search(r"\s", col):
+        if not col or not val:
             raise ValueError(morceau)
         sortie.append((col, op, val))
     return sortie
@@ -176,7 +180,7 @@ class Tools:
         except ValueError as e:
             return "Filtre ou identifiant illisible : %s. Forme attendue : « colonne = valeur ; colonne >= valeur »." % e
         if mesure:
-            op = {"somme": "sum", "moyenne": "avg"}.get(calcul.strip().lower())
+            op = {"somme": "sum", "moyenne": "avg"}.get((calcul or "somme").strip().lower())
             if not op:
                 return "calcul doit valoir « somme » ou « moyenne »."
             cle_val = "%s__%s" % (mesure, op)
@@ -208,7 +212,7 @@ class Tools:
                 vides = None
         valeurs = [(g.get(colonne), g.get(cle_val) or 0) for g in groupes if g.get(colonne) not in (None, "")]
         valeurs.sort(key=lambda x: -(x[1] or 0))
-        additionnable = not mesure or calcul.strip().lower() == "somme"  # une moyenne ne s'additionne pas
+        additionnable = not mesure or (calcul or "somme").strip().lower() == "somme"  # une moyenne ne s'additionne pas
         somme = sum(v for _, v in valeurs) if additionnable else None
         await self._statut(__event_emitter__, "Comptage terminé : %d catégories" % len(valeurs), True)
         if not valeurs:
@@ -256,6 +260,7 @@ class Tools:
         except ValueError as e:
             return "Filtre ou identifiant illisible : %s. Forme attendue : « colonne = valeur ; colonne >= valeur »." % e
         params.update(page=max(1, int(page)), page_size=max(1, min(50, int(nombre))))
+        colonnes, tri = colonnes or "", tri or ""
         if colonnes.strip():
             params["columns"] = ",".join(c.strip() for c in colonnes.split(",") if c.strip())
         if tri.strip():
