@@ -166,16 +166,6 @@
       ]
     },
     {
-      "id": "mail-agenda",
-      "categorie": "capacites",
-      "nom": "Mail et agenda",
-      "description": "Lire ses e-mails (IMAP) et son agenda (CalDAV) depuis le chat.",
-      "outils": [
-        "mail_imap",
-        "agenda_caldav"
-      ]
-    },
-    {
       "id": "agent-commercial",
       "categorie": "agents",
       "nom": "Agent Commercial",
@@ -359,14 +349,13 @@
     },
     "standard": {
       "nom": "Standard",
-      "description": "Socle, images, voix, réunions, automatisations, navigation, mail et agenda, agents métiers, tous les modèles de demande.",
+      "description": "Socle, images, voix, réunions, automatisations, navigation, agents métiers, tous les modèles de demande.",
       "modules": [
         "images",
         "voix",
         "reunions",
         "automatisations",
         "navigation",
-        "mail-agenda",
         "administration",
         "agent-commercial",
         "agent-marketing",
@@ -392,6 +381,13 @@
       "reunions",
       "automatisations",
       "navigation"
+    ]
+  },
+  "outils_abandonnes": {
+    "_doc": "Outils maison devenus inutiles : Open WebUI fait la meme chose nativement (agenda CalDAV integre, mail par les connecteurs). Plus installes quand MODULES est choisi ; une installation historique (MODULES vide) les garde, rien n'y change.",
+    "outils": [
+      "mail_imap",
+      "agenda_caldav"
     ]
   }
 }

@@ -87,6 +87,8 @@ verifier("conseil" not in M.outils_exclus({"MODULES": "agent-commercial"}, cat),
          "outil partage (conseil) garde si un module qui l'utilise est actif")
 verifier({"mail_imap", "agenda_caldav", "conseil", "donnees_publiques"} <= M.outils_exclus({"MODULES": "minimal"}, cat),
          "minimal : outils mail, agenda, conseil, donnees publiques exclus")
+verifier({"mail_imap", "agenda_caldav"} <= M.outils_exclus({"MODULES": "premium"}, cat),
+         "premium : outils mail et agenda maison remplaces par Open WebUI (non installes)")
 verifier(M.sections_actives({"MODULES": "images"}, cat) == set(), "sans module de modeles : aucune section")
 
 # --- ecriture du .env : toutes les occurrences, droits conserves, cle ajoutee si absente
@@ -157,7 +159,7 @@ verifier("`rechercher_web`" in r and "`creer_document_word`" in r and "`converti
          "minimal : recherche web, documents et lecture gardes")
 verifier("<!--" not in r and "| Agent | `agent` | Pour |" not in r, "minimal : ni balise, ni tableau d'agents vide")
 std_outils = socle + ["comfyui_images", "whisper_diarization", "kokoro_voice", "n8n_automation", "server:mcp:obscura",
-                      "mail_imap", "agenda_caldav", "conseil"]
+                      "conseil"]
 r = rendu("standard", std_outils)
 verifier("`generer_image`" in r and "`video-director`" not in r and "`generer_musique`" not in r
          and "`commercial`" in r and "`directeur-artistique`" in r, "standard : images et agents metier, sans video ni musique")

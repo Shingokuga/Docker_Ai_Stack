@@ -116,7 +116,14 @@ def agents_exclus(env=None, cat=None):
 
 
 def outils_exclus(env=None, cat=None):
-    return _hors("outils", env, cat)
+    """Outils des modules non installes, plus les outils abandonnes (remplaces par Open WebUI) des que MODULES est
+    choisi ; installation historique (MODULES vide) : seulement ce que _hors donne (rien)."""
+    cat = cat or catalogue()
+    env = lire_env() if env is None else env
+    res = _hors("outils", env, cat)
+    if developper(env.get("MODULES", ""), cat) is not None:
+        res |= set(cat.get("outils_abandonnes", {}).get("outils", []))
+    return res
 
 
 def sections_actives(env=None, cat=None):
