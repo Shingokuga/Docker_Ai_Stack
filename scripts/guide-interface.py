@@ -55,8 +55,6 @@ def liens(env):
         actifs = _modules.modules_actifs()
         if "automatisations" not in actifs:
             res.pop("n8n")
-        if "administration" not in actifs:
-            res.pop("portainer")
     except (ImportError, OSError, ValueError):
         pass
     return res

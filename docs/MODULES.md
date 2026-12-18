@@ -9,11 +9,15 @@ Open WebUI, LiteLLM, le modèle de chat (choisi selon la carte graphique), embed
 simple (SearXNG), lecture de documents (Docling), Postgres, Redis, Qdrant, Caddy, les deux orchestrateurs et les
 outils documents (Word, PDF, Excel, PowerPoint, factures).
 
+**Les outils de l'administrateur sont toujours installés, quel que soit le choix** : supervision (Langfuse,
+ClickHouse, rapport quotidien), état de la stack, Portainer, bac à sable de code (Open Terminal). Seul ce qui apporte
+du métier au client est un module. Metabase reste à part, comme avant (`./stack bi`).
+
 ## Les modules
 
 | Catégorie | Modules |
 |---|---|
-| Capacités | Lecture des PDF par la vision · Images · Musique, sons et vidéo (avec Video Director) · Voix · Comptes rendus de réunion · Automatisations (n8n) · Navigation web · Mail et agenda · Bac à sable de code · Supervision (Langfuse) · Tableaux de bord (Metabase) · Administration Docker (Portainer) |
+| Capacités | Lecture des PDF par la vision · Images · Musique, sons et vidéo (avec Video Director) · Voix · Comptes rendus de réunion · Automatisations (n8n) · Navigation web · Mail et agenda |
 | Agents métiers | Commercial · Marketing · Juridique & Conformité · Données publiques · Directeur Artistique |
 | Modèles de demande | une case par section (Réunions, E-mails, Vente, Marketing, Images, Juridique, RH, Finance, Projets, Rédaction, Recherche, Stratégie, Réseaux sociaux, Productivité) |
 
@@ -25,8 +29,8 @@ Directeur Artistique → Images). Sans carte graphique, les modules qui en ont b
 | Prérèglage | Contenu |
 |---|---|
 | `minimal` | le socle seul : chat, recherche web simple, lecture de documents (Docling) |
-| `standard` | socle + images, voix, réunions, automatisations, navigation, mail et agenda, Portainer, agents métiers, tous les modèles de demande |
-| `premium` | tout : standard + musique et vidéo, lecture des PDF par la vision, supervision, tableaux de bord, bac à sable |
+| `standard` | socle + images, voix, réunions, automatisations, navigation, mail et agenda, agents métiers, tous les modèles de demande |
+| `premium` | tout : standard + musique et vidéo, lecture des PDF par la vision |
 
 ## Commandes
 
@@ -57,15 +61,10 @@ bash install.sh --modules=images,voix,agent-commercial,modeles-vente
 ## Stack installée avant les modules
 
 `MODULES` vide ou absent = **installation complète d'avant** : rien ne s'arrête. Au premier `./stack` après la mise à
-jour, les services qui démarraient toujours (n8n, Langfuse, studio vidéo, voix, diarisation, Obscura, Portainer)
+jour, les services qui démarraient toujours (n8n, studio vidéo, voix, diarisation, Obscura)
 sont ajoutés à `COMPOSE_PROFILES`, puisqu'ils ont maintenant un profil.
 
 ## Prix
 
 La grille lit `config/tarifs.json` (montants HT, **fichier perso jamais versionné** : il ne part pas chez le client).
 Modèle : `config/tarifs.exemple.json`. Sans ce fichier, la grille affiche les modules sans prix.
-
-## Limite connue
-
-Sans le module Supervision, LiteLLM garde son rappel vers Langfuse (sa configuration ne permet pas de le couper par
-une variable) : il échoue en arrière-plan sans bloquer les réponses.

@@ -1,95 +1,397 @@
 {
-  "_doc": "Catalogue des modules de la stack (scripts/modules.py le lit). Le socle est toujours installe. Un module = des profils compose (services), des agents, des outils sans service propre, des sections de modeles de demande, des reglages .env. MODULES (.env) = un prereglage (minimal, standard, premium) ou une liste d'identifiants separes par des virgules ; vide ou absent = installation historique complete (rien ne change pour une stack deja installee). Les prix sont dans config/tarifs.json (perso, jamais livre).",
+  "_doc": "Catalogue des modules de la stack (scripts/modules.py le lit). Le socle est toujours installe, outils de l'administrateur compris (supervision, Portainer, bac a sable) : seuls les apports metier sont des modules. Un module = des profils compose (services), des agents, des outils sans service propre, des sections de modeles de demande, des reglages .env. MODULES (.env) = un prereglage (minimal, standard, premium) ou une liste d'identifiants separes par des virgules ; vide ou absent = installation historique complete (rien ne change pour une stack deja installee). Les prix sont dans config/tarifs.json (perso, jamais livre).",
   "socle": {
     "nom": "Socle",
-    "description": "Open WebUI, LiteLLM, modele de chat (selon la carte), embeddings et reranker, recherche web simple (SearXNG), lecture de documents (Docling), bases (Postgres, Redis, Qdrant), Caddy, orchestrateurs, outils documents (Word, PDF, Excel, PowerPoint).",
-    "services": ["postgres", "redis", "qdrant", "ollama", "ollama-init", "bge-embed", "bge-rerank", "litellm", "open-webui",
-                 "searxng", "docling-serve", "extracteur", "s3", "s3-init", "caddy", "autoheal"]
+    "description": "Open WebUI, LiteLLM, modele de chat (selon la carte), embeddings et reranker, recherche web simple (SearXNG), lecture de documents (Docling), bases (Postgres, Redis, Qdrant), Caddy, orchestrateurs, outils documents (Word, PDF, Excel, PowerPoint). Outils de l'administrateur, toujours installes : supervision (Langfuse, ClickHouse), Portainer, bac a sable de code, etat de la stack. Metabase reste a part (./stack bi), comme avant.",
+    "services": [
+      "postgres",
+      "redis",
+      "qdrant",
+      "ollama",
+      "ollama-init",
+      "bge-embed",
+      "bge-rerank",
+      "litellm",
+      "open-webui",
+      "searxng",
+      "docling-serve",
+      "extracteur",
+      "s3",
+      "s3-init",
+      "caddy",
+      "autoheal",
+      "clickhouse",
+      "langfuse-worker",
+      "langfuse-web",
+      "portainer",
+      "open-terminal",
+      "terminal-reseau"
+    ]
   },
   "categories": [
-    {"id": "capacites", "nom": "Capacités"},
-    {"id": "agents", "nom": "Agents métiers"},
-    {"id": "modeles", "nom": "Modèles de demande (par section)"}
+    {
+      "id": "capacites",
+      "nom": "Capacités"
+    },
+    {
+      "id": "agents",
+      "nom": "Agents métiers"
+    },
+    {
+      "id": "modeles",
+      "nom": "Modèles de demande (par section)"
+    }
   ],
   "modules": [
-    {"id": "lecture-vision", "categorie": "capacites", "nom": "Lecture des PDF par le modèle de vision",
-     "description": "PDF lus page par page par le modèle de chat (tableaux, scans), Docling en secours.",
-     "gpu": true, "env": {"EXTRACTEUR_PDF": "vlm"}, "env_sinon": {"EXTRACTEUR_PDF": "docling"}},
-    {"id": "images", "categorie": "capacites", "nom": "Images",
-     "description": "Génération et retouche d'images (ComfyUI), boutons Image du chat.",
-     "gpu": true, "disque_go": 60, "profils": ["comfyui"],
-     "outils": ["comfyui_images", "moderation_images", "bouton_image", "bouton_image_carre", "bouton_image_paysage",
-                "bouton_image_portrait", "bouton_modifier_image"]},
-    {"id": "musique-video", "categorie": "capacites", "nom": "Musique, sons et vidéo",
-     "description": "Musique, effets sonores, studio vidéo et agent Video Director.",
-     "gpu": true, "disque_go": 30, "requiert": ["images", "voix"], "profils": ["video", "voix-fr"],
-     "agents": ["video-director"], "outils": ["comfyui_video", "comfyui_audio", "studio_video", "video_preflight", "bouton_musique", "bouton_effet"],
-     "env": {"COMFYUI_AUDIO": "true"}, "env_sinon": {"COMFYUI_AUDIO": "false"}},
-    {"id": "voix", "categorie": "capacites", "nom": "Voix",
-     "description": "Dictée (transcription) et lecture à voix haute.", "profils": ["voix"],
-     "outils": ["kokoro_voice", "whisper_transcription"]},
-    {"id": "reunions", "categorie": "capacites", "nom": "Comptes rendus de réunion",
-     "description": "Qui parle quand (diarisation) et agent Compte rendu de réunion.",
-     "requiert": ["voix"], "profils": ["reunions"], "agents": ["compte-rendu-reunion"], "outils": ["whisper_diarization"]},
-    {"id": "automatisations", "categorie": "capacites", "nom": "Automatisations (n8n)",
-     "description": "n8n et l'agent Automatisation.", "profils": ["automatisations"], "agents": ["automatisation-n8n"],
-     "outils": ["n8n_automation"]},
-    {"id": "navigation", "categorie": "capacites", "nom": "Navigation web",
-     "description": "Navigateur piloté par les agents (Obscura) et lecture de pages complexes (Crawl4AI).",
-     "profils": ["navigation", "crawl4ai"]},
-    {"id": "mail-agenda", "categorie": "capacites", "nom": "Mail et agenda",
-     "description": "Lire ses e-mails (IMAP) et son agenda (CalDAV) depuis le chat.", "outils": ["mail_imap", "agenda_caldav"]},
-    {"id": "bac-a-sable", "categorie": "capacites", "nom": "Bac à sable de code",
-     "description": "Open Terminal pour l'administrateur (exécuter du code, Playwright).", "profils": ["terminal"]},
-    {"id": "supervision", "categorie": "capacites", "nom": "Supervision (Langfuse)",
-     "description": "Traces et coûts de chaque échange, rapport quotidien.", "profils": ["supervision"],
-     "outils": ["langfuse_tracing", "rapport_quotidien"]},
-    {"id": "tableaux-de-bord", "categorie": "capacites", "nom": "Tableaux de bord (Metabase)",
-     "description": "Tableaux de bord sur les données de la stack.", "profils": ["bi"]},
-    {"id": "administration", "categorie": "capacites", "nom": "Administration Docker (Portainer)",
-     "description": "Interface d'administration des conteneurs.", "profils": ["administration"],
-     "outils": ["portainer_docker"]},
-
-    {"id": "agent-commercial", "categorie": "agents", "nom": "Agent Commercial",
-     "description": "Prospection, qualification, proposition, pipeline.", "agents": ["commercial"], "outils": ["conseil"]},
-    {"id": "agent-marketing", "categorie": "agents", "nom": "Agent Marketing",
-     "description": "SEO, contenu, LinkedIn, e-mailing.", "agents": ["marketing"], "outils": ["conseil"]},
-    {"id": "agent-juridique", "categorie": "agents", "nom": "Agent Juridique & Conformité",
-     "description": "Revue de contrat, RGPD, conformité.", "agents": ["juridique"], "outils": ["conseil"]},
-    {"id": "agent-donnees-publiques", "categorie": "agents", "nom": "Agent Données publiques",
-     "description": "Chiffres publics sourcés (data.gouv.fr) : immobilier, entreprises, communes.",
-     "agents": ["donnees-publiques"], "outils": ["donnees_publiques"]},
-    {"id": "agent-directeur-artistique", "categorie": "agents", "nom": "Agent Directeur Artistique",
-     "description": "Séries d'images cohérentes, charte, visuels travaillés.", "requiert": ["images"],
-     "agents": ["directeur-artistique"]},
-
-    {"id": "modeles-reunion", "categorie": "modeles", "nom": "Réunions", "sections": ["réunion"]},
-    {"id": "modeles-mail", "categorie": "modeles", "nom": "E-mails", "sections": ["mail"]},
-    {"id": "modeles-vente", "categorie": "modeles", "nom": "Vente", "sections": ["vente"]},
-    {"id": "modeles-marketing", "categorie": "modeles", "nom": "Marketing", "sections": ["marketing"]},
-    {"id": "modeles-image", "categorie": "modeles", "nom": "Images", "sections": ["image"], "requiert": ["images"]},
-    {"id": "modeles-juridique", "categorie": "modeles", "nom": "Juridique", "sections": ["juridique"]},
-    {"id": "modeles-rh", "categorie": "modeles", "nom": "Ressources humaines", "sections": ["rh"]},
-    {"id": "modeles-finance", "categorie": "modeles", "nom": "Finance", "sections": ["finance"]},
-    {"id": "modeles-projet", "categorie": "modeles", "nom": "Projets", "sections": ["projet"]},
-    {"id": "modeles-redaction", "categorie": "modeles", "nom": "Rédaction", "sections": ["rédaction"]},
-    {"id": "modeles-recherche", "categorie": "modeles", "nom": "Recherche et analyse", "sections": ["recherche"]},
-    {"id": "modeles-strategie", "categorie": "modeles", "nom": "Stratégie et gestion", "sections": ["stratégie"]},
-    {"id": "modeles-reseaux-sociaux", "categorie": "modeles", "nom": "Réseaux sociaux", "sections": ["réseaux-sociaux"]},
-    {"id": "modeles-productivite", "categorie": "modeles", "nom": "Productivité personnelle", "sections": ["productivité"]}
+    {
+      "id": "lecture-vision",
+      "categorie": "capacites",
+      "nom": "Lecture des PDF par le modèle de vision",
+      "description": "PDF lus page par page par le modèle de chat (tableaux, scans), Docling en secours.",
+      "gpu": true,
+      "env": {
+        "EXTRACTEUR_PDF": "vlm"
+      },
+      "env_sinon": {
+        "EXTRACTEUR_PDF": "docling"
+      }
+    },
+    {
+      "id": "images",
+      "categorie": "capacites",
+      "nom": "Images",
+      "description": "Génération et retouche d'images (ComfyUI), boutons Image du chat.",
+      "gpu": true,
+      "disque_go": 60,
+      "profils": [
+        "comfyui"
+      ],
+      "outils": [
+        "comfyui_images",
+        "moderation_images",
+        "bouton_image",
+        "bouton_image_carre",
+        "bouton_image_paysage",
+        "bouton_image_portrait",
+        "bouton_modifier_image"
+      ]
+    },
+    {
+      "id": "musique-video",
+      "categorie": "capacites",
+      "nom": "Musique, sons et vidéo",
+      "description": "Musique, effets sonores, studio vidéo et agent Video Director.",
+      "gpu": true,
+      "disque_go": 30,
+      "requiert": [
+        "images",
+        "voix"
+      ],
+      "profils": [
+        "video",
+        "voix-fr"
+      ],
+      "agents": [
+        "video-director"
+      ],
+      "outils": [
+        "comfyui_video",
+        "comfyui_audio",
+        "studio_video",
+        "video_preflight",
+        "bouton_musique",
+        "bouton_effet"
+      ],
+      "env": {
+        "COMFYUI_AUDIO": "true"
+      },
+      "env_sinon": {
+        "COMFYUI_AUDIO": "false"
+      }
+    },
+    {
+      "id": "voix",
+      "categorie": "capacites",
+      "nom": "Voix",
+      "description": "Dictée (transcription) et lecture à voix haute.",
+      "profils": [
+        "voix"
+      ],
+      "outils": [
+        "kokoro_voice",
+        "whisper_transcription"
+      ]
+    },
+    {
+      "id": "reunions",
+      "categorie": "capacites",
+      "nom": "Comptes rendus de réunion",
+      "description": "Qui parle quand (diarisation) et agent Compte rendu de réunion.",
+      "requiert": [
+        "voix"
+      ],
+      "profils": [
+        "reunions"
+      ],
+      "agents": [
+        "compte-rendu-reunion"
+      ],
+      "outils": [
+        "whisper_diarization"
+      ]
+    },
+    {
+      "id": "automatisations",
+      "categorie": "capacites",
+      "nom": "Automatisations (n8n)",
+      "description": "n8n et l'agent Automatisation.",
+      "profils": [
+        "automatisations"
+      ],
+      "agents": [
+        "automatisation-n8n"
+      ],
+      "outils": [
+        "n8n_automation"
+      ]
+    },
+    {
+      "id": "navigation",
+      "categorie": "capacites",
+      "nom": "Navigation web",
+      "description": "Navigateur piloté par les agents (Obscura) et lecture de pages complexes (Crawl4AI).",
+      "profils": [
+        "navigation",
+        "crawl4ai"
+      ]
+    },
+    {
+      "id": "mail-agenda",
+      "categorie": "capacites",
+      "nom": "Mail et agenda",
+      "description": "Lire ses e-mails (IMAP) et son agenda (CalDAV) depuis le chat.",
+      "outils": [
+        "mail_imap",
+        "agenda_caldav"
+      ]
+    },
+    {
+      "id": "agent-commercial",
+      "categorie": "agents",
+      "nom": "Agent Commercial",
+      "description": "Prospection, qualification, proposition, pipeline.",
+      "agents": [
+        "commercial"
+      ],
+      "outils": [
+        "conseil"
+      ]
+    },
+    {
+      "id": "agent-marketing",
+      "categorie": "agents",
+      "nom": "Agent Marketing",
+      "description": "SEO, contenu, LinkedIn, e-mailing.",
+      "agents": [
+        "marketing"
+      ],
+      "outils": [
+        "conseil"
+      ]
+    },
+    {
+      "id": "agent-juridique",
+      "categorie": "agents",
+      "nom": "Agent Juridique & Conformité",
+      "description": "Revue de contrat, RGPD, conformité.",
+      "agents": [
+        "juridique"
+      ],
+      "outils": [
+        "conseil"
+      ]
+    },
+    {
+      "id": "agent-donnees-publiques",
+      "categorie": "agents",
+      "nom": "Agent Données publiques",
+      "description": "Chiffres publics sourcés (data.gouv.fr) : immobilier, entreprises, communes.",
+      "agents": [
+        "donnees-publiques"
+      ],
+      "outils": [
+        "donnees_publiques"
+      ]
+    },
+    {
+      "id": "agent-directeur-artistique",
+      "categorie": "agents",
+      "nom": "Agent Directeur Artistique",
+      "description": "Séries d'images cohérentes, charte, visuels travaillés.",
+      "requiert": [
+        "images"
+      ],
+      "agents": [
+        "directeur-artistique"
+      ]
+    },
+    {
+      "id": "modeles-reunion",
+      "categorie": "modeles",
+      "nom": "Réunions",
+      "sections": [
+        "réunion"
+      ]
+    },
+    {
+      "id": "modeles-mail",
+      "categorie": "modeles",
+      "nom": "E-mails",
+      "sections": [
+        "mail"
+      ]
+    },
+    {
+      "id": "modeles-vente",
+      "categorie": "modeles",
+      "nom": "Vente",
+      "sections": [
+        "vente"
+      ]
+    },
+    {
+      "id": "modeles-marketing",
+      "categorie": "modeles",
+      "nom": "Marketing",
+      "sections": [
+        "marketing"
+      ]
+    },
+    {
+      "id": "modeles-image",
+      "categorie": "modeles",
+      "nom": "Images",
+      "sections": [
+        "image"
+      ],
+      "requiert": [
+        "images"
+      ]
+    },
+    {
+      "id": "modeles-juridique",
+      "categorie": "modeles",
+      "nom": "Juridique",
+      "sections": [
+        "juridique"
+      ]
+    },
+    {
+      "id": "modeles-rh",
+      "categorie": "modeles",
+      "nom": "Ressources humaines",
+      "sections": [
+        "rh"
+      ]
+    },
+    {
+      "id": "modeles-finance",
+      "categorie": "modeles",
+      "nom": "Finance",
+      "sections": [
+        "finance"
+      ]
+    },
+    {
+      "id": "modeles-projet",
+      "categorie": "modeles",
+      "nom": "Projets",
+      "sections": [
+        "projet"
+      ]
+    },
+    {
+      "id": "modeles-redaction",
+      "categorie": "modeles",
+      "nom": "Rédaction",
+      "sections": [
+        "rédaction"
+      ]
+    },
+    {
+      "id": "modeles-recherche",
+      "categorie": "modeles",
+      "nom": "Recherche et analyse",
+      "sections": [
+        "recherche"
+      ]
+    },
+    {
+      "id": "modeles-strategie",
+      "categorie": "modeles",
+      "nom": "Stratégie et gestion",
+      "sections": [
+        "stratégie"
+      ]
+    },
+    {
+      "id": "modeles-reseaux-sociaux",
+      "categorie": "modeles",
+      "nom": "Réseaux sociaux",
+      "sections": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "id": "modeles-productivite",
+      "categorie": "modeles",
+      "nom": "Productivité personnelle",
+      "sections": [
+        "productivité"
+      ]
+    }
   ],
   "prereglages": {
-    "minimal": {"nom": "Minimal", "description": "Socle seul : chat, recherche web simple, lecture de documents.",
-                "modules": []},
-    "standard": {"nom": "Standard", "description": "Socle, images, voix, réunions, automatisations, navigation, mail et agenda, agents métiers, tous les modèles de demande.",
-                 "modules": ["images", "voix", "reunions", "automatisations", "navigation", "mail-agenda", "administration",
-                             "agent-commercial", "agent-marketing", "agent-juridique", "agent-donnees-publiques",
-                             "agent-directeur-artistique", "modeles-*"]},
-    "premium": {"nom": "Premium", "description": "Tout compris : standard, plus musique et vidéo, lecture des PDF par la vision, supervision, tableaux de bord, bac à sable.",
-                "modules": ["*"]}
+    "minimal": {
+      "nom": "Minimal",
+      "description": "Socle seul : chat, recherche web simple, lecture de documents.",
+      "modules": []
+    },
+    "standard": {
+      "nom": "Standard",
+      "description": "Socle, images, voix, réunions, automatisations, navigation, mail et agenda, agents métiers, tous les modèles de demande.",
+      "modules": [
+        "images",
+        "voix",
+        "reunions",
+        "automatisations",
+        "navigation",
+        "mail-agenda",
+        "administration",
+        "agent-commercial",
+        "agent-marketing",
+        "agent-juridique",
+        "agent-donnees-publiques",
+        "agent-directeur-artistique",
+        "modeles-*"
+      ]
+    },
+    "premium": {
+      "nom": "Premium",
+      "description": "Tout compris : standard, plus musique et vidéo et lecture des PDF par la vision.",
+      "modules": [
+        "*"
+      ]
+    }
   },
   "historique": {
     "_doc": "MODULES vide ou absent (stack installee avant les modules) : ces profils, autrefois toujours demarres, sont ajoutes a COMPOSE_PROFILES pour que rien ne s'arrete ; les autres profils (comfyui, terminal, bi, crawl4ai, voix-fr) restent comme ils etaient.",
-    "profils": ["video", "voix", "reunions", "automatisations", "navigation", "supervision", "administration"]
+    "profils": [
+      "video",
+      "voix",
+      "reunions",
+      "automatisations",
+      "navigation"
+    ]
   }
 }

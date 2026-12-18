@@ -73,7 +73,9 @@ for env in ({}, {"MODULES": ""}):
 
 # --- choix explicite
 p = M.calculer_profils({"MODULES": "minimal", "COMPOSE_PROFILES": "vllm,comfyui,terminal,automatisations"}, cat)
-verifier(p == ["vllm"], "minimal : backend de chat garde, profils des modules retires (%s)" % p)
+verifier(p == ["vllm", "terminal"], "minimal : backend de chat et bac a sable (administrateur) gardes, profils des modules retires (%s)" % p)
+admin = {"stack_health", "langfuse_tracing", "rapport_quotidien", "portainer_docker", "litellm_gateway"}
+verifier(not (admin & M.outils_exclus({"MODULES": "minimal"}, cat)), "minimal : outils de l'administrateur jamais exclus")
 p = M.calculer_profils({"MODULES": "images,automatisations", "COMPOSE_PROFILES": "llamacpp"}, cat)
 verifier(p == ["llamacpp", "comfyui", "automatisations"], "liste : profils dans l'ordre (%s)" % p)
 verifier(M.reglages_env({"MODULES": "premium"}, cat) == {"EXTRACTEUR_PDF": "vlm", "COMFYUI_AUDIO": "true"},
@@ -111,15 +113,16 @@ def services(profils):
     return set(r.stdout.split()) if r.returncode == 0 else None
 
 
-s_min = services(M.calculer_profils({"MODULES": "minimal", "COMPOSE_PROFILES": ""}, cat))
+s_min = services(M.calculer_profils({"MODULES": "minimal", "COMPOSE_PROFILES": "terminal"}, cat))  # install.sh pose terminal
 if s_min is None:
     print("--  docker compose config indisponible (variables) : controle des services saute")
 else:
     verifier(set(cat["socle"]["services"]) <= s_min, "minimal : tout le socle demarre")
-    trop = s_min & {"n8n", "langfuse-web", "studio-video", "comfyui", "stt", "tts", "obscura", "portainer", "diarization"}
+    trop = s_min & {"n8n", "studio-video", "comfyui", "stt", "tts", "obscura", "diarization"}
     verifier(not trop, "minimal : aucun service de module %s" % (sorted(trop) or ""))
+    verifier({"langfuse-web", "clickhouse", "portainer"} <= s_min, "minimal : outils de l'administrateur gardes (Langfuse, ClickHouse, Portainer)")
     s_prem = services(M.calculer_profils({"MODULES": "premium", "COMPOSE_PROFILES": ""}, cat))
-    verifier({"n8n", "langfuse-web", "studio-video", "comfyui", "stt", "tts", "obscura", "portainer", "metabase"} <= s_prem,
+    verifier({"n8n", "langfuse-web", "studio-video", "comfyui", "stt", "tts", "obscura", "portainer"} <= s_prem,
              "premium : services des modules presents")
 
 # --- prompt des orchestrateurs selon les modules
@@ -131,6 +134,7 @@ orch = [a for a in manifest["agents"] if a["id"] == "orchestrateur"][0]
 brut = cwa.lire_prompt(orch, os.path.join(ROOT, "openwebui-agents", orch["dir"]))
 tous_outils = [t for x in orch["tools"] for t in (x if isinstance(x, list) else [x])]
 cwa.AGENTS_METIER = {a for m in cat["modules"] for a in m.get("agents", [])}
+cwa.MODULES_CONNUS = ids
 
 
 def rendu(valeur, outils):

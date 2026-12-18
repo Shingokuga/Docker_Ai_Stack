@@ -520,6 +520,7 @@ TOOLS_DIR = os.path.join(ROOT, "openwebui-tools")
 AGENTS_PRESENTS = None  # ids des agents crees dans cette instance (main) ; None = pas de filtrage des agents
 MODULES_ACTIFS = None   # modules actifs (scripts/modules.py) ; None = catalogue absent
 AGENTS_METIER = set()   # agents rattaches a un module (ceux que l'orchestrateur peut deleguer)
+MODULES_CONNUS = set()  # identifiants du catalogue
 
 
 def fonctions_des_outils():
@@ -571,8 +572,9 @@ def filtrer_prompt(texte, outils_rattaches):
         if b:
             if b.group(1) == "si":
                 x = b.group(2)
+                # module inconnu du catalogue (renomme, ou passe dans le socle) : le bloc est garde
                 ok_ = (bool(AGENTS_METIER & (AGENTS_PRESENTS or AGENTS_METIER)) if x == "agents"
-                       else (MODULES_ACTIFS is None or x in MODULES_ACTIFS))
+                       else (MODULES_ACTIFS is None or x in MODULES_ACTIFS or x not in MODULES_CONNUS))
                 garder.append(garder[-1] and ok_)
             elif len(garder) > 1:
                 garder.pop()
@@ -825,13 +827,14 @@ def main():
     resultat = 0 if regler_compaction(api, env) else 1
     defaut_groupe = [a["id"] for a in manifest["agents"] if a.get("default_groupe") and (not a.get("sets") or set(a["sets"]) & set(sets))]
     gid = assurer_groupe(api, env, defaut_groupe[:1])
-    global AGENTS_PRESENTS, MODULES_ACTIFS, AGENTS_METIER
+    global AGENTS_PRESENTS, MODULES_ACTIFS, AGENTS_METIER, MODULES_CONNUS
     try:
         import modules as mods_
         cat_ = mods_.catalogue()
         MODULES_ACTIFS = mods_.modules_actifs(cat=cat_)
         exclus = mods_.agents_exclus(cat=cat_)
         AGENTS_METIER = {a for m in cat_["modules"] for a in m.get("agents", [])}
+        MODULES_CONNUS = {m["id"] for m in cat_["modules"]}
     except (ImportError, OSError, ValueError) as e:
         warn("modules : catalogue illisible (" + str(e) + "), tous les agents sont crees")
         exclus = set()

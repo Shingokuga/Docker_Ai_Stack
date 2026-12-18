@@ -1201,8 +1201,6 @@ services:
   # MARK: portainer
   # ---------------- Portainer CE (admin Docker; seul service avec docker.sock) ----------------
   portainer:
-    # module administration (config/modules.json)
-    profiles: ["administration"]
     image: ${IMG_PORTAINER:?IMG_PORTAINER manquant (versions.env)}
     restart: unless-stopped
     # HTTP 9000 interne (TLS terminé par caddy)
@@ -1703,8 +1701,6 @@ services:
   # MARK: clickhouse
   # ---------------- ClickHouse (analytique Langfuse v4) ----------------
   clickhouse:
-    # module supervision (config/modules.json)
-    profiles: ["supervision"]
     image: ${IMG_CLICKHOUSE:?IMG_CLICKHOUSE manquant (versions.env)}
     restart: unless-stopped
     user: "101:101"
@@ -1804,8 +1800,6 @@ services:
   # MARK: langfuse-worker
   # ---------------- Langfuse worker (traitement asynchrone, port 3030) ----------------
   langfuse-worker:
-    # module supervision (config/modules.json)
-    profiles: ["supervision"]
     image: ${IMG_LANGFUSE_WORKER:?IMG_LANGFUSE_WORKER manquant (versions.env)}
     restart: unless-stopped
     mem_limit: ${LANGFUSE_WORKER_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
@@ -1866,8 +1860,6 @@ services:
   # MARK: langfuse-web
   # ---------------- Langfuse web (UI + API, https://suivi-ia.${BASE_DOMAIN}) ----------------
   langfuse-web:
-    # module supervision (config/modules.json)
-    profiles: ["supervision"]
     image: ${IMG_LANGFUSE_WEB:?IMG_LANGFUSE_WEB manquant (versions.env)}
     restart: unless-stopped
     mem_limit: ${LANGFUSE_WEB_MEM_LIMIT:-4g}  # plafond large (usage mesure 12/12/2026 : < 1 Go) ; 0 = illimite
