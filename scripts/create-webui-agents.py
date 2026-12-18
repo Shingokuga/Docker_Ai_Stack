@@ -542,7 +542,7 @@ def sync_agent(api, agent, agent_dir, kb_ids, kb_defs, skill_ids, outils_dispo, 
     # rien n'est injecte a la place dans le prompt systeme.
     if agent.get("outil_skills") is False:
         corps["meta"]["builtinTools"] = {**corps["meta"].get("builtinTools", {}), "skills": False}
-        if skill_ids:
+        if skill_ids and not agent.get("skills_injectes"):
             warn("« " + agent["name"] + " » : outil_skills false, les skills rattaches (" + ", ".join(skill_ids)
                  + ") seraient injectes en entier dans chaque prompt : retire-les du manifeste.")
     # Capacites declarees (ex. orchestrateur-spark : vision false). Les autres restent a leur defaut (actives).

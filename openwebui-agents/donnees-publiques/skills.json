@@ -1,1 +1,11 @@
-{"skills": []}
+{
+  "skills": [
+    {
+      "id": "bien-utiliser-datagouv",
+      "name": "bien-utiliser-datagouv",
+      "description": "Guide pratique de l'outil data.gouv.fr (MCP) : code commune lu dans le Code officiel géographique, jeux déjà vérifiés, liens prêts à cliquer quand la donnée n'est pas lisible (entreprises, risques, ventes), erreurs déjà commises à ne pas refaire.",
+      "kb": "donnees-publiques",
+      "origin": "stack"
+    }
+  ]
+}
