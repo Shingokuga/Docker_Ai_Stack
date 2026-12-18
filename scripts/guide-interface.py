@@ -34,7 +34,9 @@ MARQUE = os.path.join(ROOT, "openwebui-ui", "marque")
 AGENTS_DIR = os.path.join(ROOT, "openwebui-agents")
 PREFIXE_BANDEAU = "ustack-"
 THEMES = {"réunion": "Réunions", "mail": "E-mails", "vente": "Vente", "marketing": "Marketing", "image": "Images",
-          "finance": "Finance", "juridique": "Juridique", "rh": "Ressources humaines", "projet": "Projets"}
+          "finance": "Finance", "juridique": "Juridique", "rh": "Ressources humaines", "projet": "Projets",
+          "rédaction": "Rédaction", "stratégie": "Stratégie et gestion", "recherche": "Recherche et analyse",
+          "réseaux-sociaux": "Réseaux sociaux", "productivité": "Productivité personnelle"}
 
 
 def charger(chemin):

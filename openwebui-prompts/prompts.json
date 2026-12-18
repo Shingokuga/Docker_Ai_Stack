@@ -252,6 +252,638 @@
         "image",
         "marketing"
       ]
+    },
+    {
+      "command": "article-blog",
+      "name": "Article de blog",
+      "content": "Rédige un article de blog optimisé pour le référencement.\n\nSujet : {{Sujet | text:placeholder=\"ex. comment choisir sa pompe à chaleur\"}}\nPublic : {{Public | text:placeholder=\"ex. propriétaires de maison, 40-60 ans\"}}\nMot clé : {{Mot-clé | text:placeholder=\"ex. pompe à chaleur prix\"}}\nTon : {{Ton | select:options=[\"cordial\",\"expert\",\"pédagogue\"]}}\n\nLivrables : 3 titres au choix, introduction accrocheuse, 5 à 7 intertitres, 1 200 à 1 500 mots, exemples concrets, conclusion avec appel à l'action, méta-description de 155 caractères.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction"
+      ]
+    },
+    {
+      "command": "newsletter",
+      "name": "Newsletter",
+      "content": "Rédige une newsletter qui se lit jusqu'au bout.\n\nSujet : {{Sujet | text:placeholder=\"ex. le point du mois sur nos chantiers\"}}\nPublic : {{Public | text:placeholder=\"ex. clients et prospects\"}}\nContenu :\n{{Contenu | textarea:placeholder=\"Les infos, actualités ou offres à y mettre\"}}\n\nLivrables : 5 objets d'e-mail au choix, accroche, 3 blocs courts, un appel à l'action unique, phrase d'aperçu.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "marketing"
+      ]
+    },
+    {
+      "command": "page-de-vente",
+      "name": "Page de vente",
+      "content": "Rédige une page de vente qui convainc sans survendre.\n\nOffre : {{Offre | text:placeholder=\"ex. formation de 2 jours à la gestion du stress\"}}\nClient idéal : {{Client-idéal | text:placeholder=\"ex. managers de PME\"}}\nBénéfices :\n{{Bénéfices | textarea:placeholder=\"Les résultats concrets pour le client\"}}\nPrix : {{Prix | text:placeholder=\"ex. 890 € HT\"}}\n\nLivrables : titre et sous-titre, problème du client, solution, bénéfices, objections et réponses, garanties, appel à l'action. Aucun témoignage ni chiffre inventé : laisse des emplacements [à compléter].\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "vente"
+      ]
+    },
+    {
+      "command": "script-video",
+      "name": "Script de vidéo",
+      "content": "Écris le script d'une vidéo.\n\nSujet : {{Sujet | text:placeholder=\"ex. 3 erreurs avant de rénover une salle de bain\"}}\nDurée : {{Durée | text:placeholder=\"ex. 5 minutes\"}}\nPublic : {{Public | text:placeholder=\"ex. particuliers\"}}\nTon : {{Ton | select:options=[\"direct\",\"pédagogue\",\"léger\"]}}\n\nLivrables : 3 accroches possibles, script complet avec indications de plan, découpage par minute, appel à l'action final, titre et description pour la mise en ligne.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "communique-presse",
+      "name": "Communiqué de presse",
+      "content": "Rédige un communiqué de presse.\n\nAnnonce : {{Annonce | text:placeholder=\"ex. ouverture de notre deuxième agence à Nantes\"}}\nEntreprise : {{Entreprise | text:placeholder=\"ex. nom, activité, ville\"}}\nFaits :\n{{Faits | textarea:placeholder=\"Dates, chiffres, citations autorisées\"}}\n\nLivrables : titre, chapô, corps en pyramide inversée, citation à valider [à compléter], « à propos » de l'entreprise, contact presse.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "marketing"
+      ]
+    },
+    {
+      "command": "etude-de-cas",
+      "name": "Étude de cas client",
+      "content": "Rédige une étude de cas client.\n\nClient : {{Client | text:placeholder=\"ex. boulangerie Martin, Lyon\"}}\nProblème :\n{{Problème | textarea:placeholder=\"Situation de départ du client\"}}\nSolution :\n{{Solution | textarea:placeholder=\"Ce que vous avez mis en place\"}}\nRésultats :\n{{Résultats | textarea:placeholder=\"Résultats réels et chiffrés si disponibles\"}}\n\nLivrables : titre, contexte, défi, solution, résultats, citation client à faire valider, conclusion. Utilise uniquement les résultats fournis.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "vente"
+      ]
+    },
+    {
+      "command": "texte-publicite",
+      "name": "Textes de publicité",
+      "content": "Écris des textes de publicité en ligne.\n\nProduit : {{Produit | text:placeholder=\"ex. cours de yoga en entreprise\"}}\nPublic : {{Public | text:placeholder=\"ex. DRH de PME\"}}\nPlateforme : {{Plateforme | select:options=[\"Google\",\"Facebook/Instagram\",\"LinkedIn\"]}}\n\nLivrables : 5 variantes : titre, texte principal, appel à l'action, en respectant les limites de caractères de la plateforme, avec l'angle de chaque variante (gain, problème, preuve, urgence honnête, curiosité).\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "marketing"
+      ]
+    },
+    {
+      "command": "sequence-bienvenue",
+      "name": "Séquence d'e-mails de bienvenue",
+      "content": "Écris une séquence de 5 e-mails de bienvenue pour un nouvel abonné ou client.\n\nEntreprise : {{Entreprise | text:placeholder=\"ex. cabinet de conseil en gestion\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. obtenir un premier rendez-vous\"}}\nTon : {{Ton | select:options=[\"chaleureux\",\"professionnel\",\"décontracté\"]}}\n\nLivrables : pour chaque e-mail : jour d'envoi, objet, texte de 100 à 150 mots, un seul appel à l'action.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "mail"
+      ]
+    },
+    {
+      "command": "dossier-subvention",
+      "name": "Dossier de demande de subvention",
+      "content": "Aide-moi à rédiger un dossier de demande de subvention ou d'appel à projets.\n\nProjet : {{Projet | text:placeholder=\"ex. équiper l'atelier d'une machine moins énergivore\"}}\nFinanceur : {{Financeur | text:placeholder=\"ex. Région, Bpifrance, ADEME\"}}\nMontant : {{Montant | text:placeholder=\"ex. 40 000 € demandés sur 120 000 € de budget\"}}\nÉléments :\n{{Éléments | textarea:placeholder=\"Objectifs, calendrier, impact attendu\"}}\n\nLivrables : résumé du projet, contexte et besoin, objectifs mesurables, plan d'action et calendrier, budget, impact, indicateurs de suivi, points à vérifier dans le règlement du financeur.\nÀ faire relire par un professionnel avant tout usage officiel. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction",
+        "finance"
+      ]
+    },
+    {
+      "command": "bio-presentation",
+      "name": "Présentation professionnelle",
+      "content": "Rédige ma présentation professionnelle.\n\nNom : {{Nom | text:placeholder=\"ex. Léa Martin\"}}\nParcours :\n{{Parcours | textarea:placeholder=\"Métier, expériences, réalisations réelles\"}}\nUsage : {{Usage | select:options=[\"site web\",\"LinkedIn\",\"conférence\"]}}\n\nLivrables : 3 versions (courte de 50 mots, moyenne de 120 mots, longue de 250 mots) à la 1re et à la 3e personne.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rédaction"
+      ]
+    },
+    {
+      "command": "positionnement-marque",
+      "name": "Positionnement de marque",
+      "content": "Formule le positionnement de ma marque.\n\nEntreprise : {{Entreprise | text:placeholder=\"ex. bureau d'études thermiques à Toulouse\"}}\nCible : {{Cible | text:placeholder=\"ex. constructeurs de maisons\"}}\nConcurrents : {{Concurrents | text:placeholder=\"ex. 3 acteurs locaux et ce qu'ils promettent\"}}\nAtouts :\n{{Atouts | textarea:placeholder=\"Ce que vous faites mieux, preuves à l'appui\"}}\n\nLivrables : déclaration de positionnement en une phrase, proposition de valeur, 3 piliers de message, ton de voix, ce qu'il faut éviter de dire, 3 slogans possibles.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "persona-client",
+      "name": "Portrait du client idéal",
+      "content": "Construis le portrait détaillé de mon client idéal (persona).\n\nActivité : {{Activité | text:placeholder=\"ex. cabinet d'architecture\"}}\nClients actuels :\n{{Clients-actuels | textarea:placeholder=\"Qui achète déjà, pourquoi, ce qu'ils disent\"}}\n\nLivrables : profil, objectifs, frustrations, objections à l'achat, où il s'informe, mots qu'il emploie, déclencheurs d'achat, 3 questions à lui poser pour valider ce portrait. Signale ce qui est une hypothèse.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing"
+      ]
+    },
+    {
+      "command": "strategie-contenu",
+      "name": "Stratégie de contenu",
+      "content": "Construis une stratégie de contenu sur 3 mois.\n\nActivité : {{Activité | text:placeholder=\"ex. cabinet comptable pour artisans\"}}\nCible : {{Cible | text:placeholder=\"ex. artisans du bâtiment\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. 20 demandes de rendez-vous par mois\"}}\nTemps disponible : {{Temps-disponible | text:placeholder=\"ex. 3 heures par semaine\"}}\n\nLivrables : piliers de contenu, formats et canaux adaptés au temps disponible, calendrier des 12 semaines, 20 idées de sujets, indicateurs de suivi.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing"
+      ]
+    },
+    {
+      "command": "analyse-concurrents",
+      "name": "Analyse de la concurrence",
+      "content": "Analyse mes concurrents à partir des informations que je fournis (et de ta recherche web si elle est disponible).\n\nActivité : {{Activité | text:placeholder=\"ex. location de salles de séminaire à Bordeaux\"}}\nConcurrents :\n{{Concurrents | textarea:placeholder=\"Noms et sites, un par ligne\"}}\n\nLivrables : tableau comparatif (offre, prix, positionnement, points forts, faiblesses), espaces non occupés, 3 façons de se différencier, risques. Cite la source de chaque information et signale ce qui n'a pas pu être vérifié.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "lead-magnet",
+      "name": "Contenu gratuit pour capter des contacts",
+      "content": "Imagine un contenu gratuit (guide, checklist, modèle) qui donne envie de laisser ses coordonnées.\n\nPublic : {{Public | text:placeholder=\"ex. gérants de restaurants\"}}\nProblème : {{Problème | text:placeholder=\"ex. maîtriser le coût matière\"}}\nFormat : {{Format | select:options=[\"checklist\",\"guide PDF\",\"modèle à copier\",\"mini-vidéo\"]}}\n\nLivrables : 5 idées classées, plan détaillé de la meilleure, titre, texte de la page de téléchargement, e-mail de livraison, 3 e-mails de suite.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing"
+      ]
+    },
+    {
+      "command": "campagne-google-ads",
+      "name": "Campagne Google Ads",
+      "content": "Prépare une campagne Google Ads.\n\nOffre : {{Offre | text:placeholder=\"ex. dépannage plomberie 24 h/24 à Lille\"}}\nZone : {{Zone | text:placeholder=\"ex. Lille et métropole\"}}\nBudget mensuel : {{Budget-mensuel | text:placeholder=\"ex. 600 €\"}}\n\nLivrables : groupes d'annonces, mots-clés (exacts, expression) et mots-clés à exclure, 3 annonces par groupe (titres et descriptions aux bonnes longueurs), extensions, enchères conseillées, indicateurs à suivre.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing"
+      ]
+    },
+    {
+      "command": "parrainage",
+      "name": "Programme de parrainage",
+      "content": "Conçois un programme de parrainage client.\n\nActivité : {{Activité | text:placeholder=\"ex. cabinet dentaire\"}}\nPanier moyen : {{Panier-moyen | text:placeholder=\"ex. 450 €\"}}\nMarge : {{Marge | text:placeholder=\"ex. 40 %\"}}\n\nLivrables : mécanisme et récompense (cohérente avec la marge), règles, message pour proposer le parrainage, texte de la page, suivi, risques à éviter.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing",
+        "vente"
+      ]
+    },
+    {
+      "command": "lancement-produit",
+      "name": "Lancement de produit ou d'offre",
+      "content": "Prépare le lancement d'un produit ou d'une offre.\n\nOffre : {{Offre | text:placeholder=\"ex. nouveau contrat de maintenance annuel\"}}\nDate : {{Date | text:placeholder=\"ex. 15 mars\"}}\nCanaux : {{Canaux | text:placeholder=\"ex. e-mail, LinkedIn, appels clients\"}}\n\nLivrables : plan jour par jour (3 semaines avant, jour J, 2 semaines après), messages par canal, liste de tâches avec responsable [à compléter], indicateurs, plan B.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing",
+        "projet"
+      ]
+    },
+    {
+      "command": "demande-temoignage",
+      "name": "Demande de témoignage client",
+      "content": "Écris des messages pour obtenir un témoignage ou un avis client.\n\nClient : {{Client | text:placeholder=\"ex. M. Petit, satisfait de la rénovation de sa cuisine\"}}\nCanal : {{Canal | select:options=[\"e-mail\",\"SMS\",\"WhatsApp\"]}}\n\nLivrables : message initial, relance, 3 questions simples qui donnent un bon témoignage, texte de remerciement.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "vente",
+        "mail"
+      ]
+    },
+    {
+      "command": "reactivation-clients",
+      "name": "Réactivation de clients dormants",
+      "content": "Écris une campagne pour réveiller d'anciens clients.\n\nActivité : {{Activité | text:placeholder=\"ex. garage automobile\"}}\nInactivité : {{Inactivité | text:placeholder=\"ex. clients sans visite depuis 12 mois\"}}\nOffre : {{Offre | text:placeholder=\"ex. contrôle gratuit, ou laisser vide\"}}\n\nLivrables : 3 messages (rappel, valeur, dernière chance honnête) avec objets, ton adapté, critères pour segmenter la liste, mesure du résultat.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "vente",
+        "mail"
+      ]
+    },
+    {
+      "command": "strategie-prix",
+      "name": "Stratégie de prix",
+      "content": "Aide-moi à fixer ou revoir mes prix.\n\nOffre : {{Offre | text:placeholder=\"ex. forfait d'entretien de jardin\"}}\nCoûts :\n{{Coûts | textarea:placeholder=\"Coût de revient, temps passé, marge visée\"}}\nMarché : {{Marché | text:placeholder=\"Prix des concurrents connus\"}}\n\nLivrables : méthodes possibles (coût, valeur, marché), 3 scénarios de prix avec marge, offre à 3 niveaux, arguments pour justifier le prix, tests à faire. Calcule à partir de mes chiffres seulement.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "vente",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "audit-marketing",
+      "name": "Audit marketing",
+      "content": "Fais l'audit de mon marketing actuel.\n\nActivité : {{Activité | text:placeholder=\"ex. cabinet de kinésithérapie\"}}\nExistant :\n{{Existant | textarea:placeholder=\"Site, réseaux, annonces, e-mails, résultats connus\"}}\n\nLivrables : points forts, points faibles, 10 actions classées par effort et impact, les 3 à lancer cette semaine, indicateurs à installer.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "marketing"
+      ]
+    },
+    {
+      "command": "rapport-recherche",
+      "name": "Rapport de recherche",
+      "content": "Rédige un rapport de recherche structuré sur un sujet. Utilise la recherche web si elle est disponible et cite tes sources.\n\nSujet : {{Sujet | text:placeholder=\"ex. réglementation sur les bornes de recharge en copropriété\"}}\nUsage : {{Usage | text:placeholder=\"ex. décision interne, client\"}}\n\nLivrables : synthèse de 200 mots, contexte, état des lieux chiffré et sourcé, tendances, risques et opportunités, recommandations, liste des sources avec liens. Indique le niveau de confiance de chaque affirmation.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche"
+      ]
+    },
+    {
+      "command": "analyse-donnees",
+      "name": "Analyse de données",
+      "content": "Analyse ces données et dis-m'en l'essentiel.\n\nDonnées :\n{{Données | textarea:placeholder=\"Collez le tableau ou joignez le fichier\"}}\nQuestion : {{Question | text:placeholder=\"ex. quels produits perdent de la marge ?\"}}\n\nLivrables : tendances et écarts repérés, chiffres clés recalculés, graphiques conseillés, conséquences pour l'activité, 3 hypothèses à vérifier, problèmes de qualité des données.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche",
+        "finance"
+      ]
+    },
+    {
+      "command": "etude-marche",
+      "name": "Étude de marché",
+      "content": "Réalise une étude de marché. Utilise la recherche web si disponible et cite tes sources.\n\nMarché : {{Marché | text:placeholder=\"ex. services à domicile pour seniors en Bretagne\"}}\nProjet : {{Projet | text:placeholder=\"ex. ouvrir une agence\"}}\n\nLivrables : taille et croissance, segments de clients, besoins, concurrents, canaux de distribution, réglementation, obstacles à l'entrée, indicateurs à suivre, questions à poser lors d'enquêtes.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "questionnaire-etude",
+      "name": "Questionnaire et guide d'entretien",
+      "content": "Conçois un questionnaire et un guide d'entretien.\n\nObjectif : {{Objectif | text:placeholder=\"ex. comprendre pourquoi des clients ne reviennent pas\"}}\nPublic : {{Public | text:placeholder=\"ex. anciens clients\"}}\n\nLivrables : questionnaire de 15 à 20 questions variées (échelles, choix, questions ouvertes), guide d'entretien de 10 questions avec relances, critères pour choisir les participants, grille d'analyse des réponses.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche"
+      ]
+    },
+    {
+      "command": "verifier-affirmation",
+      "name": "Vérifier une affirmation",
+      "content": "Vérifie cette affirmation comme un journaliste. Utilise la recherche web si disponible.\n\nAffirmation :\n{{Affirmation | textarea:placeholder=\"L'affirmation ou le chiffre à vérifier\"}}\n\nLivrables : ce qu'il faut prouver, signaux d'alerte, sources fiables qui confirmeraient ou démentiraient (avec liens), formulations trompeuses fréquentes, niveau de confiance de 1 à 5, verdict motivé.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche"
+      ]
+    },
+    {
+      "command": "resume-etude",
+      "name": "Résumé d'une étude ou d'un article",
+      "content": "Explique cette étude ou cet article à un lecteur non spécialiste.\n\nTexte :\n{{Texte | textarea:placeholder=\"Collez le texte ou joignez le document\"}}\n\nLivrables : résumé en 200 mots, pourquoi cela compte, méthode en termes simples, résultats principaux, limites, questions sans réponse, degré de confiance selon la méthode.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche"
+      ]
+    },
+    {
+      "command": "swot",
+      "name": "Analyse SWOT",
+      "content": "Fais une analyse SWOT approfondie.\n\nSujet : {{Sujet | text:placeholder=\"ex. mon entreprise, un produit ou un projet\"}}\nÉléments :\n{{Éléments | textarea:placeholder=\"Ce que tu sais : marché, équipe, finances, concurrence\"}}\n\nLivrables : forces, faiblesses, opportunités, menaces (6 à 8 points précis chacun), croisements (forces-opportunités, etc.), matrice de priorités, 3 enseignements, actions à 30, 60 et 90 jours.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie",
+        "recherche"
+      ]
+    },
+    {
+      "command": "tendances-secteur",
+      "name": "Tendances d'un secteur",
+      "content": "Analyse les tendances de mon secteur pour les 3 prochaines années. Utilise la recherche web si disponible et cite tes sources.\n\nSecteur : {{Secteur | text:placeholder=\"ex. artisanat du bâtiment en France\"}}\n\nLivrables : 5 grandes tendances, évolutions technologiques et réglementaires, comportement des clients, nouveaux modèles économiques, compétences à développer, conséquences concrètes pour une petite entreprise.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "analyse-presse",
+      "name": "Analyse d'une couverture médiatique",
+      "content": "Analyse la façon dont les médias traitent ce sujet. Utilise la recherche web si disponible.\n\nSujet : {{Sujet | text:placeholder=\"ex. la hausse des prix de l'énergie\"}}\n\nLivrables : diversité des sources, sources primaires ou secondaires, angles et cadrages, ce qui manque, différences entre médias, compléments à chercher pour se faire un avis.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche"
+      ]
+    },
+    {
+      "command": "question-recherche",
+      "name": "Préciser une question d'étude",
+      "content": "Aide-moi à transformer un sujet vague en question d'étude précise.\n\nSujet : {{Sujet | text:placeholder=\"ex. le télétravail dans les PME\"}}\n\nLivrables : 5 formulations de la question (du large au précis), évaluation de chacune (faisabilité, intérêt, originalité), hypothèse, méthode, limites du périmètre.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "recherche"
+      ]
+    },
+    {
+      "command": "business-plan",
+      "name": "Business plan",
+      "content": "Prépare la structure d'un business plan.\n\nProjet : {{Projet | text:placeholder=\"ex. atelier de réparation de vélos électriques\"}}\nÉléments :\n{{Éléments | textarea:placeholder=\"Marché, clientèle, ressources, financement envisagé\"}}\n\nLivrables : résumé, problème et solution, marché, modèle économique, concurrence, plan commercial, organisation, prévisions sur 3 ans (hypothèses à valider), besoin de financement, risques.\nÀ faire relire par un professionnel avant tout usage officiel. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie",
+        "finance"
+      ]
+    },
+    {
+      "command": "objectifs-okr",
+      "name": "Objectifs et résultats clés (OKR)",
+      "content": "Construis des OKR (objectifs et résultats clés).\n\nPérimètre : {{Périmètre | text:placeholder=\"ex. entreprise de 12 personnes\"}}\nPériode : {{Période | text:placeholder=\"ex. trimestre prochain\"}}\nPriorités :\n{{Priorités | textarea:placeholder=\"Ce qui compte le plus sur la période\"}}\n\nLivrables : 3 objectifs d'entreprise, 3 à 4 résultats clés mesurables chacun, déclinaison par équipe, méthode de notation, rythme de suivi, erreurs courantes à éviter.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie"
+      ]
+    },
+    {
+      "command": "modele-financier",
+      "name": "Trame de prévisionnel financier",
+      "content": "Prépare la trame d'un prévisionnel financier.\n\nActivité : {{Activité | text:placeholder=\"ex. cabinet de coaching\"}}\nHypothèses :\n{{Hypothèses | textarea:placeholder=\"Prix, volumes, charges déjà connus\"}}\n\nLivrables : hypothèses de revenus, structure des coûts, compte de résultat prévisionnel, plan de trésorerie, seuil de rentabilité, indicateurs clés, variables à tester en scénarios.\nÀ faire relire par un professionnel avant tout usage officiel. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "finance",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "pitch-investisseurs",
+      "name": "Présentation pour investisseurs ou banquier",
+      "content": "Prépare le plan d'une présentation de financement.\n\nProjet : {{Projet | text:placeholder=\"ex. nom et activité\"}}\nBesoin : {{Besoin | text:placeholder=\"ex. 150 000 € pour 3 ans\"}}\nInterlocuteur : {{Interlocuteur | select:options=[\"investisseur\",\"banquier\",\"partenaire\"]}}\n\nLivrables : plan diapositive par diapositive (problème, solution, marché, modèle, traction, équipe, concurrence, finances, demande), message clé, données à fournir et ce qu'attend l'interlocuteur à chaque étape.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie",
+        "finance"
+      ]
+    },
+    {
+      "command": "procedure-sop",
+      "name": "Procédure interne",
+      "content": "Rédige une procédure opérationnelle claire.\n\nTâche : {{Tâche | text:placeholder=\"ex. traiter une réclamation client\"}}\nEntreprise : {{Entreprise | text:placeholder=\"ex. magasin de bricolage, 8 salariés\"}}\nDéroulé actuel :\n{{Déroulé-actuel | textarea:placeholder=\"Comment cela se passe aujourd'hui\"}}\n\nLivrables : titre et responsable, objectif, déclencheur, étapes numérotées avec verbes d'action, cas particuliers, outils nécessaires, points de contrôle, erreurs fréquentes, date de révision.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie",
+        "projet"
+      ]
+    },
+    {
+      "command": "proposition-commerciale",
+      "name": "Proposition commerciale",
+      "content": "Rédige une proposition commerciale complète.\n\nClient : {{Client | text:placeholder=\"ex. SARL Dupont, négoce de matériaux\"}}\nSituation :\n{{Situation | textarea:placeholder=\"Son besoin et son contexte\"}}\nPrestation : {{Prestation | text:placeholder=\"Ce que vous proposez\"}}\nPrix : {{Prix | text:placeholder=\"ex. 4 200 € HT\"}}\n\nLivrables : résumé, compréhension de la situation, solution, périmètre détaillé, méthode, calendrier avec jalons, investissement avec options, références à ajouter [à compléter], conditions et prochaines étapes.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "vente",
+        "rédaction"
+      ]
+    },
+    {
+      "command": "ordre-du-jour",
+      "name": "Ordre du jour et suivi de réunion",
+      "content": "Prépare l'ordre du jour et le suivi d'une réunion.\n\nRéunion : {{Réunion | text:placeholder=\"ex. point hebdomadaire de l'équipe commerciale\"}}\nDurée : {{Durée | text:placeholder=\"ex. 45 minutes\"}}\nSujets :\n{{Sujets | textarea:placeholder=\"Ce qu'il faut traiter\"}}\n\nLivrables : ordre du jour minuté avec responsables et préparation demandée, conseils d'animation, trame de relevé de décisions, tableau des actions, e-mail de suivi.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réunion"
+      ]
+    },
+    {
+      "command": "plan-de-crise",
+      "name": "Plan de communication de crise",
+      "content": "Prépare un plan de communication de crise.\n\nEntreprise : {{Entreprise | text:placeholder=\"ex. restaurant de 30 couverts\"}}\nCrise : {{Crise | text:placeholder=\"ex. intoxication alimentaire signalée, avis négatifs en ligne\"}}\n\nLivrables : protocole des 24 premières heures, liste des publics à informer par priorité, 3 versions de message d'attente, script interne, réponses aux réseaux sociaux, questions probables des médias, reconstruction de la confiance.\nÀ faire relire par un professionnel avant tout usage officiel. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie",
+        "rédaction"
+      ]
+    },
+    {
+      "command": "accord-partenariat",
+      "name": "Trame d'accord de partenariat",
+      "content": "Établis la trame d'un accord de partenariat.\n\nPartie A : {{Partie-A | text:placeholder=\"ex. notre société\"}}\nPartie B : {{Partie-B | text:placeholder=\"ex. le partenaire\"}}\nObjet : {{Objet | text:placeholder=\"ex. vente conjointe d'une offre\"}}\n\nLivrables : objet et durée, rôles de chacun, répartition des revenus ou des coûts, propriété intellectuelle, confidentialité, indicateurs de performance, sortie, règlement des différends, points sensibles à négocier.\nÀ faire relire par un professionnel avant tout usage officiel. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "juridique",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "parcours-client",
+      "name": "Parcours d'accueil d'un nouveau client",
+      "content": "Conçois le parcours d'accueil d'un nouveau client.\n\nOffre : {{Offre | text:placeholder=\"ex. abonnement de maintenance informatique\"}}\nDélai de valeur : {{Délai-de-valeur | text:placeholder=\"ex. première intervention sous 7 jours\"}}\n\nLivrables : jour 1, première semaine, premier mois, relances automatiques et interventions humaines, 6 e-mails d'accueil, indicateurs (délai avant première valeur, taux d'activation), enquête de satisfaction.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "vente",
+        "projet"
+      ]
+    },
+    {
+      "command": "preparation-negociation",
+      "name": "Préparation d'une négociation",
+      "content": "Prépare-moi à une négociation.\n\nInterlocuteur : {{Interlocuteur | text:placeholder=\"ex. mon principal fournisseur\"}}\nSujet : {{Sujet | text:placeholder=\"ex. baisse de 8 % sur le contrat annuel\"}}\nContexte :\n{{Contexte | textarea:placeholder=\"Rapports de force, historique, alternatives\"}}\n\nLivrables : ma meilleure alternative et la sienne, objectif et limites, ouverture, concessions échelonnées, objections probables avec réponses, échanges gagnant-gagnant, ce que je ne céderai pas, conclusion et trace écrite.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "vente",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "audit-croissance-ca",
+      "name": "Audit des leviers de chiffre d'affaires",
+      "content": "Audite mes leviers de croissance du chiffre d'affaires.\n\nActivité : {{Activité | text:placeholder=\"ex. cabinet d'expertise comptable\"}}\nChiffre affaires : {{Chiffre-affaires | text:placeholder=\"ex. 650 000 € par an\"}}\nChiffres :\n{{Chiffres | textarea:placeholder=\"Clients, panier moyen, fidélité\"}}\n\nLivrables : sources de revenus actuelles et possibles, optimisation des prix, coût d'acquisition, fidélisation, ventes complémentaires, gains rapides sous 90 jours, chantiers de 6 à 12 mois, simulation d'objectif. Calcule à partir de mes chiffres uniquement.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie",
+        "finance"
+      ]
+    },
+    {
+      "command": "plan-cession",
+      "name": "Préparer la cession de son entreprise",
+      "content": "Aide-moi à préparer la cession ou la transmission de mon entreprise.\n\nActivité : {{Activité | text:placeholder=\"ex. imprimerie de 15 salariés\"}}\nHorizon : {{Horizon | text:placeholder=\"ex. dans 3 ans\"}}\n\nLivrables : options (vente, transmission familiale, reprise par les salariés), méthodes de valorisation, leviers de valeur à renforcer, remise en ordre financière, documents à préparer, calendrier, recherche de repreneurs, points fiscaux à voir avec un expert.\nÀ faire relire par un professionnel avant tout usage officiel. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "stratégie",
+        "finance"
+      ]
+    },
+    {
+      "command": "accroches-linkedin",
+      "name": "Accroches pour post LinkedIn",
+      "content": "Écris des accroches de première ligne pour un post LinkedIn.\n\nSujet : {{Sujet | text:placeholder=\"ex. la hausse des délais de livraison\"}}\nCible : {{Cible | text:placeholder=\"ex. responsables achats\"}}\n\nLivrables : 20 accroches de styles variés (affirmation à contre-courant, chiffre fourni, retour d'expérience, question, liste), le style de chacune, et les 5 meilleures avec explication. Aucun chiffre inventé.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "thread-x",
+      "name": "Fil de messages X (Twitter)",
+      "content": "Écris un fil de 10 à 12 messages.\n\nSujet : {{Sujet | text:placeholder=\"ex. 7 erreurs en rénovation énergétique\"}}\n\nLivrables : message 1 accroche, un enseignement par message (280 caractères maximum), message de synthèse, message d'appel à l'action ; phrases courtes, chaque message compréhensible seul.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "carrousel-instagram",
+      "name": "Carrousel Instagram ou LinkedIn",
+      "content": "Écris un carrousel de 10 diapositives.\n\nSujet : {{Sujet | text:placeholder=\"ex. préparer son jardin pour l'hiver\"}}\nPublic : {{Public | text:placeholder=\"ex. particuliers\"}}\n\nLivrables : diapositive 1 accroche, 2 à 8 un conseil chacune (titre, 2 lignes, idée visuelle), 9 résumé, 10 appel à l'action ; légende de 150 mots, 10 hashtags, texte de la couverture.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "script-reel",
+      "name": "Script de vidéo courte (Reels, TikTok, Shorts)",
+      "content": "Écris un script de vidéo courte de 45 à 60 secondes.\n\nSujet : {{Sujet | text:placeholder=\"ex. astuce pour éviter les factures de chauffage trop élevées\"}}\nPublic : {{Public | text:placeholder=\"ex. propriétaires\"}}\n\nLivrables : accroche (0-3 s), problème, 3 conseils rapides, appel à l'action, plans à tourner, texte à l'écran, type de musique.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "idees-videos-courtes",
+      "name": "25 idées de vidéos courtes",
+      "content": "Trouve 25 idées de vidéos courtes.\n\nActivité : {{Activité | text:placeholder=\"ex. boulangerie artisanale\"}}\n\nLivrables : pour chaque idée : concept, accroche des 2 premières secondes, format, intérêt estimé ; organisées par thème ; 3 idées de série récurrente.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "titres-youtube",
+      "name": "Titres et miniature YouTube",
+      "content": "Propose des titres et une miniature pour une vidéo.\n\nSujet : {{Sujet | text:placeholder=\"ex. comment isoler ses combles seul\"}}\n\nLivrables : 5 titres de styles différents (curiosité, chiffre, bénéfice, émotion), brief de miniature pour le meilleur (mise en page, texte de 4 mots maximum, expression, couleurs), variante pour test, ce qu'il faut éviter.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "calendrier-reseaux",
+      "name": "Calendrier de réseaux sociaux sur 30 jours",
+      "content": "Prépare un calendrier de publication sur 30 jours.\n\nMarque : {{Marque | text:placeholder=\"ex. cabinet vétérinaire de Rouen\"}}\nRéseaux : {{Réseaux | text:placeholder=\"ex. Instagram et Facebook\"}}\nTemps disponible : {{Temps-disponible | text:placeholder=\"ex. 2 heures par semaine\"}}\n\nLivrables : thème de chaque semaine, publication quotidienne ou adaptée au temps disponible, répartition (conseil, coulisses, offre, preuve), modèle de légende par type, activités d'échange, meilleurs horaires.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux",
+        "marketing"
+      ]
+    },
+    {
+      "command": "animer-communaute",
+      "name": "Animer une communauté",
+      "content": "Conçois un plan d'animation de communauté.\n\nMarque : {{Marque | text:placeholder=\"ex. club d'entrepreneurs locaux\"}}\nPlateformes : {{Plateformes | text:placeholder=\"ex. LinkedIn et WhatsApp\"}}\n\nLivrables : positionnement et valeurs, accueil des nouveaux, rendez-vous hebdomadaires, contenus des membres, reconnaissance, règles de modération, indicateurs de vitalité, calendrier d'événements.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "message-collaboration",
+      "name": "Messages pour proposer une collaboration",
+      "content": "Écris des messages pour proposer une collaboration.\n\nActivité : {{Activité | text:placeholder=\"ex. studio de photographie culinaire\"}}\nPartenaire visé : {{Partenaire-visé | text:placeholder=\"ex. restaurateurs et traiteurs\"}}\n\nLivrables : premier message court qui apporte de la valeur, relance après 5 jours, proposition détaillée, réponses aux oui, non et peut-être, comment trouver des partenaires, critères d'un bon partenaire.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux",
+        "vente"
+      ]
+    },
+    {
+      "command": "hashtags",
+      "name": "Stratégie de hashtags",
+      "content": "Établis une stratégie de hashtags.\n\nActivité : {{Activité | text:placeholder=\"ex. fleuriste\"}}\nPlateforme : {{Plateforme | select:options=[\"Instagram\",\"LinkedIn\",\"TikTok\"]}}\n\nLivrables : 5 niveaux de popularité, 10 hashtags par niveau, 3 jeux prêts à l'emploi, hashtags à éviter, suivi des résultats. Précise que la popularité est à vérifier sur la plateforme.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "preuve-sociale",
+      "name": "Campagne de preuve sociale",
+      "content": "Conçois une campagne de preuve sociale.\n\nOffre : {{Offre | text:placeholder=\"ex. salon de coiffure\"}}\nMatière disponible :\n{{Matière-disponible | textarea:placeholder=\"Avis, photos avant/après autorisées, témoignages\"}}\n\nLivrables : contenus clients, modèles de publication avant/après, réutilisation des avis en visuels, série « client du mois », calendrier, indicateurs. Rappelle de demander l'accord des clients.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux",
+        "marketing"
+      ]
+    },
+    {
+      "command": "optimiser-profils",
+      "name": "Optimiser ses profils en ligne",
+      "content": "Optimise mes profils de réseaux sociaux.\n\nNom : {{Nom | text:placeholder=\"ex. Léa Martin ou nom de la marque\"}}\nActivité : {{Activité | text:placeholder=\"ex. architecte d'intérieur\"}}\nRéseaux : {{Réseaux | text:placeholder=\"ex. Instagram, LinkedIn\"}}\n\nLivrables : pour chaque réseau : texte de présentation à la bonne longueur avec mots-clés et appel à l'action, nom d'utilisateur, conseils de photo, section « à la une » ou « stories à la une », lien unique, bannière.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "reagir-tendance",
+      "name": "Rebondir sur une tendance",
+      "content": "Aide-moi à rebondir sur une tendance sans paraître opportuniste.\n\nTendance : {{Tendance | text:placeholder=\"Décrivez la tendance ou le sujet du moment\"}}\nMarque : {{Marque | text:placeholder=\"ex. épicerie fine\"}}\n\nLivrables : lien avec mon activité, 5 angles pertinents, légendes types, à faire et à ne pas faire, bon moment pour publier, comment rester naturel. Dis si la tendance est mauvaise pour la marque.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "plan-live",
+      "name": "Plan d'un live",
+      "content": "Prépare un direct (live).\n\nMarque : {{Marque | text:placeholder=\"ex. cave à vins\"}}\nPlateforme : {{Plateforme | text:placeholder=\"ex. Instagram ou LinkedIn\"}}\nThème : {{Thème | text:placeholder=\"ex. dégustation de 3 vins de saison\"}}\n\nLivrables : avant : posts d'annonce sur 3 jours, titre ; trame minutée, matériel, interactions toutes les 10 minutes, appels à l'action ; gestion des commentaires négatifs ; après : extraits, légendes, suite à donner.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "réseaux-sociaux"
+      ]
+    },
+    {
+      "command": "planning-journee",
+      "name": "Organisation de ma journée",
+      "content": "Conçois un système d'organisation quotidienne adapté à ma situation.\n\nSituation :\n{{Situation | textarea:placeholder=\"Métier, contraintes, ce qui me fait perdre du temps\"}}\nType de travail : {{Type-de-travail | text:placeholder=\"ex. bureau, terrain, mixte\"}}\n\nLivrables : routine du matin, rituel de planification de 15 minutes, blocs de temps, matrice urgent/important, gestion de l'énergie, bilan du soir, point hebdomadaire, indicateurs simples.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "objectifs-personnels",
+      "name": "Fixer des objectifs",
+      "content": "Transforme mes envies en objectifs réalisables.\n\nPériode : {{Période | text:placeholder=\"ex. 12 prochains mois\"}}\nDomaines : {{Domaines | text:placeholder=\"ex. carrière, santé, finances\"}}\n\nLivrables : pour chaque domaine : objectif au format SMART, raison profonde (5 pourquoi), jalons à 90 jours, plan hebdomadaire, habitude quotidienne, obstacles et parades, suivi.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "plan-apprentissage",
+      "name": "Plan d'apprentissage",
+      "content": "Crée un plan pour apprendre plus vite.\n\nSujet : {{Sujet | text:placeholder=\"ex. maîtriser un tableur pour la gestion\"}}\nDurée : {{Durée | text:placeholder=\"ex. 3 mois\"}}\nTemps par semaine : {{Temps-par-semaine | text:placeholder=\"ex. 4 heures\"}}\n\nLivrables : découpage en compétences, ressources classées, pratique délibérée, révisions espacées, projets par étapes, boucle de retour, tests de connaissance, pièges courants.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "aide-decision",
+      "name": "Aide à la décision",
+      "content": "Aide-moi à prendre une décision.\n\nDécision :\n{{Décision | textarea:placeholder=\"Décrivez-la avec les options\"}}\nDélai : {{Délai | text:placeholder=\"ex. d'ici vendredi\"}}\n\nLivrables : analyse à 10 minutes, 10 mois et 10 ans, scénario d'échec imaginé à l'avance, coût d'opportunité, cohérence avec mes valeurs, décision réversible ou non, informations manquantes, biais possibles, recommandation argumentée.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "plan-carriere",
+      "name": "Plan de carrière",
+      "content": "Établis un plan de carrière sur 2 ans.\n\nPoste actuel : {{Poste-actuel | text:placeholder=\"ex. responsable d'atelier\"}}\nPoste visé : {{Poste-visé | text:placeholder=\"ex. directeur de site\"}}\nSecteur : {{Secteur | text:placeholder=\"ex. industrie\"}}\n\nLivrables : écart de compétences, compétences prioritaires par trimestre, réseau à construire, projets visibles à porter, mentors, marque personnelle, moment pour négocier sa rémunération, jalons.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "rh",
+        "productivité"
+      ]
+    },
+    {
+      "command": "systeme-habitudes",
+      "name": "Construire une habitude",
+      "content": "Conçois un système pour installer une habitude durable.\n\nObjectif : {{Objectif | text:placeholder=\"ex. faire du sport 3 fois par semaine\"}}\nContraintes : {{Contraintes | text:placeholder=\"ex. horaires décalés\"}}\n\nLivrables : habitudes à enchaîner avec ma routine, boucle signal-routine-récompense, aménagement de l'environnement, version minimale les jours difficiles, suivi, plan en cas de rupture, progression à 30, 60 et 90 jours.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "reseau-professionnel",
+      "name": "Développer son réseau professionnel",
+      "content": "Construis ma stratégie de réseau professionnel.\n\nMétier : {{Métier | text:placeholder=\"ex. consultant en organisation\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. trouver 5 clients dans la région\"}}\n\nLivrables : cartographie des relations utiles, messages d'approche (réseau chaud ou froid), façon d'apporter d'abord de la valeur, suivi des contacts, événements et communautés, calendrier d'entretien du réseau.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité",
+        "vente"
+      ]
+    },
+    {
+      "command": "audit-temps",
+      "name": "Audit de mon temps",
+      "content": "Mène un audit de mon temps.\n\nPoste : {{Poste | text:placeholder=\"ex. dirigeant d'une PME de 10 personnes\"}}\nDifficultés :\n{{Difficultés | textarea:placeholder=\"ex. trop de réunions, interruptions\"}}\n\nLivrables : grille de relevé sur 7 jours, méthode d'analyse, sources de perte de temps, tâches à forte et à faible valeur, matrice de délégation, questions pour auditer les réunions, inventaire des distractions numériques, plan de réinvestissement du temps gagné.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "budget-perso",
+      "name": "Budget personnel",
+      "content": "Aide-moi à construire un budget personnel (conseils généraux, pas de conseil en investissement personnalisé).\n\nRevenus : {{Revenus | text:placeholder=\"ex. 2 400 € net par mois\"}}\nObjectif : {{Objectif | text:placeholder=\"ex. constituer 6 mois d'épargne de précaution\"}}\nDépenses :\n{{Dépenses | textarea:placeholder=\"Postes principaux\"}}\n\nLivrables : répartition du budget (50/30/20 ou autre), épargne de précaution, remboursement des dettes, automatisation de l'épargne, outils de suivi, bilan annuel. Pour un conseil personnalisé : voir un conseiller agréé.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "finance",
+        "productivité"
+      ]
+    },
+    {
+      "command": "prise-de-parole",
+      "name": "Préparer une prise de parole",
+      "content": "Prépare-moi à une prise de parole.\n\nSujet : {{Sujet | text:placeholder=\"ex. présentation des résultats annuels\"}}\nPublic : {{Public | text:placeholder=\"ex. 40 salariés\"}}\nDurée : {{Durée | text:placeholder=\"ex. 15 minutes\"}}\n\nLivrables : trame, 3 accroches possibles, 3 messages clés avec exemples, transitions, gestion du trac, 10 questions probables avec réponses, gestuelle, répétition sur 7 jours, conseils pour les diapositives.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité",
+        "rédaction"
+      ]
+    },
+    {
+      "command": "journal-guide",
+      "name": "Journal guidé sur 30 jours",
+      "content": "Crée un programme d'écriture personnelle de 30 jours.\n\nIntention : {{Intention | select:options=[\"clarté\",\"croissance\",\"créativité\",\"apaisement\"]}}\n\nLivrables : semaine 1 connaissance de soi (7 questions), semaine 2 valeurs et vision, semaine 3 obstacles et état d'esprit, semaine 4 passage à l'action ; conseils matin ou soir, modèle de bilan. Ce n'est pas un suivi thérapeutique.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "activite-complementaire",
+      "name": "Lancer une activité complémentaire",
+      "content": "Aide-moi à lancer une activité complémentaire en parallèle de mon emploi.\n\nDomaine : {{Domaine | text:placeholder=\"ex. conseil en rénovation, graphisme\"}}\nTemps disponible : {{Temps-disponible | text:placeholder=\"ex. 6 heures par semaine\"}}\n\nLivrables : 3 idées classées (coût de départ, temps, revenu possible), plan de lancement à 30 jours pour la meilleure, trois premiers clients, tarification, outils gratuits, bases juridiques et fiscales à vérifier, organisation du temps.\nÀ faire relire par un professionnel avant tout usage officiel. N'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité",
+        "stratégie"
+      ]
+    },
+    {
+      "command": "suivi-lectures",
+      "name": "Système de lecture et de mémorisation",
+      "content": "Conçois un système pour retenir ce que je lis et apprends.\n\nObjectif : {{Objectif | text:placeholder=\"ex. monter en compétence en gestion d'équipe\"}}\n\nLivrables : critères de choix des lectures, méthode de prise de notes, fiche de synthèse (idées et actions), révisions espacées, organisation des notes (Notion, Obsidian ou papier), mise en pratique, bilan mensuel.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "retrouver-equilibre",
+      "name": "Retrouver son équilibre (stress, surcharge)",
+      "content": "Propose un plan pour sortir d'une période de stress ou de surcharge (ce n'est pas un avis médical).\n\nSituation :\n{{Situation | textarea:placeholder=\"Décrivez ce qui se passe\"}}\n\nLivrables : actions de soulagement cette semaine, repérage de ce qui épuise, temps de repos non négociables, phrases pour poser ses limites au travail et en privé, renégociation de la charge, habitudes de récupération, aménagement durable ; ressources professionnelles à envisager (médecin du travail, médecin traitant).\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité"
+      ]
+    },
+    {
+      "command": "marque-personnelle",
+      "name": "Marque personnelle",
+      "content": "Construis ma stratégie de marque personnelle.\n\nNom : {{Nom | text:placeholder=\"ex. Léa Martin\"}}\nParcours :\n{{Parcours | textarea:placeholder=\"Ce qui me distingue\"}}\nExpertise : {{Expertise | text:placeholder=\"ex. conseil en achats industriels\"}}\nPublic : {{Public | text:placeholder=\"ex. directeurs de PME\"}}\n\nLivrables : positionnement, promesse unique, 4 piliers de contenu, histoire personnelle, choix des plateformes, parcours contenu-vers-client, sujets à incarner, plan de visibilité sur 90 jours, charte de cohérence.\nN'invente aucun chiffre, prix, date ou fait : ce qui manque est signalé entre crochets [à compléter].",
+      "tags": [
+        "productivité",
+        "marketing"
+      ]
     }
   ]
 }
