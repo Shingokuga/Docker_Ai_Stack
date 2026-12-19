@@ -749,7 +749,7 @@ services:
       context: .
       dockerfile: Dockerfile.basalt
     image: ustack-basalt:0.7.3
-    restart: "no"
+    restart: unless-stopped
     profiles: ["basalt"]
     ipc: host
     <<: *gpu
