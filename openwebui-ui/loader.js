@@ -841,14 +841,50 @@
 			if (ouvrir) {
 				if (!corps.firstChild) remplir(corps);
 				corps.hidden = false; t.classList.add('ouverte'); tete.setAttribute('aria-expanded', 'true');
+				var champ = corps.querySelector('.ustack-recherche'); if (champ) champ.focus();
 			}
 		});
 		t.appendChild(tete);
 		t.appendChild(corps);
 		return t;
 	}
+	// Sans accents ni majuscules : « Reunion » trouve « réunion »
+	function plat(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 	function groupes(corps, elements, cle, libelle, cmd, aide) {
 		var ordre = [], par = {};
+		// Barre de recherche : nom, commande, theme et debut du texte ; Entree ouvre le premier resultat
+		var chercher = el('input', 'ustack-recherche');
+		chercher.type = 'search'; chercher.placeholder = 'Rechercher (ex. devis, relance, réunion)…';
+		chercher.setAttribute('aria-label', 'Rechercher');
+		corps.appendChild(chercher);
+		var vide = el('div', 'ustack-recherche-vide', 'Aucun résultat.');
+		vide.hidden = true;
+		corps.appendChild(vide);
+		function filtrer() {
+			var mots = plat(chercher.value).split(/\s+/).filter(Boolean), total = 0;
+			var blocs = corps.querySelectorAll('.ustack-groupe');
+			for (var i = 0; i < blocs.length; i++) {
+				var vus = 0, bs = blocs[i].querySelectorAll('.ustack-puce');
+				for (var j = 0; j < bs.length; j++) {
+					var ok = mots.every(function (m) { return bs[j].dataset.cherche.indexOf(m) >= 0; });
+					bs[j].hidden = !ok; if (ok) vus++;
+				}
+				blocs[i].hidden = !vus; total += vus;
+			}
+			vide.hidden = total > 0;
+		}
+		chercher.addEventListener('input', filtrer);
+		chercher.addEventListener('keydown', function (ev) {
+			if (ev.key !== 'Enter') return;
+			// Meilleur resultat : nom egal ou commençant par la recherche, puis nom contenant, puis nom le plus court
+			var q = plat(chercher.value).trim(), best = null, bestScore = 1e9;
+			var vis = corps.querySelectorAll('.ustack-puce:not([hidden])');
+			for (var i = 0; i < vis.length; i++) {
+				var n = plat(vis[i].textContent), sc = n === q ? 0 : n.indexOf(q) === 0 ? 1000 + n.length : n.indexOf(q) > 0 ? 2000 + n.length : 3000 + n.length;
+				if (sc < bestScore) { bestScore = sc; best = vis[i]; }
+			}
+			if (best) { ev.preventDefault(); best.click(); }
+		});
 		elements.forEach(function (x) { var g = x[cle]; if (!par[g]) { par[g] = []; ordre.push(g); } par[g].push(x); });
 		ordre.forEach(function (g) {
 			var bloc = el('div', 'ustack-groupe');
@@ -858,6 +894,7 @@
 				var b = el('button', 'ustack-puce', libelle(x));
 				b.type = 'button';
 				b.title = aide(x);
+				b.dataset.cherche = plat([libelle(x), cmd(x), g, x.mots].join(' '));
 				b.addEventListener('click', function () { commande(cmd(x)); });
 				puces.appendChild(b);
 			});

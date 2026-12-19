@@ -99,7 +99,9 @@ def donnees(env):
         if tags and tags[0] in hors:
             continue
         prompts.append({"commande": p["command"], "nom": p["name"],
-                        "theme": THEMES.get(tags[0], tags[0].capitalize()) if tags else "Divers"})
+                        "theme": THEMES.get(tags[0], tags[0].capitalize()) if tags else "Divers",
+                        # mots de la recherche de l'accueil : etiquettes + debut du texte du modele
+                        "mots": " ".join(tags + [(p.get("content") or "")[:300]]).replace("\n", " ")})
     return {"genere": time.strftime("%Y-%m-%d %H:%M"), "agents": agents, "prompts": prompts, "skills": skills,
             "liens": liens(env)}
 
